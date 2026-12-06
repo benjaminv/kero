@@ -8,9 +8,8 @@ import Foundation
 /// The machine a project row is grouped under in the left sidebar.
 ///
 /// A project has no machine of its own: a pane becomes remote only when the
-/// user types `ssh` in it. The sidebar files a project under the machine its
-/// selected session is on, so the row moves group as that session connects,
-/// disconnects or the user switches tabs.
+/// user types `ssh` in it. The sidebar lists a project under every machine
+/// one of its terminals is on, and highlights the row for the focused pane.
 struct SidebarMachine: Hashable {
     /// `nil` for this Mac; `user@host:port` for a remote.
     let key: String?
@@ -196,12 +195,36 @@ final class SSHConfigAliases {
 }
 
 extension Project {
+    /// The machine of the focused pane. The sidebar highlights this project's
+    /// row under that machine.
     @MainActor
     var sidebarMachine: SidebarMachine {
-        guard let connection = selectedSession?.location.remoteConnection else {
-            return pendingSidebarMachine ?? .local
+        selectedSession.map(sidebarMachine(of:)) ?? pendingSidebarMachine ?? .local
+    }
+
+    /// A local shell in a project opened from a machine heading is about to
+    /// `ssh` there, so it counts as that machine until the attempt settles.
+    @MainActor
+    func sidebarMachine(of session: TerminalSession) -> SidebarMachine {
+        if let connection = session.location.remoteConnection {
+            return SidebarMachine(connection: connection)
         }
-        return SidebarMachine(connection: connection)
+        return pendingSidebarMachine ?? .local
+    }
+
+    /// This project's terminals split by the machine each is on, in the order
+    /// the machines first appear across its tabs.
+    @MainActor
+    var sessionsByMachine: [(machine: SidebarMachine, sessions: [TerminalSession])] {
+        var order: [SidebarMachine] = []
+        var members: [SidebarMachine: [TerminalSession]] = [:]
+        for session in sessions {
+            let machine = sidebarMachine(of: session)
+            if members[machine] == nil { order.append(machine) }
+            members[machine, default: []].append(session)
+        }
+        if order.isEmpty { return [(pendingSidebarMachine ?? .local, [])] }
+        return order.map { ($0, members[$0] ?? []) }
     }
 
     /// Every remote connection this project's sessions hold, so the sidebar
@@ -210,42 +233,77 @@ extension Project {
     var remoteConnections: [RemoteConnection] {
         sessions.compactMap(\.location.remoteConnection)
     }
+
+    /// Focuses the most recently used terminal on `machine`: the focused pane
+    /// of the latest tab that has one there, else that tab's first pane there.
+    @MainActor
+    func focusSession(on machine: SidebarMachine) {
+        guard sidebarMachine != machine else { return }
+        for tab in tabsByRecency {
+            let panes = tab.allPanes.filter { pane in
+                if case .session(let session) = pane.content {
+                    return sidebarMachine(of: session) == machine
+                }
+                return false
+            }
+            guard let pane = panes.first(where: { $0.id == tab.focusedPaneID }) ?? panes.first
+            else { continue }
+            selectedTabID = tab.id
+            tab.focusedPaneID = pane.id
+            return
+        }
+    }
+}
+
+/// One sidebar row: a project's terminals on one machine. A project with
+/// panes on two machines has a row under each.
+struct SidebarEntry {
+    let project: Project
+    let machine: SidebarMachine
+    let sessions: [TerminalSession]
 }
 
 extension TerminalManager {
     /// Projects grouped by machine, this Mac first, then remotes in the order
-    /// they first appear. Within a group, the user's own order is kept. This
-    /// Mac is always listed, even empty, so a local project is one click away
-    /// when every open project is remote.
-    var sidebarGroups: [(machine: SidebarMachine, projects: [Project])] {
+    /// they first appear in the user's project order. The order depends only
+    /// on where terminals are, never on which pane has focus, so clicking a
+    /// pane never moves rows. This Mac is always listed, even empty, so a
+    /// local project is one click away when every open project is remote.
+    var sidebarGroups: [(machine: SidebarMachine, entries: [SidebarEntry])] {
         var order: [SidebarMachine] = [.local]
-        var members: [SidebarMachine: [Project]] = [:]
+        var members: [SidebarMachine: [SidebarEntry]] = [:]
         for project in projects {
-            let machine = project.sidebarMachine
-            if members[machine] == nil, !machine.isLocal {
-                order.append(machine)
+            for (machine, sessions) in project.sessionsByMachine {
+                if members[machine] == nil, !machine.isLocal {
+                    order.append(machine)
+                }
+                members[machine, default: []].append(
+                    SidebarEntry(project: project, machine: machine, sessions: sessions)
+                )
             }
-            members[machine, default: []].append(project)
         }
         return order.map { machine in (machine, members[machine] ?? []) }
     }
 
-    /// The order the sidebar shows projects in. ⌘1-⌘9, the Window menu and
-    /// project cycling follow it so the shortcut matches the row it labels.
-    /// With every project on this Mac it is exactly `projects`.
+    /// The order the sidebar shows projects in, each once at its first row.
+    /// ⌘1-⌘9, the Window menu and project cycling follow it so the shortcut
+    /// matches the row it labels. With every project on this Mac it is
+    /// exactly `projects`.
     var sidebarOrderedProjects: [Project] {
-        sidebarGroups.flatMap(\.projects)
+        var seen = Set<UUID>()
+        return sidebarGroups.flatMap(\.entries).map(\.project).filter {
+            seen.insert($0.id).inserted
+        }
     }
 
     /// Machines a new project can open on: this Mac, then every remote that
     /// already has a connected project.
     var sidebarNewProjectMachines: [SidebarMachine] {
-        sidebarGroups.map(\.machine).filter { machine in
-            machine.isLocal || projects.contains {
-                $0.sidebarMachine == machine
-                    && $0.remoteConnections.contains { $0.state == .connected }
+        sidebarGroups.filter { group in
+            group.machine.isLocal || group.entries.contains { entry in
+                entry.sessions.contains { $0.location.remoteConnection?.state == .connected }
             }
-        }
+        }.map(\.machine)
     }
 
     /// Opens a project and, for a remote, types `ssh <target>` into its first

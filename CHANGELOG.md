@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [Unreleased]
+
+- A project with terminals on more than one machine is listed under each of them, with the number of terminals it has there, and the list no longer reorders when you click between panes; the row for the focused pane's machine is highlighted, and clicking another machine's row focuses that project's last-used terminal there
+
 ## [0.1.48-remote.3]
 
 - The sidebar groups projects by machine: This Mac is always listed, and a project whose terminal is connected over SSH moves under that machine, named from ~/.ssh/config, with a dot showing whether the connection is up; each machine's + opens a new project already connected there, and once a remote is connected the + at the bottom of the sidebar asks which machine to open the project on

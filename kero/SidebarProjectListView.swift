@@ -23,7 +23,8 @@ struct SidebarProjectList: NSViewRepresentable {
 }
 
 /// The left sidebar's project rows, grouped under machine headings: this Mac
-/// always, then each remote a project is connected to.
+/// always, then each remote a project is connected to. A project with
+/// terminals on two machines has a row under each.
 ///
 /// Rows and headings are reused by identity across reloads and moved in
 /// place, never pulled out of the window: a row being dragged or renamed
@@ -33,7 +34,7 @@ struct SidebarProjectList: NSViewRepresentable {
 final class SidebarProjectListView: NSScrollView {
     private let manager: TerminalManager
     private let stack = NSStackView()
-    private var rows: [UUID: SidebarProjectRowView] = [:]
+    private var rows: [SidebarRowKey: SidebarProjectRowView] = [:]
     private var headers: [SidebarMachine: SidebarMachineHeaderView] = [:]
     private var cancellables: Set<AnyCancellable> = []
     private var projectObservations: [UUID: AnyCancellable] = [:]
@@ -103,11 +104,17 @@ final class SidebarProjectListView: NSScrollView {
         let fontSize = AppSettings.shared.sidebarFontSize
         var ordered: [NSView] = []
         var index = 0
+        var numbered = Set<UUID>()
+        var liveRows = Set<SidebarRowKey>()
         var liveProjects = Set<UUID>()
         var liveConnections: [ObjectIdentifier: RemoteConnection] = [:]
 
+        let selected = manager.projects.first { $0.id == manager.selectedProjectID }
+        let focusedMachine = selected?.sidebarMachine
+
         for group in groups {
-            let connections = group.projects.flatMap(\.remoteConnections)
+            let connections = group.entries.flatMap(\.sessions)
+                .compactMap(\.location.remoteConnection)
             for connection in connections {
                 liveConnections[ObjectIdentifier(connection)] = connection
             }
@@ -118,24 +125,43 @@ final class SidebarProjectListView: NSScrollView {
                 state: Self.state(
                     of: group.machine,
                     connections: connections,
-                    isConnecting: group.projects.contains { $0.pendingSidebarMachine != nil }
+                    isConnecting: group.entries.contains { $0.project.pendingSidebarMachine != nil }
                 ),
                 fontSize: fontSize
             )
             ordered.append(header)
-            for project in group.projects {
+            for entry in group.entries {
+                let project = entry.project
+                let key = SidebarRowKey(projectID: project.id, machine: group.machine)
+                liveRows.insert(key)
                 liveProjects.insert(project.id)
-                let row = rows[project.id] ?? makeRow(for: project)
-                rows[project.id] = row
+                let row = rows[key] ?? makeRow(for: project, machine: group.machine)
+                rows[key] = row
+                // The shortcut numbers projects, so only a project's first
+                // row carries it.
+                let rowIndex: Int?
+                if numbered.insert(project.id).inserted {
+                    rowIndex = index
+                    index += 1
+                } else {
+                    rowIndex = nil
+                }
+                let selection: SidebarProjectRowView.Selection
+                if project.id != selected?.id {
+                    selection = .none
+                } else if group.machine == focusedMachine {
+                    selection = .focused
+                } else {
+                    selection = .sameProject
+                }
                 row.configure(
-                    index: index,
-                    machine: group.machine,
-                    isSelected: project.id == manager.selectedProjectID,
+                    index: rowIndex,
+                    sessions: entry.sessions,
+                    selection: selection,
                     isDragging: project.id == draggedProjectID,
                     fontSize: fontSize
                 )
                 ordered.append(row)
-                index += 1
             }
         }
 
@@ -163,8 +189,10 @@ final class SidebarProjectListView: NSScrollView {
             for row in rows.values { row.refreshHover() }
         }
 
-        for id in rows.keys where !liveProjects.contains(id) {
-            rows[id] = nil
+        for key in rows.keys where !liveRows.contains(key) {
+            rows[key] = nil
+        }
+        for id in projectObservations.keys where !liveProjects.contains(id) {
             projectObservations[id] = nil
         }
         let liveMachines = Set(groups.map(\.machine))
@@ -191,15 +219,21 @@ final class SidebarProjectListView: NSScrollView {
         return .disconnected
     }
 
-    private func makeRow(for project: Project) -> SidebarProjectRowView {
-        let row = SidebarProjectRowView(project: project)
-        row.onSelect = { [weak self] in self?.manager.selectedProjectID = project.id }
+    private func makeRow(for project: Project, machine: SidebarMachine) -> SidebarProjectRowView {
+        let row = SidebarProjectRowView(project: project, machine: machine)
+        row.onSelect = { [weak self, weak project] in
+            guard let self, let project else { return }
+            self.manager.selectedProjectID = project.id
+            project.focusSession(on: machine)
+        }
         row.onClose = { [weak self] in self?.manager.close(project) }
-        row.onDrag = { [weak self] location in self?.drag(project, to: location) }
+        row.onDrag = { [weak self] location in self?.drag(project, under: machine, to: location) }
         row.onDragEnded = { [weak self] in self?.endDrag() }
         // Each project re-publishes its sessions, tabs and agent states.
-        projectObservations[project.id] = project.objectWillChange
-            .sink { [weak self] _ in self?.scheduleReload() }
+        if projectObservations[project.id] == nil {
+            projectObservations[project.id] = project.objectWillChange
+                .sink { [weak self] _ in self?.scheduleReload() }
+        }
         return row
     }
 
@@ -214,19 +248,18 @@ final class SidebarProjectListView: NSScrollView {
     /// Reorders within the dragged row's own group only: a project's group
     /// comes from where its terminal is, so dropping it among another
     /// machine's projects could never keep it there.
-    private func drag(_ project: Project, to windowLocation: NSPoint) {
+    private func drag(_ project: Project, under machine: SidebarMachine, to windowLocation: NSPoint) {
         if draggedProjectID != project.id {
             draggedProjectID = project.id
             scheduleReload()
         }
         NSCursor.closedHand.set()
-        guard let source = rows[project.id] else { return }
-        let target = rows.first { id, row in
-            id != project.id
-                && row.machine == source.machine
+        let target = rows.first { key, row in
+            key.projectID != project.id
+                && key.machine == machine
                 && row.convert(row.bounds, to: nil).contains(windowLocation)
         }
-        guard let targetID = target?.key else { return }
+        guard let targetID = target?.key.projectID else { return }
         manager.moveProject(project.id, to: targetID)
     }
 
@@ -235,6 +268,12 @@ final class SidebarProjectListView: NSScrollView {
         NSCursor.arrow.set()
         scheduleReload()
     }
+}
+
+/// A project's row under one machine heading.
+private struct SidebarRowKey: Hashable {
+    let projectID: UUID
+    let machine: SidebarMachine
 }
 
 private final class FlippedView: NSView {
@@ -385,8 +424,16 @@ final class SidebarMachineHeaderView: NSView {
 /// badge, and a trailing slot shared by the close button (on hover) and the
 /// ⌘-number hint, so hover never reflows the row under the pointer.
 final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
+    enum Selection {
+        case none
+        /// The selected project's row for the machine its focused pane is on.
+        case focused
+        /// Another row of the selected project, on a machine without focus.
+        case sameProject
+    }
+
     let project: Project
-    private(set) var machine: SidebarMachine = .local
+    let machine: SidebarMachine
 
     var onSelect: (() -> Void)?
     var onClose: (() -> Void)?
@@ -402,8 +449,9 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     private let hintLabel = NSTextField(labelWithString: "")
     private var iconWidth: NSLayoutConstraint?
 
-    private var index = 0
-    private var isSelected = false
+    private var index: Int?
+    private var sessions: [TerminalSession] = []
+    private var selection: Selection = .none
     private var isDragging = false
     private var isHovering = false
     private var isRenaming = false
@@ -413,8 +461,9 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     private var didDrag = false
     private var trackingArea: NSTrackingArea?
 
-    init(project: Project) {
+    init(project: Project, machine: SidebarMachine) {
         self.project = project
+        self.machine = machine
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
@@ -500,18 +549,18 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     }
 
     func configure(
-        index: Int,
-        machine: SidebarMachine,
-        isSelected: Bool,
+        index: Int?,
+        sessions: [TerminalSession],
+        selection: Selection,
         isDragging: Bool,
         fontSize: Double
     ) {
         let fontChanged = fontSize != self.fontSize || !hasConfigured
-        let selectionChanged = isSelected != self.isSelected || !hasConfigured
+        let selectionChanged = selection != self.selection || !hasConfigured
         hasConfigured = true
         self.index = index
-        self.machine = machine
-        self.isSelected = isSelected
+        self.sessions = sessions
+        self.selection = selection
         self.isDragging = isDragging
         self.fontSize = fontSize
         let scale = SidebarRowMetrics.scale(fontSize)
@@ -529,8 +578,17 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
             hintLabel.font = .systemFont(ofSize: supporting)
         }
         if selectionChanged {
-            iconView.contentTintColor = isSelected ? Theme.accent : .secondaryLabelColor
-            titleLabel.textColor = isSelected ? .labelColor : .secondaryLabelColor
+            switch selection {
+            case .focused:
+                iconView.contentTintColor = Theme.accent
+                titleLabel.textColor = .labelColor
+            case .sameProject:
+                iconView.contentTintColor = Theme.accent.withAlphaComponent(0.55)
+                titleLabel.textColor = .secondaryLabelColor
+            case .none:
+                iconView.contentTintColor = .secondaryLabelColor
+                titleLabel.textColor = .secondaryLabelColor
+            }
         }
 
         if !isRenaming, titleLabel.stringValue != project.name {
@@ -538,29 +596,35 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
         }
 
         let subtitle: String?
-        if project.sessions.count > 1 {
-            subtitle = String(localized: "\(project.sessions.count) sessions")
+        if sessions.count > 1 {
+            subtitle = String(localized: "\(sessions.count) sessions")
         } else {
-            subtitle = project.selectedSession?.directoryLabel
+            subtitle = sessions.first?.directoryLabel
         }
         if subtitleLabel.stringValue != subtitle ?? "" {
             subtitleLabel.stringValue = subtitle ?? ""
         }
         subtitleLabel.isHidden = subtitle == nil
 
-        if let rollup = project.agentRollup, !isRenaming {
+        if let rollup = agentRollup, !isRenaming {
             badge.apply(phase: rollup.phase, count: rollup.count)
             badge.isHidden = false
         } else {
             badge.isHidden = true
         }
 
-        let hint = index < 9 ? "⌘\(index + 1)" : ""
+        let hint = index.map { $0 < 9 ? "⌘\($0 + 1)" : "" } ?? ""
         if hintLabel.stringValue != hint { hintLabel.stringValue = hint }
         alphaValue = isDragging ? 0.65 : 1
-        setAccessibilityLabel(project.name)
+        setAccessibilityLabel("\(project.name), \(machine.label)")
         updateTrailingSlot()
         updateBackground()
+    }
+
+    /// Agents in this row's terminals only, so each machine's row shows its
+    /// own agents.
+    private var agentRollup: KeroAgentRollup? {
+        PaneTab.rollup(sessions.compactMap(\.agentStatus))
     }
 
     // MARK: Appearance
@@ -571,7 +635,12 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     }
 
     private func updateBackground() {
-        let alpha: CGFloat = isSelected ? 0.09 : (isHovering ? 0.04 : 0)
+        let alpha: CGFloat
+        switch selection {
+        case .focused: alpha = 0.09
+        case .sameProject: alpha = isHovering ? 0.06 : 0.035
+        case .none: alpha = isHovering ? 0.04 : 0
+        }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
         }
@@ -737,7 +806,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
         titleLabel.isHidden = false
         titleLabel.stringValue = project.name
         updateTrailingSlot()
-        if let rollup = project.agentRollup {
+        if let rollup = agentRollup {
             badge.apply(phase: rollup.phase, count: rollup.count)
             badge.isHidden = false
         }
