@@ -648,9 +648,15 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
         case .sameProject: alpha = isHovering ? 0.06 : 0.035
         case .none: alpha = isHovering ? 0.04 : 0
         }
+        let isFocused = selection == .focused
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+            // Same ring as the focused pane, so the row and its pane read as one.
+            layer?.borderColor = isFocused
+                ? Theme.accent.withAlphaComponent(0.85).cgColor
+                : nil
         }
+        layer?.borderWidth = isFocused ? 1.5 : 0
     }
 
     private func updateTrailingSlot() {
