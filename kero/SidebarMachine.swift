@@ -338,7 +338,7 @@ extension TerminalManager {
     /// The surface drops text sent before it exists, so wait for the shell to
     /// own the foreground. Gives up after ~5 s rather than typing into
     /// whatever ran first.
-    private static func sendWhenShellReady(
+    static func sendWhenShellReady(
         _ session: TerminalSession,
         command: String,
         attemptsLeft: Int,

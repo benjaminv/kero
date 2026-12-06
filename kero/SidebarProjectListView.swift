@@ -37,6 +37,14 @@ final class SidebarProjectListView: NSScrollView {
     private let stack = NSStackView()
     private var rows: [SidebarRowKey: SidebarProjectRowView] = [:]
     private var headers: [SidebarMachine: SidebarMachineHeaderView] = [:]
+    private var agentSections: [SidebarMachine: SidebarAgentSectionView] = [:]
+    private var agentRows: [String: SidebarAgentRowView] = [:]
+    private let agentScanner: TmuxAgentScanner
+    /// Machines whose tmux agent list the user folded away, by machine key
+    /// ("" for this Mac).
+    private var collapsedAgentMachines = Set(
+        UserDefaults.standard.stringArray(forKey: "SidebarCollapsedAgentMachines") ?? []
+    )
     private var cancellables: Set<AnyCancellable> = []
     private var projectObservations: [UUID: AnyCancellable] = [:]
     private var connectionObservations: [ObjectIdentifier: AnyCancellable] = [:]
@@ -45,6 +53,7 @@ final class SidebarProjectListView: NSScrollView {
 
     init(manager: TerminalManager) {
         self.manager = manager
+        agentScanner = TmuxAgentScanner(manager: manager)
         super.init(frame: .zero)
         drawsBackground = false
         hasVerticalScroller = true
@@ -83,7 +92,19 @@ final class SidebarProjectListView: NSScrollView {
         Theme.changes.objectWillChange
             .sink { [weak self] _ in self?.scheduleReload() }
             .store(in: &cancellables)
+        agentScanner.objectWillChange
+            .sink { [weak self] _ in self?.scheduleReload() }
+            .store(in: &cancellables)
         reload()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            agentScanner.stop()
+        } else {
+            agentScanner.start()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -108,6 +129,8 @@ final class SidebarProjectListView: NSScrollView {
         var numbered = Set<UUID>()
         var liveRows = Set<SidebarRowKey>()
         var liveProjects = Set<UUID>()
+        var liveAgentRows = Set<String>()
+        var liveAgentSections = Set<SidebarMachine>()
         var liveConnections: [ObjectIdentifier: RemoteConnection] = [:]
 
         let selected = manager.projects.first { $0.id == manager.selectedProjectID }
@@ -164,6 +187,28 @@ final class SidebarProjectListView: NSScrollView {
                 )
                 ordered.append(row)
             }
+
+            let agents = agentScanner.agents[group.machine.key] ?? []
+            if !agents.isEmpty {
+                let machine = group.machine
+                let machineKey = machine.key ?? ""
+                let isCollapsed = collapsedAgentMachines.contains(machineKey)
+                let section = agentSections[machine] ?? makeAgentSection(for: machine)
+                agentSections[machine] = section
+                liveAgentSections.insert(machine)
+                section.configure(count: agents.count, isCollapsed: isCollapsed, fontSize: fontSize)
+                ordered.append(section)
+                if !isCollapsed {
+                    for agent in agents {
+                        let key = machineKey + "|" + agent.paneID
+                        liveAgentRows.insert(key)
+                        let row = agentRows[key] ?? makeAgentRow(machine: machine)
+                        agentRows[key] = row
+                        row.configure(agent: agent, fontSize: fontSize)
+                        ordered.append(row)
+                    }
+                }
+            }
         }
 
         if stack.arrangedSubviews != ordered {
@@ -192,6 +237,12 @@ final class SidebarProjectListView: NSScrollView {
 
         for key in rows.keys where !liveRows.contains(key) {
             rows[key] = nil
+        }
+        for key in agentRows.keys where !liveAgentRows.contains(key) {
+            agentRows[key] = nil
+        }
+        for machine in agentSections.keys where !liveAgentSections.contains(machine) {
+            agentSections[machine] = nil
         }
         // The dragged row's view is gone, so its mouse-up never arrives.
         if let draggedRow, !liveRows.contains(draggedRow) {
@@ -239,6 +290,30 @@ final class SidebarProjectListView: NSScrollView {
         if projectObservations[project.id] == nil {
             projectObservations[project.id] = project.objectWillChange
                 .sink { [weak self] _ in self?.scheduleReload() }
+        }
+        return row
+    }
+
+    private func makeAgentSection(for machine: SidebarMachine) -> SidebarAgentSectionView {
+        let section = SidebarAgentSectionView()
+        section.onToggle = { [weak self] in
+            guard let self else { return }
+            let key = machine.key ?? ""
+            if !self.collapsedAgentMachines.insert(key).inserted {
+                self.collapsedAgentMachines.remove(key)
+            }
+            UserDefaults.standard.set(
+                self.collapsedAgentMachines.sorted(), forKey: "SidebarCollapsedAgentMachines"
+            )
+            self.scheduleReload()
+        }
+        return section
+    }
+
+    private func makeAgentRow(machine: SidebarMachine) -> SidebarAgentRowView {
+        let row = SidebarAgentRowView()
+        row.onSelect = { [weak self] agent in
+            self?.agentScanner.activate(agent, on: machine)
         }
         return row
     }
@@ -836,6 +911,199 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
             return true
         }
         return false
+    }
+}
+
+// MARK: - tmux agents
+
+/// "› Agents 14": folds a machine's tmux agent list.
+final class SidebarAgentSectionView: NSView {
+    var onToggle: (() -> Void)?
+
+    private let chevron = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+    private let countLabel = NSTextField(labelWithString: "")
+    private var fontSize: Double = 0
+    private var isCollapsed: Bool?
+
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        chevron.contentTintColor = .tertiaryLabelColor
+        label.textColor = .tertiaryLabelColor
+        label.stringValue = String(
+            localized: "tmux Agents",
+            comment: "Sidebar heading over the Claude Code panes found in tmux on a machine."
+        )
+        countLabel.textColor = .tertiaryLabelColor
+        let row = NSStackView(views: [chevron, label, countLabel, NSView()])
+        row.orientation = .horizontal
+        row.spacing = 4
+        row.alignment = .centerY
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(
+                equalTo: leadingAnchor,
+                constant: SidebarRowMetrics.horizontalPadding + SidebarRowMetrics.rowIndent
+            ),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -SidebarRowMetrics.horizontalPadding),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            chevron.widthAnchor.constraint(equalToConstant: 10),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.disclosureTriangle)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(count: Int, isCollapsed: Bool, fontSize: Double) {
+        let countText = String(count)
+        if countLabel.stringValue != countText { countLabel.stringValue = countText }
+        guard isCollapsed != self.isCollapsed || fontSize != self.fontSize else { return }
+        self.isCollapsed = isCollapsed
+        self.fontSize = fontSize
+        let scale = SidebarRowMetrics.scale(fontSize)
+        chevron.image = NSImage(
+            systemSymbolName: isCollapsed ? "chevron.right" : "chevron.down",
+            accessibilityDescription: nil
+        )?.withSymbolConfiguration(.init(pointSize: 8 * scale, weight: .semibold))
+        label.font = .systemFont(ofSize: 10 * scale, weight: .medium)
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 10 * scale, weight: .regular)
+        setAccessibilityLabel(label.stringValue)
+        setAccessibilityValue(isCollapsed ? 0 : 1)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onToggle?()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onToggle?()
+        return true
+    }
+}
+
+/// One Claude Code pane in tmux: a dot (accent while working), its session
+/// name, and the tmux window it lives in. Clicking shows it in the Kero pane
+/// attached to that tmux server.
+final class SidebarAgentRowView: NSView {
+    var onSelect: ((TmuxAgent) -> Void)?
+
+    private let dot = NSView()
+    private let nameLabel = NSTextField(labelWithString: "")
+    private let placeLabel = NSTextField(labelWithString: "")
+    private var agent: TmuxAgent?
+    private var fontSize: Double = 0
+    private var isHovering = false
+    private var trackingArea: NSTrackingArea?
+
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = SidebarRowMetrics.cornerRadius
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = 3
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        for label in [nameLabel, placeLabel] {
+            label.lineBreakMode = .byTruncatingTail
+            label.maximumNumberOfLines = 1
+        }
+        nameLabel.textColor = .secondaryLabelColor
+        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        placeLabel.textColor = .tertiaryLabelColor
+        placeLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        let row = NSStackView(views: [dot, nameLabel, NSView(), placeLabel])
+        row.orientation = .horizontal
+        row.spacing = 6
+        row.alignment = .centerY
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(
+                equalTo: leadingAnchor,
+                constant: SidebarRowMetrics.horizontalPadding + SidebarRowMetrics.rowIndent + 4
+            ),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -SidebarRowMetrics.horizontalPadding),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 3),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
+            dot.widthAnchor.constraint(equalToConstant: 6),
+            dot.heightAnchor.constraint(equalToConstant: 6),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(agent: TmuxAgent, fontSize: Double) {
+        let changed = agent != self.agent
+        self.agent = agent
+        if fontSize != self.fontSize {
+            self.fontSize = fontSize
+            let scale = SidebarRowMetrics.scale(fontSize)
+            nameLabel.font = .systemFont(ofSize: 11 * scale)
+            placeLabel.font = .systemFont(ofSize: 10 * scale)
+        }
+        guard changed else { return }
+        nameLabel.stringValue = agent.name
+        placeLabel.stringValue = "\(agent.sessionName):\(agent.windowIndex)"
+        toolTip = agent.isWorking
+            ? String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
+            : agent.name
+        setAccessibilityLabel(agent.name)
+        updateColors()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    private func updateColors() {
+        let working = agent?.isWorking ?? false
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            dot.layer?.backgroundColor = (working ? Theme.accent : NSColor.tertiaryLabelColor).cgColor
+            layer?.backgroundColor = NSColor.labelColor
+                .withAlphaComponent(isHovering ? 0.04 : 0).cgColor
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovering = true
+        updateColors()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovering = false
+        updateColors()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let agent { onSelect?(agent) }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        if let agent { onSelect?(agent) }
+        return true
     }
 }
 
