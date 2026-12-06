@@ -26,11 +26,12 @@ struct SidebarProjectList: NSViewRepresentable {
 /// always, then each remote a project is connected to. A project with
 /// terminals on two machines has a row under each.
 ///
-/// Rows and headings are reused by identity across reloads and moved in
-/// place, never pulled out of the window: a row being dragged or renamed
-/// keeps its mouse tracking and first responder while others regroup, and
-/// the steady stream of terminal title updates costs a few compared label
-/// assignments.
+/// Rows (one per project and machine) and headings are reused by identity
+/// across reloads and moved in place, never pulled out of the window: a row
+/// being dragged or renamed keeps its mouse tracking and first responder
+/// while others regroup, and the steady stream of terminal title updates
+/// costs a few compared label assignments. A row is replaced only when its
+/// project's last terminal leaves that machine.
 final class SidebarProjectListView: NSScrollView {
     private let manager: TerminalManager
     private let stack = NSStackView()
@@ -40,7 +41,7 @@ final class SidebarProjectListView: NSScrollView {
     private var projectObservations: [UUID: AnyCancellable] = [:]
     private var connectionObservations: [ObjectIdentifier: AnyCancellable] = [:]
     private var isReloadScheduled = false
-    private var draggedProjectID: UUID?
+    private var draggedRow: SidebarRowKey?
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -158,7 +159,7 @@ final class SidebarProjectListView: NSScrollView {
                     index: rowIndex,
                     sessions: entry.sessions,
                     selection: selection,
-                    isDragging: project.id == draggedProjectID,
+                    isDragging: key == draggedRow,
                     fontSize: fontSize
                 )
                 ordered.append(row)
@@ -191,6 +192,11 @@ final class SidebarProjectListView: NSScrollView {
 
         for key in rows.keys where !liveRows.contains(key) {
             rows[key] = nil
+        }
+        // The dragged row's view is gone, so its mouse-up never arrives.
+        if let draggedRow, !liveRows.contains(draggedRow) {
+            self.draggedRow = nil
+            NSCursor.arrow.set()
         }
         for id in projectObservations.keys where !liveProjects.contains(id) {
             projectObservations[id] = nil
@@ -249,8 +255,9 @@ final class SidebarProjectListView: NSScrollView {
     /// comes from where its terminal is, so dropping it among another
     /// machine's projects could never keep it there.
     private func drag(_ project: Project, under machine: SidebarMachine, to windowLocation: NSPoint) {
-        if draggedProjectID != project.id {
-            draggedProjectID = project.id
+        let key = SidebarRowKey(projectID: project.id, machine: machine)
+        if draggedRow != key {
+            draggedRow = key
             scheduleReload()
         }
         NSCursor.closedHand.set()
@@ -264,7 +271,7 @@ final class SidebarProjectListView: NSScrollView {
     }
 
     private func endDrag() {
-        draggedProjectID = nil
+        draggedRow = nil
         NSCursor.arrow.set()
         scheduleReload()
     }
