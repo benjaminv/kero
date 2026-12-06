@@ -372,11 +372,15 @@ final class TerminalManager: nonisolated ObservableObject {
 
     private func remove(_ project: Project) {
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
+        // The neighbour is the row next to it as the sidebar shows them.
+        let ordered = sidebarOrderedProjects
+        let shownIndex = ordered.firstIndex(where: { $0.id == project.id }) ?? index
         projects.remove(at: index)
         projectObservations[project.id] = nil
         if selectedProjectID == project.id {
-            let neighbor = min(index, projects.count - 1)
-            selectedProjectID = neighbor >= 0 ? projects[neighbor].id : nil
+            let remaining = ordered.filter { $0.id != project.id }
+            let neighbor = min(shownIndex, remaining.count - 1)
+            selectedProjectID = neighbor >= 0 ? remaining[neighbor].id : nil
         }
         retainedDiffProjectIDs.remove(project.id)
         // Nothing left to inspect once the last project is gone, so collapse
@@ -400,9 +404,12 @@ final class TerminalManager: nonisolated ObservableObject {
         projects = reorderedProjects
     }
 
+    /// `index` counts rows as the sidebar shows them, which groups projects
+    /// by machine; see `sidebarOrderedProjects`.
     func selectProject(index: Int) {
-        guard projects.indices.contains(index) else { return }
-        selectedProjectID = projects[index].id
+        let ordered = sidebarOrderedProjects
+        guard ordered.indices.contains(index) else { return }
+        selectedProjectID = ordered[index].id
     }
 
     func selectNextProject() {
@@ -414,11 +421,12 @@ final class TerminalManager: nonisolated ObservableObject {
     }
 
     private func shiftProjectSelection(by offset: Int) {
-        guard !projects.isEmpty,
-              let current = projects.firstIndex(where: { $0.id == selectedProjectID })
+        let ordered = sidebarOrderedProjects
+        guard !ordered.isEmpty,
+              let current = ordered.firstIndex(where: { $0.id == selectedProjectID })
         else { return }
-        let next = (current + offset + projects.count) % projects.count
-        selectedProjectID = projects[next].id
+        let next = (current + offset + ordered.count) % ordered.count
+        selectedProjectID = ordered[next].id
     }
 
     // MARK: - Sessions

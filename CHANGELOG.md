@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.3]
+
+- The sidebar groups projects by machine: This Mac is always listed, and a project whose terminal is connected over SSH moves under that machine, named from ~/.ssh/config, with a dot showing whether the connection is up; each machine's + opens a new project already connected there, and once a remote is connected the + at the bottom of the sidebar asks which machine to open the project on
+
 ## [0.1.48-remote.2]
 
 - Paste images into Claude Code and other image-aware terminal apps running over SSH: Cmd-V or Ctrl-V uploads the copied image to the remote machine and pastes its path

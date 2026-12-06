@@ -26,6 +26,11 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
     /// moves (see `panelRoot(followingSessionAt:)`).
     @Published var customDirectory: String?
     @Published var tabs: [PaneTab] = []
+    /// The machine a project opened from a sidebar machine heading is on its
+    /// way to. The sidebar files it there while its `ssh` connects, instead
+    /// of under this Mac until the connection lands. Cleared once connected,
+    /// or when the attempt ends without a connection.
+    @Published var pendingSidebarMachine: SidebarMachine?
     @Published var selectedTabID: UUID? {
         didSet {
             guard selectedTabID != oldValue, let selectedTabID else { return }

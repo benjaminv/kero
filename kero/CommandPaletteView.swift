@@ -286,7 +286,7 @@ struct CommandPaletteView: View {
             )
         }
 
-        for (index, project) in manager.projects.enumerated() where project.id != manager.selectedProjectID {
+        for (index, project) in manager.sidebarOrderedProjects.enumerated() where project.id != manager.selectedProjectID {
             items.append(
                 PaletteCommand(
                     id: "switch-project-\(project.id)",
