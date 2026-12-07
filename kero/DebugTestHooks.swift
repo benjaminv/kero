@@ -11,12 +11,29 @@ import AppKit
 /// a distributed notification named `sh.kero.dev.test` whose object is a JSON
 /// string `{"id", "method", ...}`; the reply is written as JSON to
 /// `$TMPDIR/kero-test/<id>.json`. Not compiled into Release builds.
+///
+/// Any local process can post a distributed notification, and this channel
+/// types into terminals, so it starts only when launched with
+/// `-KeroTestHooks YES`, and each request must carry the token written to
+/// `$TMPDIR/kero-test/token` (readable by this user only) at start.
 @MainActor
 enum DebugTestHooks {
     private static var observer: NSObjectProtocol?
+    private static var token = ""
 
     static func start() {
-        guard observer == nil else { return }
+        guard observer == nil, UserDefaults.standard.bool(forKey: "KeroTestHooks") else { return }
+        token = UUID().uuidString
+        try? FileManager.default.createDirectory(
+            at: replyDirectory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: replyDirectory.path)
+        let tokenURL = replyDirectory.appendingPathComponent("token")
+        try? FileManager.default.removeItem(at: tokenURL)
+        guard FileManager.default.createFile(
+            atPath: tokenURL.path, contents: Data(token.utf8), attributes: [.posixPermissions: 0o600]
+        ) else { return }
         observer = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("sh.kero.dev.test"), object: nil, queue: .main
         ) { notification in
@@ -32,6 +49,7 @@ enum DebugTestHooks {
     private static func handle(_ text: String) {
         guard let data = text.data(using: .utf8),
               let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              request["token"] as? String == token,
               let id = request["id"] as? String,
               id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" })
         else { return }

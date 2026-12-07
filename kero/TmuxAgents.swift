@@ -117,7 +117,7 @@ struct TmuxScan: Equatable {
 
     /// Pane lines start with "P", client lines with "C" (pid, parent pid or
     /// "-", tty, pane, clients on its session, session), session lines with
-    /// "K" (clients, name), shell lines with "S" (pid, tty). Fields are
+    /// "K" (clients, group size, name), shell lines with "S" (pid, tty). Fields are
     /// tab-separated.
     static func parse(_ output: String) -> TmuxScan {
         var scan = TmuxScan()
@@ -136,9 +136,11 @@ struct TmuxScan: Equatable {
                     sessionName: fields[6...].joined(separator: "\t"),
                     sessionAttached: Int(fields[5]) ?? 0
                 ))
-            case "K" where fields.count >= 3:
-                let name = fields[2...].joined(separator: "\t")
-                if fields[1] == "0", TmuxAgent.isKeroSession(name) {
+            case "K" where fields.count >= 4:
+                let name = fields[3...].joined(separator: "\t")
+                // Never the last session holding its windows: killing it
+                // would close the windows and the agents in them.
+                if fields[1] == "0", (Int(fields[2]) ?? 0) > 1, TmuxAgent.isKeroSession(name) {
                     scan.staleKeroSessions.append(name)
                 }
             case "T" where fields.count == 2:
@@ -158,7 +160,10 @@ struct TmuxScan: Equatable {
     }
 
     static let paneFormat = "P\t" + TmuxAgent.listFormat
-    static let sessionFormat = "K\t#{session_attached}\t#{session_name}"
+    /// Clients, then how many sessions share its windows (0 when not
+    /// grouped), then the name.
+    static let sessionFormat =
+        "K\t#{session_attached}\t#{?session_grouped,#{session_group_size},0}\t#{session_name}"
 }
 
 /// A tmux client running in a Kero terminal.
@@ -388,12 +393,14 @@ final class TmuxAgentScanner: ObservableObject {
         } else {
             let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
             // destroy-unattached deletes a session no client shows at once,
-            // so it is set only after the client has moved over.
+            // so it is set only after the client has moved over. keep-group
+            // (tmux 3.4) keeps it while it is the last session holding the
+            // windows; older tmux rejects it after the switch has happened.
             commands = [
                 ["new-session", "-d", "-t", "=\(agent.sessionName)", "-s", linked],
                 ["select-window", "-t", "=\(linked):\(agent.windowIndex)"],
                 ["switch-client", "-c", client.tty, "-t", "=\(linked)"],
-                ["set-option", "-t", "=\(linked):", "destroy-unattached", "on"],
+                ["set-option", "-t", "=\(linked):", "destroy-unattached", "keep-group"],
             ]
         }
         // Selecting a pane changes its window, never a session's window.
@@ -437,9 +444,10 @@ final class TmuxAgentScanner: ObservableObject {
         let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
         let command = [
             "tmux", "new-session", "-t", "=\(agent.sessionName)", "-s", linked, ";",
-            "set-option", "destroy-unattached", "on", ";",
             "select-window", "-t", "=\(linked):\(agent.windowIndex)", ";",
-            "select-pane", "-t", agent.paneID,
+            "select-pane", "-t", agent.paneID, ";",
+            // Last, since tmux before 3.4 rejects keep-group and stops here.
+            "set-option", "destroy-unattached", "keep-group",
         ].map(RemoteCommands.quote).joined(separator: " ")
         TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
     }
@@ -499,9 +507,10 @@ extension TmuxScan {
             "P\tgrouped\t1\t%1\tclaude\t900\t⠂ contextman-builder",
             "C\t812\t-\t/dev/ttys004\t%1\t2\tcto",
             "C\t900\t899\t/dev/pts/3\t%0\t1\tcto-kero-ab12",
-            "K\t1\tcto-kero-ab12",
-            "K\t0\tdc-kero-0f0f",
-            "K\t0\tdc",
+            "K\t1\t2\tcto-kero-ab12",
+            "K\t0\t2\tdc-kero-0f0f",
+            "K\t0\t1\tgone-kero-1234",
+            "K\t0\t2\tdc",
             "S\t899\t/dev/pts/3",
         ].joined(separator: "\n")
         let scan = parse(sample)
