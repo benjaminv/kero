@@ -237,14 +237,16 @@ final class TmuxAgentScanner: ObservableObject {
     }
 
     /// One login-shell round trip: the panes, each client with its parent
-    /// pid, and the terminal of each Kero shell.
+    /// pid, and the terminal of each Kero shell. `-u` because Kero runs ssh
+    /// with LC_ALL=C, ssh forwards it, and tmux in the C locale prints every
+    /// tab and non-ASCII character as `_`.
     nonisolated private static func remoteScanScript(shells: [pid_t]) -> String {
         let shellList = shells.map(String.init).joined(separator: " ")
         return """
             command -v tmux >/dev/null 2>&1 || exit 0; \
             T=$(printf '\\t'); \
-            tmux list-panes -a -F \(RemoteCommands.quote(TmuxScan.paneFormat)) 2>/dev/null; \
-            tmux list-clients -F '#{client_pid} #{client_tty} #{pane_id}' 2>/dev/null | \
+            tmux -u list-panes -a -F \(RemoteCommands.quote(TmuxScan.paneFormat)) 2>/dev/null; \
+            tmux -u list-clients -F '#{client_pid} #{client_tty} #{pane_id}' 2>/dev/null | \
             while read -r p t pane; do \
             printf 'C%s%s%s%s%s%s%s%s\\n' "$T" "$p" "$T" "$(ps -o ppid= -p "$p" | tr -d ' ')" "$T" "$t" "$T" "$pane"; done; \
             for s in \(shellList); do \
@@ -358,7 +360,7 @@ final class TmuxAgentScanner: ObservableObject {
     /// The remote login shell finds tmux on its own PATH; a machine without
     /// tmux answers with nothing instead of an error.
     nonisolated private static func remoteTmux(_ arguments: [String]) -> String {
-        "command -v tmux >/dev/null 2>&1 && tmux "
+        "command -v tmux >/dev/null 2>&1 && tmux -u "
             + arguments.map(RemoteCommands.quote).joined(separator: " ")
             + " 2>/dev/null"
     }
@@ -373,7 +375,8 @@ final class TmuxAgentScanner: ObservableObject {
         guard let path = localTmuxPath else { return nil }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
+        // A GUI app may start without a UTF-8 locale; see remoteScanScript.
+        process.arguments = ["-u"] + arguments
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
