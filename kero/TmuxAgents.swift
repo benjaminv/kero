@@ -133,9 +133,12 @@ final class TmuxAgentScanner: ObservableObject {
     /// Each remote poll starts the remote login shell, so remotes are asked
     /// on every other tick.
     private var tick = 0
-    /// Tabs Kero opened to attach to an agent. They are named after the
-    /// agent they show, and renamed when a click switches them.
-    private var agentTabIDs = Set<UUID>()
+    /// Tabs Kero opened to attach to an agent, with the name Kero gave each.
+    /// A click that switches one renames it, unless the user renamed it.
+    private var agentTabNames: [UUID: String] = [:]
+    /// Panes a Kero terminal shows, by machine key, matched when a scan is
+    /// stored so the sidebar's frequent reloads cost nothing.
+    @Published private(set) var shownPaneIDs: [String?: Set<String>] = [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -161,6 +164,7 @@ final class TmuxAgentScanner: ObservableObject {
         let live = Set<String?>([nil] + remotes.map(\.key))
         if scans.keys.contains(where: { !live.contains($0) }) {
             scans = scans.filter { live.contains($0.key) }
+            shownPaneIDs = shownPaneIDs.filter { live.contains($0.key) }
         }
         tick += 1
         let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
@@ -178,6 +182,8 @@ final class TmuxAgentScanner: ObservableObject {
     private func store(_ scan: TmuxScan?, for machine: SidebarMachine) {
         let scan = scan ?? TmuxScan()
         if scans[machine.key] != scan { scans[machine.key] = scan }
+        let shown = Set(keroClients(on: machine, in: scan).map(\.client.paneID))
+        if shownPaneIDs[machine.key] != shown { shownPaneIDs[machine.key] = shown }
     }
 
     private func remoteMachines() -> [SidebarMachine] {
@@ -318,7 +324,10 @@ final class TmuxAgentScanner: ObservableObject {
             }) else { continue }
             project.selectedTabID = tab.id
             tab.focusedPaneID = pane.id
-            if agentTabIDs.contains(tab.id) { tab.customName = agent.name }
+            if let given = agentTabNames[tab.id], tab.customName == given {
+                tab.customName = agent.name
+                agentTabNames[tab.id] = agent.name
+            }
             return
         }
     }
@@ -336,7 +345,7 @@ final class TmuxAgentScanner: ObservableObject {
         let session = project.newSession()
         if let tab = project.selectedTab {
             tab.customName = agent.name
-            agentTabIDs.insert(tab.id)
+            agentTabNames[tab.id] = agent.name
         }
         // Pane ids are `%` and digits, which need no quoting.
         TerminalManager.sendWhenShellReady(
@@ -404,16 +413,19 @@ extension TmuxScan {
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
         precondition(!TmuxAgent.isClaude(command: "2.1"), "version")
-        precondition(Project.automaticName(
-            customName: nil, customDirectory: nil,
-            firstLocalDirectory: "/Users/benhu/Documents/__Codes__/Dc", fallback: "Project 1"
-        ) == "Dc", "folder name")
-        precondition(Project.automaticName(
-            customName: "  Work ", customDirectory: "/tmp", firstLocalDirectory: nil, fallback: "P"
-        ) == "Work", "custom name")
-        precondition(Project.automaticName(
-            customName: nil, customDirectory: nil, firstLocalDirectory: nil, fallback: "Project 2"
-        ) == "Project 2", "fallback name")
+        func name(_ custom: String?, _ pinned: String?, _ launch: String?, _ remote: String?) -> String {
+            Project.automaticName(
+                customName: custom, customDirectory: pinned, launchDirectory: launch,
+                remoteMachine: remote, fallback: "Project 1", home: "/Users/me"
+            )
+        }
+        precondition(name(nil, nil, "/Users/me/Codes/Dc", nil) == "Dc", "folder name")
+        precondition(name(nil, nil, "/Users/me/Codes/Dc", "pi") == "Dc", "repo then ssh")
+        precondition(name(nil, nil, "/Users/me", "pi") == "pi", "home then ssh")
+        precondition(name(nil, nil, "/Users/me", nil) == "me", "home")
+        precondition(name("  Work ", "/tmp", nil, nil) == "Work", "custom name")
+        precondition(name(nil, "/srv/site", "/Users/me", "pi") == "site", "pinned")
+        precondition(name(nil, nil, "/", nil) == "Project 1", "fallback name")
         NSLog("kero self-check: sidebar ok")
     }
 }

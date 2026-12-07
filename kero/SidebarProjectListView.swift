@@ -181,9 +181,7 @@ final class SidebarProjectListView: NSScrollView {
             ordered.append(header)
             guard !isCollapsed, !agents.isEmpty else { continue }
 
-            let shownPanes = Set(
-                agentScanner.keroClients(on: machine).map(\.client.paneID)
-            )
+            let shownPanes = agentScanner.shownPaneIDs[machine.key] ?? []
             var lastSession: String?
             for agent in agents {
                 if agent.sessionName != lastSession {
@@ -969,7 +967,9 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     private func endRename(commit: Bool) {
         guard isRenaming else { return }
         isRenaming = false
-        if commit {
+        // Leaving the field without typing keeps the automatic name live
+        // instead of freezing today's folder name as a custom one.
+        if commit, renameField.stringValue != project.name {
             project.customName = Project.normalizedCustomName(renameField.stringValue)
         }
         renameField.isHidden = true

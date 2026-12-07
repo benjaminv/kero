@@ -67,32 +67,44 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
     }
 
     /// The user's name for the project, else its folder: the pinned project
-    /// directory, else the directory of the first terminal on this Mac.
-    /// Never a terminal's title, which changes with every tab, prompt and
-    /// ssh hop and would rename the project under the user.
+    /// directory, else the folder its first terminal started in. Never a
+    /// terminal's title or live directory, which change with every tab,
+    /// prompt, `cd` and ssh hop and would rename the project under the user.
     var name: String {
-        Self.automaticName(
+        let first = sessions.first
+        return Self.automaticName(
             customName: customName,
             customDirectory: customDirectory,
-            firstLocalDirectory: sessions.first { $0.location.remoteConnection == nil }?
-                .currentDirectoryPath,
+            launchDirectory: first?.launchWorkingDirectory,
+            remoteMachine: first?.location.remoteConnection.map { SidebarMachine(connection: $0).label }
+                ?? pendingSidebarMachine.flatMap { $0.isLocal ? nil : $0.label },
             fallback: fallbackName
         )
     }
 
+    /// A project whose first terminal started in the home folder and then
+    /// went to a remote is about that machine, so it takes the machine's name.
     nonisolated static func automaticName(
         customName: String?,
         customDirectory: String?,
-        firstLocalDirectory: String?,
-        fallback: String
+        launchDirectory: String?,
+        remoteMachine: String?,
+        fallback: String,
+        home: String = NSHomeDirectory()
     ) -> String {
         if let customName = normalizedCustomName(customName) { return customName }
-        for path in [customDirectory, firstLocalDirectory] {
-            guard let path else { continue }
-            let folder = (path as NSString).lastPathComponent
-            if !folder.isEmpty, folder != "/" { return folder }
+        if let customDirectory, let folder = folderName(customDirectory) { return folder }
+        if let remoteMachine,
+           launchDirectory == nil || (launchDirectory as NSString?)?.standardizingPath == home {
+            return remoteMachine
         }
+        if let launchDirectory, let folder = folderName(launchDirectory) { return folder }
         return fallback
+    }
+
+    nonisolated private static func folderName(_ path: String) -> String? {
+        let folder = (path as NSString).lastPathComponent
+        return folder.isEmpty || folder == "/" ? nil : folder
     }
 
     /// Manual project names are user-authored labels, not terminal protocol
