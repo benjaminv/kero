@@ -192,6 +192,11 @@ struct SessionSnapshot: Codable {
         /// automatic (the closest git repository, never persisted).
         /// Optional so older snapshots still decode.
         var customDirectory: String?
+        /// The folder the project's first terminal started in, which names
+        /// the project. Restored shells start in their last directory, so
+        /// without it a relaunch renames the project after the last `cd`.
+        /// Optional so older snapshots still decode.
+        var launchDirectory: String?
         var tabs: [TabSnapshot]
         var selectedTabIndex: Int?
     }

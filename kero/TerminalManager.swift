@@ -934,6 +934,8 @@ final class TerminalManager: nonisolated ObservableObject {
                 return ProjectSnapshot(
                     customName: project.customName,
                     customDirectory: project.customDirectory,
+                    launchDirectory: project.restoredLaunchDirectory
+                        ?? project.sessions.first?.launchWorkingDirectory,
                     tabs: tabs,
                     selectedTabIndex: savedTabs.firstIndex { $0.0.id == project.selectedTabID }
                 )
@@ -1051,6 +1053,7 @@ final class TerminalManager: nonisolated ObservableObject {
             let project = makeProject(createInitialSession: false)
             project.customName = Project.normalizedCustomName(saved.customName)
             project.customDirectory = saved.customDirectory
+            project.restoredLaunchDirectory = saved.launchDirectory
             var restoredContexts: [(tab: PaneTab, sessionIndex: Int)] = []
             for savedTab in saved.tabs {
                 guard let tab = project.restoreTab(

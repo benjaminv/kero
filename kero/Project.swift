@@ -25,6 +25,9 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
     /// selected session's working directory, re-derived as the session
     /// moves (see `panelRoot(followingSessionAt:)`).
     @Published var customDirectory: String?
+    /// Where the first terminal started before the last relaunch; see
+    /// `ProjectSnapshot.launchDirectory`.
+    var restoredLaunchDirectory: String?
     @Published var tabs: [PaneTab] = []
     /// The machine a project opened from a sidebar machine heading is on its
     /// way to. The sidebar files it there while its `ssh` connects, instead
@@ -75,7 +78,7 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
         return Self.automaticName(
             customName: customName,
             customDirectory: customDirectory,
-            launchDirectory: first?.launchWorkingDirectory,
+            launchDirectory: restoredLaunchDirectory ?? first?.launchWorkingDirectory,
             remoteMachine: first?.location.remoteConnection.map { SidebarMachine(connection: $0).label }
                 ?? pendingSidebarMachine.flatMap { $0.isLocal ? nil : $0.label },
             fallback: fallbackName
