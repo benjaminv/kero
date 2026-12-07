@@ -117,12 +117,16 @@ struct TmuxScan: Equatable {
 
     /// Pane lines start with "P", client lines with "C" (pid, parent pid or
     /// "-", tty, pane, clients on its session, session), session lines with
-    /// "K" (clients, group size, name), shell lines with "S" (pid, tty). Fields are
+    /// "K" (clients, group or "-", name), shell lines with "S" (pid, tty). Fields are
     /// tab-separated.
     static func parse(_ output: String) -> TmuxScan {
         var scan = TmuxScan()
         var paneLines: [Substring] = []
         var clock: TimeInterval?
+        // Kero sessions with no client, and the groups holding a session
+        // the user made.
+        var unattachedKero: [(name: String, group: String)] = []
+        var groupsWithUserSession = Set<String>()
         for line in output.split(whereSeparator: \.isNewline) {
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
             switch fields.first {
@@ -137,11 +141,13 @@ struct TmuxScan: Equatable {
                     sessionAttached: Int(fields[5]) ?? 0
                 ))
             case "K" where fields.count >= 4:
+                let group = String(fields[2])
                 let name = fields[3...].joined(separator: "\t")
-                // Never the last session holding its windows: killing it
-                // would close the windows and the agents in them.
-                if fields[1] == "0", (Int(fields[2]) ?? 0) > 1, TmuxAgent.isKeroSession(name) {
-                    scan.staleKeroSessions.append(name)
+                guard group != "-" else { continue }
+                if !TmuxAgent.isKeroSession(name) {
+                    groupsWithUserSession.insert(group)
+                } else if fields[1] == "0" {
+                    unattachedKero.append((name, group))
                 }
             case "T" where fields.count == 2:
                 clock = TimeInterval(fields[1])
@@ -151,6 +157,11 @@ struct TmuxScan: Equatable {
                 continue
             }
         }
+        // Only while the user's own session still holds the windows: killing
+        // the last session in a group closes its windows and their agents.
+        scan.staleKeroSessions = unattachedKero
+            .filter { groupsWithUserSession.contains($0.group) }
+            .map(\.name)
         // A remote reports its own clock; this Mac's scan has no T line.
         scan.agents = TmuxAgent.parse(
             paneLines.joined(separator: "\n"),
@@ -160,10 +171,10 @@ struct TmuxScan: Equatable {
     }
 
     static let paneFormat = "P\t" + TmuxAgent.listFormat
-    /// Clients, then how many sessions share its windows (0 when not
-    /// grouped), then the name.
+    /// Clients, then the group sharing its windows ("-" when not grouped),
+    /// then the name.
     static let sessionFormat =
-        "K\t#{session_attached}\t#{?session_grouped,#{session_group_size},0}\t#{session_name}"
+        "K\t#{session_attached}\t#{?session_grouped,#{session_group},-}\t#{session_name}"
 }
 
 /// A tmux client running in a Kero terminal.
@@ -507,10 +518,13 @@ extension TmuxScan {
             "P\tgrouped\t1\t%1\tclaude\t900\t⠂ contextman-builder",
             "C\t812\t-\t/dev/ttys004\t%1\t2\tcto",
             "C\t900\t899\t/dev/pts/3\t%0\t1\tcto-kero-ab12",
-            "K\t1\t2\tcto-kero-ab12",
-            "K\t0\t2\tdc-kero-0f0f",
-            "K\t0\t1\tgone-kero-1234",
-            "K\t0\t2\tdc",
+            "K\t1\tcto\tcto-kero-ab12",
+            "K\t2\tcto\tcto",
+            "K\t0\tdc\tdc-kero-0f0f",
+            "K\t0\tdc\tdc",
+            "K\t0\tgone\tgone-kero-1234",
+            "K\t0\tgone\tgone-kero-5678",
+            "K\t0\t-\tlone-kero-9abc",
             "S\t899\t/dev/pts/3",
         ].joined(separator: "\n")
         let scan = parse(sample)
