@@ -78,8 +78,8 @@ enum DebugTestHooks {
 
         case "window.capture":
             guard let path = request["path"] as? String,
-                  let window = list?.window ?? NSApp.windows.first(where: \.isVisible),
-                  let view = window.contentView?.superview ?? window.contentView
+                  // The sidebar's column; terminals draw with Metal and capture blank.
+                  let list, let view = list.superview?.superview ?? list.superview
             else { throw Failure(description: "path and window required") }
             let previous = NSApp.appearance
             if let name = request["appearance"] as? String {
@@ -163,6 +163,11 @@ enum DebugTestHooks {
             project.selectedTabID = project.tabs[index].id
             return "ok"
 
+        case "tab.rename":
+            guard let tab = try manager().selectedProject?.selectedTab else { throw Failure(description: "no tab") }
+            tab.customName = request["name"] as? String
+            return "ok"
+
         case "tab.close":
             guard let project = try manager().selectedProject,
                   let tab = project.selectedTab else { throw Failure(description: "no tab") }
@@ -183,7 +188,28 @@ enum DebugTestHooks {
             guard let session = try manager().selectedProject?.selectedSession,
                   let text = request["text"] as? String
             else { throw Failure(description: "no terminal") }
-            session.sendCommand(text)
+            // Return goes as its own key: inside one send it is pasted text.
+            // "raw" types into whatever runs, such as a remote shell over ssh.
+            if request["raw"] as? Bool == true {
+                session.sendCommand(text)
+            } else {
+                let ready = await withCheckedContinuation { done in
+                    TerminalManager.sendWhenShellReady(session, command: text, attemptsLeft: 100) {
+                        done.resume(returning: $0)
+                    }
+                }
+                guard ready else { throw Failure(description: "shell not ready") }
+            }
+            // Sent text is pasted, so a Return in it never submits; press the key.
+            if request["enter"] as? Bool ?? true {
+                guard let view = session.surface as? NSView, let window = view.window,
+                      let down = NSEvent.keyEvent(
+                          with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                          windowNumber: window.windowNumber, context: nil, characters: "\r",
+                          charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)
+                else { throw Failure(description: "terminal not on screen") }
+                view.keyDown(with: down)
+            }
             return "ok"
 
         case "pane.read":
@@ -194,6 +220,10 @@ enum DebugTestHooks {
                 "title": session.title,
                 "remote": session.location.remoteConnection?.destination ?? "",
                 "foreground_pid": Int(session.surface.foregroundPid ?? 0),
+                "text": (try? await session.automationReadText(
+                    maxLines: request["lines"] as? Int ?? 15, maxColumns: 200,
+                    requireIdleAgentForHistory: false
+                )) ?? "",
             ] as [String: Any]
 
         default:

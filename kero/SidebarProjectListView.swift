@@ -962,7 +962,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 
     // MARK: Rename
 
-    @objc private func beginRename() {
+    @objc fileprivate func beginRename() {
         isRenaming = true
         renameField.stringValue = project.name
         titleLabel.isHidden = true
@@ -973,7 +973,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
         renameField.currentEditor()?.selectAll(nil)
     }
 
-    private func endRename(commit: Bool) {
+    fileprivate func endRename(commit: Bool) {
         guard isRenaming else { return }
         isRenaming = false
         // Leaving the field without typing keeps the automatic name live
@@ -1354,6 +1354,10 @@ extension SidebarProjectListView {
         }
         guard matches.indices.contains(index) else { return false }
         switch matches[index] {
+        case let row as SidebarProjectRowView where action == "rename-unchanged":
+            // Double-click to rename, then click away without typing.
+            row.beginRename()
+            row.endRename(commit: true)
         case let row as SidebarProjectRowView:
             row.onSelect?()
         case let header as SidebarMachineHeaderView:
