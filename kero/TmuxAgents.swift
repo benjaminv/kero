@@ -27,11 +27,14 @@ struct TmuxAgent: Hashable {
     ].joined(separator: "\t")
 
     static func parse(_ output: String) -> [TmuxAgent] {
-        output.split(whereSeparator: \.isNewline).compactMap { line in
+        // Grouped sessions list a shared pane once per session; keep one.
+        var seen = Set<String>()
+        return output.split(whereSeparator: \.isNewline).compactMap { line -> TmuxAgent? in
             let fields = line.split(separator: "\t", maxSplits: 4, omittingEmptySubsequences: false)
             guard fields.count == 5, let window = Int(fields[1]),
                   isClaude(command: String(fields[3]))
             else { return nil }
+            guard seen.insert(String(fields[2])).inserted else { return nil }
             let title = String(fields[4])
             return TmuxAgent(
                 sessionName: String(fields[0]),
@@ -74,6 +77,9 @@ final class TmuxAgentScanner: ObservableObject {
     private let manager: TerminalManager
     private var timer: Timer?
     private var inFlight: Set<String?> = []
+    /// Each remote poll starts the remote login shell, so remotes are asked
+    /// on every other tick.
+    private var tick = 0
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -113,6 +119,8 @@ final class TmuxAgentScanner: ObservableObject {
         scan(machineKey: nil) {
             Self.runLocalTmux(["list-panes", "-a", "-F", TmuxAgent.listFormat])
         }
+        tick += 1
+        guard tick % 2 == 1 else { return }
         for (key, connection) in remotes {
             scan(machineKey: key) {
                 let result = try? await connection.run(
@@ -142,66 +150,98 @@ final class TmuxAgentScanner: ObservableObject {
     // MARK: Switching to an agent
 
     /// Shows `agent` in the Kero pane attached to its tmux server: switches
-    /// that tmux client to the agent's pane, then focuses the Kero pane. On
-    /// this Mac the client is matched to its Kero pane by process id; over
-    /// ssh, where pids mean nothing here, the most recently used client wins.
-    /// With no client attached on this Mac, a new tab attaches to it.
+    /// that tmux client to the agent's pane, then focuses the Kero pane. Only
+    /// a client running in a Kero pane is ever switched, never one in another
+    /// app or on another computer attached to the same server. On this Mac a
+    /// client is matched by process id; on a remote, by being the login shell
+    /// Kero's ssh opened, a child of it, or on its terminal.
     func activate(_ agent: TmuxAgent, on machine: SidebarMachine) {
-        let clientFormat = "#{client_pid}\t#{client_tty}\t#{client_activity}"
         if machine.isLocal {
-            let localSessions = manager.projects.flatMap { project in
-                project.sessions.filter { $0.location.remoteConnection == nil }
-                    .map { (project, $0) }
-            }
-            let byPid = Dictionary(
-                localSessions.compactMap { pair in pair.1.surface.foregroundPid.map { ($0, pair) } },
-                uniquingKeysWith: { first, _ in first }
-            )
-            Task { [weak self] in
-                let output = await Task.detached {
-                    Self.runLocalTmux(["list-clients", "-F", clientFormat])
-                }.value
-                guard let self else { return }
-                let clients = Self.parseClients(output ?? "")
-                let client = clients.first { byPid[$0.pid] != nil } ?? clients.first
-                guard let client else {
-                    self.attachInNewTab(agent)
-                    return
-                }
-                _ = await Task.detached {
-                    Self.runLocalTmux(["switch-client", "-c", client.tty, "-t", agent.paneID])
-                }.value
-                if let (project, session) = byPid[client.pid] {
-                    self.focus(session, in: project)
-                }
-            }
+            activateLocal(agent)
         } else {
-            guard let connection = manager.projects.lazy
-                .flatMap(\.remoteConnections)
-                .first(where: { SidebarMachine(connection: $0) == machine && $0.state == .connected })
-            else { return NSSound.beep() }
-            Task { [weak self] in
-                let listed = try? await connection.run(
-                    [Self.remoteTmux(["list-clients", "-F", clientFormat])], stdin: nil, timeout: 5
-                )
-                let clients = Self.parseClients(
-                    listed.flatMap { String(data: $0.stdout, encoding: .utf8) } ?? ""
-                )
-                guard let self else { return }
-                guard let client = clients.first else { return NSSound.beep() }
-                _ = try? await connection.run(
-                    [Self.remoteTmux(["switch-client", "-c", client.tty, "-t", agent.paneID])],
-                    stdin: nil, timeout: 5
-                )
-                let project = self.manager.selectedProject.flatMap { selected in
-                    selected.sessionsByMachine.contains { $0.machine == machine } ? selected : nil
-                } ?? self.manager.projects.first { project in
-                    project.sessionsByMachine.contains { $0.machine == machine }
+            activateRemote(agent, on: machine)
+        }
+    }
+
+    private func activateLocal(_ agent: TmuxAgent) {
+        var byPid: [pid_t: (Project, TerminalSession)] = [:]
+        for project in manager.projects {
+            for session in project.sessions where session.location.remoteConnection == nil {
+                if let pid = session.surface.foregroundPid, byPid[pid] == nil {
+                    byPid[pid] = (project, session)
                 }
-                guard let project else { return }
-                self.manager.selectedProjectID = project.id
-                project.focusSession(on: machine)
             }
+        }
+        Task { [weak self] in
+            let output = await Task.detached {
+                Self.runLocalTmux(["list-clients", "-F", "#{client_pid} #{client_tty}"])
+            }.value
+            guard let self else { return }
+            let match = (output ?? "").split(whereSeparator: \.isNewline).lazy.compactMap {
+                line -> (tty: String, project: Project, session: TerminalSession)? in
+                let fields = line.split(separator: " ")
+                guard fields.count == 2, let pid = pid_t(fields[0]),
+                      let (project, session) = byPid[pid] else { return nil }
+                return (String(fields[1]), project, session)
+            }.first
+            guard let match else { return self.attachInNewTab(agent) }
+            _ = await Task.detached {
+                Self.runLocalTmux(["switch-client", "-c", match.tty, "-t", agent.paneID])
+            }.value
+            self.focus(match.session, in: match.project)
+        }
+    }
+
+    private func activateRemote(_ agent: TmuxAgent, on machine: SidebarMachine) {
+        var byShell: [pid_t: (Project, TerminalSession)] = [:]
+        var connection: RemoteConnection?
+        for project in manager.projects {
+            for session in project.sessions {
+                guard let remote = session.location.remoteConnection,
+                      remote.state == .connected,
+                      SidebarMachine(connection: remote) == machine
+                else { continue }
+                connection = connection ?? remote
+                if let shell = remote.shellProcessID, byShell[shell] == nil {
+                    byShell[shell] = (project, session)
+                }
+            }
+        }
+        guard let connection, !byShell.isEmpty else { return NSSound.beep() }
+        let shells = byShell.keys.map(String.init).joined(separator: " ")
+        // "C pid ppid tty" per client, then "S pid tty" per Kero login shell.
+        let script = """
+            command -v tmux >/dev/null 2>&1 || exit 0; \
+            tmux list-clients -F '#{client_pid} #{client_tty}' 2>/dev/null | \
+            while read -r p t; do echo "C $p $(ps -o ppid= -p "$p" | tr -d ' ') $t"; done; \
+            for s in \(shells); do echo "S $s /dev/$(ps -o tty= -p "$s" | tr -d ' ')"; done
+            """
+        Task { [weak self] in
+            let result = try? await connection.run([script], stdin: nil, timeout: 5)
+            guard let self else { return }
+            let lines = (result.flatMap { String(data: $0.stdout, encoding: .utf8) } ?? "")
+                .split(whereSeparator: \.isNewline).map { $0.split(separator: " ").map(String.init) }
+            var shellByTTY: [String: pid_t] = [:]
+            for fields in lines where fields.count == 3 && fields[0] == "S" {
+                if let pid = pid_t(fields[1]) { shellByTTY[fields[2]] = pid }
+            }
+            let match = lines.lazy.compactMap { fields -> (tty: String, shell: pid_t)? in
+                guard fields.count == 4, fields[0] == "C",
+                      let pid = pid_t(fields[1]) else { return nil }
+                let parent = pid_t(fields[2])
+                if byShell[pid] != nil { return (fields[3], pid) }
+                if let parent, byShell[parent] != nil { return (fields[3], parent) }
+                if let shell = shellByTTY[fields[3]] { return (fields[3], shell) }
+                return nil
+            }.first
+            guard let match, let (project, session) = byShell[match.shell] else {
+                return NSSound.beep()
+            }
+            _ = try? await connection.run(
+                [Self.remoteTmux(["switch-client", "-c", match.tty, "-t", agent.paneID])],
+                stdin: nil, timeout: 5
+            )
+            self.focus(session, in: project)
         }
     }
 
@@ -218,8 +258,15 @@ final class TmuxAgentScanner: ObservableObject {
         }
     }
 
+    /// New terminals start on this Mac, so any project can hold the tab;
+    /// prefer the selected one, then one already working locally.
     private func attachInNewTab(_ agent: TmuxAgent) {
-        let project = manager.selectedProject ?? manager.newProject()
+        let hasLocal: (Project) -> Bool = { project in
+            project.sessions.contains { $0.location.remoteConnection == nil }
+        }
+        let project = manager.selectedProject.flatMap { hasLocal($0) ? $0 : nil }
+            ?? manager.projects.first(where: hasLocal)
+            ?? manager.newProject()
         let session = project.newSession()
         let command = ["tmux", "attach", "-t", agent.paneID]
             .map(RemoteCommands.quote)
@@ -228,21 +275,6 @@ final class TmuxAgentScanner: ObservableObject {
     }
 
     // MARK: Running tmux
-
-    private struct Client {
-        let pid: pid_t
-        let tty: String
-        let activity: Int
-    }
-
-    /// Most recently used first.
-    private static func parseClients(_ output: String) -> [Client] {
-        output.split(whereSeparator: \.isNewline).compactMap { line -> Client? in
-            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard fields.count == 3, let pid = pid_t(fields[0]) else { return nil }
-            return Client(pid: pid, tty: String(fields[1]), activity: Int(fields[2]) ?? 0)
-        }.sorted { $0.activity > $1.activity }
-    }
 
     /// The remote login shell finds tmux on its own PATH; a machine without
     /// tmux answers with nothing instead of an error.
@@ -268,6 +300,12 @@ final class TmuxAgentScanner: ObservableObject {
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return nil }
+        // A wedged tmux server must not hold a pool thread forever.
+        let watchdog = DispatchWorkItem { [process] in
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: watchdog)
+        defer { watchdog.cancel() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { return nil }
