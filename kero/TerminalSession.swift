@@ -50,7 +50,9 @@ final class TerminalSession: NSObject, nonisolated ObservableObject, nonisolated
     private static let persistedHistoryLineLimit = 500
 
     private let shellPath: String
-    private let launchWorkingDirectory: String
+    /// Where the shell started. Unlike the live directory it never moves
+    /// with `cd`, so the project names itself after it.
+    private(set) var launchWorkingDirectory: String
     private let launchDirectoryURL: URL?
     private let shellPidFileURL: URL?
     private var cachedShellPid: pid_t?

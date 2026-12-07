@@ -1,0 +1,568 @@
+//
+//  TmuxAgents.swift
+//  kero
+//
+
+import AppKit
+import Combine
+
+/// A Claude Code pane inside tmux on one machine. Several agents often share
+/// one Kero pane that runs `tmux attach`, so Kero's own agent detection sees
+/// only the tmux client; tmux itself knows each pane.
+struct TmuxAgent: Hashable {
+    let sessionName: String
+    let windowIndex: Int
+    /// tmux's stable pane id (`%12`), a valid target for every command.
+    let paneID: String
+    let name: String
+    /// Claude Code redraws its spinner many times a second while it works and
+    /// prints nothing while it waits. Its title keeps `✳` either way in
+    /// current releases; older ones put the spinner in the title.
+    let isWorking: Bool
+
+    /// How recent the window's last output must be for its agent to count as
+    /// working. Typing into an idle agent also counts, briefly.
+    static let workingWindow: TimeInterval = 3
+
+    /// One line per pane, tab-separated. Tabs never appear in session names
+    /// or Claude's titles, unlike spaces and colons.
+    static let listFormat = [
+        "#{session_name}", "#{window_index}", "#{pane_id}",
+        "#{pane_current_command}", "#{window_activity}", "#{pane_title}",
+    ].joined(separator: "\t")
+
+    /// `now` is the machine's own clock, as window_activity uses it.
+    static func parse(_ output: String, now: TimeInterval) -> [TmuxAgent] {
+        // Grouped sessions list a shared pane once per session; keep one,
+        // from the session the user made rather than one Kero linked to it.
+        var seen = Set<String>()
+        let lines = output.split(whereSeparator: \.isNewline)
+        let ordered = lines.filter { !isKeroSession(String($0.prefix { $0 != "\t" })) }
+            + lines.filter { isKeroSession(String($0.prefix { $0 != "\t" })) }
+        return ordered.compactMap { line -> TmuxAgent? in
+            let fields = line.split(separator: "\t", maxSplits: 5, omittingEmptySubsequences: false)
+            guard fields.count == 6, let window = Int(fields[1]),
+                  isClaude(command: String(fields[3]))
+            else { return nil }
+            guard seen.insert(String(fields[2])).inserted else { return nil }
+            let title = String(fields[5])
+            let lastOutput = TimeInterval(fields[4]) ?? 0
+            let spinner = title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
+            return TmuxAgent(
+                sessionName: String(fields[0]),
+                windowIndex: window,
+                paneID: String(fields[2]),
+                name: displayName(title: title, fallback: String(fields[0])),
+                isWorking: spinner || now - lastOutput <= workingWindow
+            )
+        }
+    }
+
+    /// Kero shows tmux through its own session linked to the user's, so
+    /// changing windows never moves the user's other views of that session.
+    /// Linked sessions share the windows but each has its own current one.
+    static func linkedSessionName(for session: String) -> String {
+        session + "-kero-" + String(format: "%04x", UInt16.random(in: .min ... .max))
+    }
+
+    static func isKeroSession(_ name: String) -> Bool {
+        name.range(of: #"-kero-[0-9a-f]{4}$"#, options: .regularExpression) != nil
+    }
+
+    static func isKeroSession(_ name: String, linkedTo session: String) -> Bool {
+        name.hasPrefix(session + "-kero-") && isKeroSession(name)
+    }
+
+    /// Claude's process is `claude` on Linux and its version (`2.1.337`) on
+    /// macOS, where the binary is named after the release.
+    static func isClaude(command: String) -> Bool {
+        command == "claude"
+            || command.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil
+    }
+
+    /// Drops the status glyph Claude puts before the session name.
+    static func displayName(title: String, fallback: String) -> String {
+        var name = title.trimmingCharacters(in: .whitespaces)
+        if let first = name.unicodeScalars.first,
+           !CharacterSet.alphanumerics.contains(first),
+           let space = name.firstIndex(of: " ") {
+            name = String(name[name.index(after: space)...])
+                .trimmingCharacters(in: .whitespaces)
+        }
+        return name.isEmpty ? fallback : name
+    }
+}
+
+/// What tmux on one machine reported: its Claude panes, and every client
+/// attached to it with the pane that client is showing.
+struct TmuxScan: Equatable {
+    struct Client: Equatable {
+        let pid: pid_t
+        /// Only reported over ssh, where pids are matched to Kero's shells.
+        let parentPid: pid_t?
+        let tty: String
+        let paneID: String
+        /// The session the client shows, and how many clients show it.
+        let sessionName: String
+        let sessionAttached: Int
+    }
+
+    var agents: [TmuxAgent] = []
+    var clients: [Client] = []
+    /// Sessions Kero linked that no client shows any more, such as ones
+    /// tmux-resurrect brought back after a reboot.
+    var staleKeroSessions: [String] = []
+    /// Remote only: the terminal of each Kero login shell, by pid.
+    var shellTTYs: [pid_t: String] = [:]
+
+    /// Pane lines start with "P", client lines with "C" (pid, parent pid or
+    /// "-", tty, pane, clients on its session, session), session lines with
+    /// "K" (clients, group or "-", name), shell lines with "S" (pid, tty). Fields are
+    /// tab-separated.
+    static func parse(_ output: String) -> TmuxScan {
+        var scan = TmuxScan()
+        var paneLines: [Substring] = []
+        var clock: TimeInterval?
+        // Kero sessions with no client, and the groups holding a session
+        // the user made.
+        var unattachedKero: [(name: String, group: String)] = []
+        var groupsWithUserSession = Set<String>()
+        for line in output.split(whereSeparator: \.isNewline) {
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+            switch fields.first {
+            case "P":
+                paneLines.append(line.dropFirst(2))
+            case "C" where fields.count >= 7:
+                guard let pid = pid_t(fields[1]) else { continue }
+                scan.clients.append(Client(
+                    pid: pid, parentPid: pid_t(fields[2]),
+                    tty: String(fields[3]), paneID: String(fields[4]),
+                    sessionName: fields[6...].joined(separator: "\t"),
+                    sessionAttached: Int(fields[5]) ?? 0
+                ))
+            case "K" where fields.count >= 4:
+                let group = String(fields[2])
+                let name = fields[3...].joined(separator: "\t")
+                guard group != "-" else { continue }
+                if !TmuxAgent.isKeroSession(name) {
+                    groupsWithUserSession.insert(group)
+                } else if fields[1] == "0" {
+                    unattachedKero.append((name, group))
+                }
+            case "T" where fields.count == 2:
+                clock = TimeInterval(fields[1])
+            case "S" where fields.count == 3:
+                if let pid = pid_t(fields[1]) { scan.shellTTYs[pid] = String(fields[2]) }
+            default:
+                continue
+            }
+        }
+        // Only while the user's own session still holds the windows: killing
+        // the last session in a group closes its windows and their agents.
+        scan.staleKeroSessions = unattachedKero
+            .filter { groupsWithUserSession.contains($0.group) }
+            .map(\.name)
+        // A remote reports its own clock; this Mac's scan has no T line.
+        scan.agents = TmuxAgent.parse(
+            paneLines.joined(separator: "\n"),
+            now: clock ?? Date().timeIntervalSince1970
+        )
+        return scan
+    }
+
+    static let paneFormat = "P\t" + TmuxAgent.listFormat
+    /// Clients, then the group sharing its windows ("-" when not grouped),
+    /// then the name.
+    static let sessionFormat =
+        "K\t#{session_attached}\t#{?session_grouped,#{session_group},-}\t#{session_name}"
+}
+
+/// A tmux client running in a Kero terminal.
+struct KeroTmuxClient {
+    let client: TmuxScan.Client
+    let project: Project
+    let session: TerminalSession
+}
+
+/// Keeps what tmux reports on each machine for the sidebar: this Mac by
+/// running tmux, each connected remote over its existing ssh control socket.
+/// Polls only while the sidebar is on screen.
+@MainActor
+final class TmuxAgentScanner: ObservableObject {
+    /// Keyed by `SidebarMachine.key` (`nil` for this Mac).
+    @Published private(set) var scans: [String?: TmuxScan] = [:]
+
+    private let manager: TerminalManager
+    private var timer: Timer?
+    private var inFlight: Set<String?> = []
+    /// Each remote poll starts the remote login shell, so remotes are asked
+    /// on every other tick.
+    private var tick = 0
+    /// Tabs Kero opened to attach to an agent, with the name Kero gave each.
+    /// A click that switches one renames it, unless the user renamed it.
+    private var agentTabNames: [UUID: String] = [:]
+    /// Panes a Kero terminal shows, by machine key, matched when a scan is
+    /// stored so the sidebar's frequent reloads cost nothing.
+    /// Each shown tmux pane, with the Kero terminal showing it.
+    @Published private(set) var shownPanes: [String?: [String: UUID]] = [:]
+
+    init(manager: TerminalManager) {
+        self.manager = manager
+    }
+
+    func start() {
+        guard timer == nil else { return }
+        refresh()
+        let timer = Timer(timeInterval: 4, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    func refresh() {
+        let remotes = remoteMachines()
+        let live = Set<String?>([nil] + remotes.map(\.key))
+        if scans.keys.contains(where: { !live.contains($0) }) {
+            scans = scans.filter { live.contains($0.key) }
+            shownPanes = shownPanes.filter { live.contains($0.key) }
+        }
+        tick += 1
+        let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
+        for machine in machines {
+            guard inFlight.insert(machine.key).inserted else { continue }
+            Task { [weak self] in
+                guard let self else { return }
+                let scan = await self.scan(machine)
+                self.inFlight.remove(machine.key)
+                self.store(scan, for: machine)
+            }
+        }
+    }
+
+    private func store(_ scan: TmuxScan?, for machine: SidebarMachine) {
+        let scan = scan ?? TmuxScan()
+        if scans[machine.key] != scan { scans[machine.key] = scan }
+        var shown: [String: UUID] = [:]
+        for client in keroClients(on: machine, in: scan) {
+            shown[client.client.paneID] = client.session.id
+        }
+        if shownPanes[machine.key] != shown { shownPanes[machine.key] = shown }
+    }
+
+    private func remoteMachines() -> [SidebarMachine] {
+        var seen = Set<SidebarMachine>()
+        var machines: [SidebarMachine] = []
+        for project in manager.projects {
+            for connection in project.remoteConnections where connection.state == .connected {
+                let machine = SidebarMachine(connection: connection)
+                if seen.insert(machine).inserted { machines.append(machine) }
+            }
+        }
+        return machines
+    }
+
+    /// Kero terminals connected to `machine`, by their remote login shell.
+    private func remoteShells(on machine: SidebarMachine)
+        -> (connection: RemoteConnection?, shells: [pid_t: (Project, TerminalSession)]) {
+        var connection: RemoteConnection?
+        var shells: [pid_t: (Project, TerminalSession)] = [:]
+        for project in manager.projects {
+            for session in project.sessions {
+                guard let remote = session.location.remoteConnection,
+                      remote.state == .connected,
+                      SidebarMachine(connection: remote) == machine
+                else { continue }
+                connection = connection ?? remote
+                if let shell = remote.shellProcessID, shells[shell] == nil {
+                    shells[shell] = (project, session)
+                }
+            }
+        }
+        return (connection, shells)
+    }
+
+    private func scan(_ machine: SidebarMachine) async -> TmuxScan? {
+        if machine.isLocal {
+            let output = await Task.detached {
+                Self.runLocalTmux([
+                    "list-panes", "-a", "-F", TmuxScan.paneFormat, ";",
+                    "list-sessions", "-F", TmuxScan.sessionFormat, ";",
+                    "list-clients", "-F",
+                    "C\t#{client_pid}\t-\t#{client_tty}\t#{pane_id}\t#{session_attached}\t#{session_name}",
+                ])
+            }.value
+            return output.map(TmuxScan.parse)
+        }
+        let (connection, shells) = remoteShells(on: machine)
+        guard let connection else { return nil }
+        let script = Self.remoteScanScript(shells: Array(shells.keys))
+        let result = try? await connection.run([script], stdin: nil, timeout: 5)
+        guard let result, result.status == 0 else { return nil }
+        return TmuxScan.parse(String(data: result.stdout, encoding: .utf8) ?? "")
+    }
+
+    /// One login-shell round trip: the panes, each client with its parent
+    /// pid, and the terminal of each Kero shell. `-u` because Kero runs ssh
+    /// with LC_ALL=C, ssh forwards it, and tmux in the C locale prints every
+    /// tab and non-ASCII character as `_`.
+    nonisolated private static func remoteScanScript(shells: [pid_t]) -> String {
+        let shellList = shells.map(String.init).joined(separator: " ")
+        return """
+            command -v tmux >/dev/null 2>&1 || exit 0; \
+            T=$(printf '\\t'); \
+            printf 'T%s%s\\n' "$T" "$(date +%s)"; \
+            tmux -u list-panes -a -F \(RemoteCommands.quote(TmuxScan.paneFormat)) 2>/dev/null; \
+            tmux -u list-sessions -F \(RemoteCommands.quote(TmuxScan.sessionFormat)) 2>/dev/null; \
+            tmux -u list-clients -F '#{client_pid} #{client_tty} #{pane_id} #{session_attached} #{session_name}' 2>/dev/null | \
+            while read -r p t pane n s; do \
+            printf 'C%s%s%s%s%s%s%s%s%s%s%s%s\\n' "$T" "$p" "$T" "$(ps -o ppid= -p "$p" | tr -d ' ')" "$T" "$t" "$T" "$pane" "$T" "$n" "$T" "$s"; done; \
+            for s in \(shellList); do \
+            printf 'S%s%s%s/dev/%s\\n' "$T" "$s" "$T" "$(ps -o tty= -p "$s" | tr -d ' ')"; done; \
+            exit 0
+            """
+    }
+
+    /// Clients on `machine` that run in a Kero terminal. On this Mac a
+    /// client is matched by process id; over ssh, by being Kero's login
+    /// shell, its child, or on its terminal. Clients in other apps or on
+    /// other computers never match.
+    func keroClients(on machine: SidebarMachine, in scan: TmuxScan? = nil) -> [KeroTmuxClient] {
+        guard let scan = scan ?? scans[machine.key] else { return [] }
+        if machine.isLocal {
+            var byPid: [pid_t: (Project, TerminalSession)] = [:]
+            for project in manager.projects {
+                for session in project.sessions where session.location.remoteConnection == nil {
+                    if let pid = session.surface.foregroundPid, byPid[pid] == nil {
+                        byPid[pid] = (project, session)
+                    }
+                }
+            }
+            return scan.clients.compactMap { client in
+                byPid[client.pid].map { KeroTmuxClient(client: client, project: $0.0, session: $0.1) }
+            }
+        }
+        let shells = remoteShells(on: machine).shells
+        let shellByTTY = Dictionary(
+            scan.shellTTYs.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first }
+        )
+        return scan.clients.compactMap { client in
+            let shell = [client.pid, client.parentPid, shellByTTY[client.tty]]
+                .compactMap { $0 }
+                .first { shells[$0] != nil }
+            guard let shell, let (project, session) = shells[shell] else { return nil }
+            return KeroTmuxClient(client: client, project: project, session: session)
+        }
+    }
+
+    // MARK: Switching to an agent
+
+    /// Shows `agent` in a Kero terminal attached to its tmux server, the one
+    /// in the selected project first, and focuses that terminal. On this Mac
+    /// with no Kero terminal attached, a new tab named after the agent
+    /// attaches; on a remote, Kero beeps rather than switch a client it does
+    /// not own.
+    func activate(_ agent: TmuxAgent, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let scan = await self.scan(machine)
+            self.store(scan, for: machine)
+            let clients = self.keroClients(on: machine, in: scan)
+            let chosen = clients.first { $0.project.id == self.manager.selectedProjectID }
+                ?? clients.first
+            guard let chosen else {
+                if machine.isLocal { self.attachInNewTab(agent) } else { NSSound.beep() }
+                return
+            }
+            let arguments = Self.showCommands(agent, in: chosen.client, removing: scan?.staleKeroSessions ?? [])
+            if machine.isLocal {
+                _ = await Task.detached { Self.runLocalTmux(arguments) }.value
+            } else if let connection = self.remoteShells(on: machine).connection {
+                _ = try? await connection.run([Self.remoteTmux(arguments)], stdin: nil, timeout: 5)
+            }
+            self.focus(chosen.session, in: chosen.project, naming: agent)
+            self.refresh()
+        }
+    }
+
+    /// Shows `agent` in `client` without changing what any other client of
+    /// the agent's session shows. A client alone on a session Kero linked to
+    /// the agent's changes window in place; any other client moves to a new
+    /// linked session, which tmux deletes once no client shows it.
+    nonisolated static func showCommands(
+        _ agent: TmuxAgent, in client: TmuxScan.Client, removing stale: [String]
+    ) -> [String] {
+        var commands: [[String]]
+        if client.sessionAttached == 1,
+           TmuxAgent.isKeroSession(client.sessionName, linkedTo: agent.sessionName) {
+            commands = [["select-window", "-t", "=\(client.sessionName):\(agent.windowIndex)"]]
+        } else {
+            let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
+            // destroy-unattached deletes a session no client shows at once,
+            // so it is set only after the client has moved over. keep-group
+            // (tmux 3.4) keeps it while it is the last session holding the
+            // windows; older tmux rejects it after the switch has happened.
+            commands = [
+                ["new-session", "-d", "-t", "=\(agent.sessionName)", "-s", linked],
+                ["select-window", "-t", "=\(linked):\(agent.windowIndex)"],
+                ["switch-client", "-c", client.tty, "-t", "=\(linked)"],
+                ["set-option", "-t", "=\(linked):", "destroy-unattached", "keep-group"],
+            ]
+        }
+        // Selecting a pane changes its window, never a session's window.
+        commands.append(["select-pane", "-t", agent.paneID])
+        commands += stale.map { ["kill-session", "-t", "=\($0)"] }
+        return Array(commands.joined(separator: [";"]))
+    }
+
+    private func focus(_ session: TerminalSession, in project: Project, naming agent: TmuxAgent) {
+        manager.selectedProjectID = project.id
+        for tab in project.tabs {
+            guard let pane = tab.allPanes.first(where: {
+                if case .session(let candidate) = $0.content { return candidate === session }
+                return false
+            }) else { continue }
+            project.selectedTabID = tab.id
+            tab.focusedPaneID = pane.id
+            if let given = agentTabNames[tab.id], tab.customName == given {
+                tab.customName = agent.name
+                agentTabNames[tab.id] = agent.name
+            }
+            return
+        }
+    }
+
+    /// New terminals start on this Mac, so any project can hold the tab;
+    /// prefer the selected one, then one already working locally.
+    private func attachInNewTab(_ agent: TmuxAgent) {
+        let hasLocal: (Project) -> Bool = { project in
+            project.sessions.contains { $0.location.remoteConnection == nil }
+        }
+        let project = manager.selectedProject.flatMap { hasLocal($0) ? $0 : nil }
+            ?? manager.projects.first(where: hasLocal)
+            ?? manager.newProject()
+        manager.selectedProjectID = project.id
+        let session = project.newSession()
+        if let tab = project.selectedTab {
+            tab.customName = agent.name
+            agentTabNames[tab.id] = agent.name
+        }
+        let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
+        let command = [
+            "tmux", "new-session", "-t", "=\(agent.sessionName)", "-s", linked, ";",
+            "select-window", "-t", "=\(linked):\(agent.windowIndex)", ";",
+            "select-pane", "-t", agent.paneID, ";",
+            // Last, since tmux before 3.4 rejects keep-group and stops here.
+            "set-option", "destroy-unattached", "keep-group",
+        ].map(RemoteCommands.quote).joined(separator: " ")
+        TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
+    }
+
+    // MARK: Running tmux
+
+    /// The remote login shell finds tmux on its own PATH; a machine without
+    /// tmux answers with nothing instead of an error.
+    nonisolated private static func remoteTmux(_ arguments: [String]) -> String {
+        "command -v tmux >/dev/null 2>&1 && tmux -u "
+            + arguments.map(RemoteCommands.quote).joined(separator: " ")
+            + " 2>/dev/null"
+    }
+
+    /// GUI apps start with a minimal PATH, so look where package managers
+    /// install tmux.
+    nonisolated private static let localTmuxPath: String? = [
+        "/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux",
+    ].first { FileManager.default.isExecutableFile(atPath: $0) }
+
+    nonisolated private static func runLocalTmux(_ arguments: [String]) -> String? {
+        guard let path = localTmuxPath else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        // A GUI app may start without a UTF-8 locale; see remoteScanScript.
+        process.arguments = ["-u"] + arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        // A wedged tmux server must not hold a pool thread forever.
+        let watchdog = DispatchWorkItem { [process] in
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: watchdog)
+        defer { watchdog.cancel() }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        // list-clients fails with no server running, after list-panes printed.
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+#if DEBUG
+extension TmuxScan {
+    /// Logic checks for the sidebar's tmux reading and project naming, run at
+    /// launch in Debug builds.
+    static func runSelfCheck() {
+        let sample = [
+            "T\t1000",
+            "P\tcto-kero-ab12\t1\t%0\t2.1.329\t900\t✳ cto-m3",
+            "P\tcto\t1\t%0\t2.1.329\t900\t✳ cto-m3",
+            "P\tcto\t2\t%1\tclaude\t900\t⠂ contextman-builder",
+            "P\tcto\t3\t%3\tclaude\t998\t✳ kero-builder",
+            "P\tdc\t1\t%2\tzsh\t1000\tbenhu@pi:~",
+            "P\tgrouped\t1\t%1\tclaude\t900\t⠂ contextman-builder",
+            "C\t812\t-\t/dev/ttys004\t%1\t2\tcto",
+            "C\t900\t899\t/dev/pts/3\t%0\t1\tcto-kero-ab12",
+            "K\t1\tcto\tcto-kero-ab12",
+            "K\t2\tcto\tcto",
+            "K\t0\tdc\tdc-kero-0f0f",
+            "K\t0\tdc\tdc",
+            "K\t0\tgone\tgone-kero-1234",
+            "K\t0\tgone\tgone-kero-5678",
+            "K\t0\t-\tlone-kero-9abc",
+            "S\t899\t/dev/pts/3",
+        ].joined(separator: "\n")
+        let scan = parse(sample)
+        precondition(scan.agents.map(\.name) == ["cto-m3", "contextman-builder", "kero-builder"], "agents")
+        precondition(scan.agents.map(\.isWorking) == [false, true, true], "working")
+        precondition(scan.clients.count == 2 && scan.clients[1].parentPid == 899, "clients")
+        precondition(scan.agents[0].sessionName == "cto", "linked sessions hidden")
+        precondition(scan.staleKeroSessions == ["dc-kero-0f0f"], "stale sessions")
+        let agent = scan.agents[2]
+        precondition(
+            TmuxAgentScanner.showCommands(agent, in: scan.clients[1], removing: [])
+                == ["select-window", "-t", "=cto-kero-ab12:3", ";", "select-pane", "-t", "%3"],
+            "switch inside own linked session"
+        )
+        let moved = TmuxAgentScanner.showCommands(agent, in: scan.clients[0], removing: ["dc-kero-0f0f"])
+        precondition(
+            moved.first == "new-session" && moved.contains("/dev/ttys004")
+                && !moved.contains("=cto:3") && moved.suffix(3) == ["kill-session", "-t", "=dc-kero-0f0f"],
+            "shared session moves to a new linked one"
+        )
+        precondition(!TmuxAgent.isKeroSession("cto-kero-ab12", linkedTo: "ct"), "linked prefix")
+        precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
+        precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
+        precondition(!TmuxAgent.isClaude(command: "2.1"), "version")
+        func name(_ custom: String?, _ pinned: String?, _ launch: String?, _ remote: String?) -> String {
+            Project.automaticName(
+                customName: custom, customDirectory: pinned, launchDirectory: launch,
+                remoteMachine: remote, fallback: "Project 1", home: "/Users/me"
+            )
+        }
+        precondition(name(nil, nil, "/Users/me/Codes/Dc", nil) == "Dc", "folder name")
+        precondition(name(nil, nil, "/Users/me/Codes/Dc", "pi") == "Dc", "repo then ssh")
+        precondition(name(nil, nil, "/Users/me", "pi") == "pi", "home then ssh")
+        precondition(name(nil, nil, "/Users/me", nil) == "me", "home")
+        precondition(name("  Work ", "/tmp", nil, nil) == "Work", "custom name")
+        precondition(name(nil, "/srv/site", "/Users/me", "pi") == "site", "pinned")
+        precondition(name(nil, nil, "/", nil) == "Project 1", "fallback name")
+        NSLog("kero self-check: sidebar ok")
+    }
+}
+#endif

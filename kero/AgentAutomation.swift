@@ -725,7 +725,7 @@ extension PaneTab {
         Self.rollup(sessions.compactMap(\.agentStatus))
     }
 
-    fileprivate static func rollup(_ statuses: [KeroAgentStatus]) -> KeroAgentRollup? {
+    static func rollup(_ statuses: [KeroAgentStatus]) -> KeroAgentRollup? {
         // Idle and unknown remain useful to automation clients, but neither is
         // actionable enough to occupy persistent pane, tab, or project chrome.
         let visibleStatuses = statuses.filter {

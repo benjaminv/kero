@@ -47,6 +47,8 @@ final class TunnelManager: ObservableObject {
         started = true
         #if DEBUG
         TunnelStore.runSelfCheck()
+        TmuxScan.runSelfCheck()
+        DebugTestHooks.start()
         #endif
         TunnelPIDFile.terminateLeftovers()
         tunnels = TunnelStore.load()

@@ -1352,6 +1352,7 @@ private struct PaneTabItem: View {
 
     var body: some View {
         let paneCount = tab.allPanes.count
+        let machineLabel = tab.remoteMachineLabel
         if renamingTabID == tab.id {
             TabRenameChrome(
                 systemImage: tab.focusedContent?.systemImage ?? "terminal",
@@ -1367,15 +1368,16 @@ private struct PaneTabItem: View {
         } else {
             switch tab.focusedContent {
             case .session(let session):
-                SessionTabLabel(session: session, customTitle: tab.customName, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
+                SessionTabLabel(session: session, customTitle: tab.customName, machineLabel: machineLabel, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
             case .file(let file):
-                FileTabLabel(file: file, customTitle: tab.customName, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
+                FileTabLabel(file: file, customTitle: tab.customName, machineLabel: machineLabel, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
             case .browser(let browser):
-                BrowserTabLabel(browser: browser, customTitle: tab.customName, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
+                BrowserTabLabel(browser: browser, customTitle: tab.customName, machineLabel: machineLabel, paneCount: paneCount, agentRollup: tab.agentRollup, isSelected: isSelected, select: select, close: close)
             case .diff(let diff):
                 DiffTabLabel(
                     diff: diff,
                     customTitle: tab.customName,
+                    machineLabel: machineLabel,
                     paneCount: paneCount,
                     agentRollup: tab.agentRollup,
                     isSelected: isSelected,
@@ -1482,6 +1484,7 @@ private struct SessionTabLabel: View {
     @ObservedObject var session: TerminalSession
     /// User-assigned tab name overriding the live terminal title.
     var customTitle: String?
+    var machineLabel: String?
     let paneCount: Int
     let agentRollup: KeroAgentRollup?
     let isSelected: Bool
@@ -1492,6 +1495,7 @@ private struct SessionTabLabel: View {
         TabItemChrome(
             systemImage: "terminal",
             title: customTitle ?? session.title,
+            machineLabel: machineLabel,
             paneCount: paneCount,
             agentRollup: agentRollup,
             isSelected: isSelected,
@@ -1505,6 +1509,7 @@ private struct FileTabLabel: View {
     @ObservedObject var file: FileTab
     /// User-assigned tab name overriding the file name.
     var customTitle: String?
+    var machineLabel: String?
     let paneCount: Int
     let agentRollup: KeroAgentRollup?
     let isSelected: Bool
@@ -1516,6 +1521,7 @@ private struct FileTabLabel: View {
             systemImage: "doc.text",
             fileIconPath: file.path,
             title: customTitle ?? file.name,
+            machineLabel: machineLabel,
             paneCount: paneCount,
             agentRollup: agentRollup,
             isSelected: isSelected,
@@ -1531,6 +1537,7 @@ private struct BrowserTabLabel: View {
     @ObservedObject var browser: BrowserTab
     /// User-assigned tab name overriding the webpage title.
     var customTitle: String?
+    var machineLabel: String?
     let paneCount: Int
     let agentRollup: KeroAgentRollup?
     let isSelected: Bool
@@ -1542,6 +1549,7 @@ private struct BrowserTabLabel: View {
             systemImage: "globe",
             browserIcon: browser,
             title: customTitle ?? browser.title,
+            machineLabel: machineLabel,
             paneCount: paneCount,
             agentRollup: agentRollup,
             isSelected: isSelected,
@@ -1555,6 +1563,7 @@ private struct BrowserTabLabel: View {
 private struct DiffTabLabel: View {
     @ObservedObject var diff: DiffTab
     var customTitle: String?
+    var machineLabel: String?
     let paneCount: Int
     let agentRollup: KeroAgentRollup?
     let isSelected: Bool
@@ -1566,6 +1575,7 @@ private struct DiffTabLabel: View {
             systemImage: "plus.forwardslash.minus",
             fileIconPath: diff.path,
             title: customTitle ?? diff.title,
+            machineLabel: machineLabel,
             paneCount: paneCount,
             agentRollup: agentRollup,
             isSelected: isSelected,
@@ -1583,6 +1593,7 @@ private struct TabItemChrome: View {
     var browserIcon: BrowserTab? = nil
     var fileIconPath: String? = nil
     let title: String
+    var machineLabel: String? = nil
     var paneCount: Int = 1
     var agentRollup: KeroAgentRollup? = nil
     let isSelected: Bool
@@ -1623,6 +1634,10 @@ private struct TabItemChrome: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(isSelected ? .primary : .secondary)
                     .lineLimit(1)
+                if let machineLabel {
+                    MachineChipRepresentable(label: machineLabel)
+                        .fixedSize()
+                }
                 if paneCount > 1 {
                     HStack(spacing: 2) {
                         Image(systemName: "square.split.2x1")

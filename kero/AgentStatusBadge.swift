@@ -392,3 +392,18 @@ struct AgentStatusBadgeRepresentable: NSViewRepresentable {
         view.apply(phase: rollup.phase, count: rollup.count)
     }
 }
+
+/// Hosts `MachineChipView` in the legacy SwiftUI tab strip.
+struct MachineChipRepresentable: NSViewRepresentable {
+    let label: String
+
+    func makeNSView(context: Context) -> MachineChipView {
+        let view = MachineChipView(frame: .zero)
+        view.apply(label: label)
+        return view
+    }
+
+    func updateNSView(_ view: MachineChipView, context: Context) {
+        view.apply(label: label)
+    }
+}

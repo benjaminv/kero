@@ -14,6 +14,13 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [Unreleased]
+
+- The sidebar lists each project once, under its own name or its folder's name rather than the focused terminal's title, with the machines its terminals run on and how many ("This Mac 3 · pi 1")
+- A Machines section lists This Mac and every connected remote, highlights the one the focused pane runs on, and focuses that machine's last-used terminal when clicked
+- Each machine lists the Claude Code agents running in tmux there, grouped by tmux session, with a dot that lights up while an agent works; clicking one switches the Kero terminal attached to that tmux to it, or opens a tab named after the agent, and the agent on screen is highlighted
+- Tabs whose terminals run on a remote machine show that machine's name
+
 ## [0.1.48-remote.3]
 
 - The sidebar groups projects by machine: This Mac is always listed, and a project whose terminal is connected over SSH moves under that machine, named from ~/.ssh/config, with a dot showing whether the connection is up; each machine's + opens a new project already connected there, and once a remote is connected the + at the bottom of the sidebar asks which machine to open the project on

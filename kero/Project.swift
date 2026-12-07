@@ -25,6 +25,9 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
     /// selected session's working directory, re-derived as the session
     /// moves (see `panelRoot(followingSessionAt:)`).
     @Published var customDirectory: String?
+    /// Where the first terminal started before the last relaunch; see
+    /// `ProjectSnapshot.launchDirectory`.
+    var restoredLaunchDirectory: String?
     @Published var tabs: [PaneTab] = []
     /// The machine a project opened from a sidebar machine heading is on its
     /// way to. The sidebar files it there while its `ssh` connects, instead
@@ -66,21 +69,50 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
         }
     }
 
+    /// The user's name for the project, else its folder: the pinned project
+    /// directory, else the folder its first terminal started in. Never a
+    /// terminal's title or live directory, which change with every tab,
+    /// prompt, `cd` and ssh hop and would rename the project under the user.
     var name: String {
-        if let customName = Self.normalizedCustomName(customName) {
-            return customName
+        let first = sessions.first
+        return Self.automaticName(
+            customName: customName,
+            customDirectory: customDirectory,
+            launchDirectory: restoredLaunchDirectory ?? first?.launchWorkingDirectory,
+            remoteMachine: first?.location.remoteConnection.map { SidebarMachine(connection: $0).label }
+                ?? pendingSidebarMachine.flatMap { $0.isLocal ? nil : $0.label },
+            fallback: fallbackName
+        )
+    }
+
+    /// A project whose first terminal started in the home folder and then
+    /// went to a remote is about that machine, so it takes the machine's name.
+    nonisolated static func automaticName(
+        customName: String?,
+        customDirectory: String?,
+        launchDirectory: String?,
+        remoteMachine: String?,
+        fallback: String,
+        home: String = NSHomeDirectory()
+    ) -> String {
+        if let customName = normalizedCustomName(customName) { return customName }
+        if let customDirectory, let folder = folderName(customDirectory) { return folder }
+        if let remoteMachine,
+           launchDirectory == nil || (launchDirectory as NSString?)?.standardizingPath == home {
+            return remoteMachine
         }
-        guard let title = selectedSession?.title,
-              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else {
-            return fallbackName
-        }
-        return title
+        if let launchDirectory, let folder = folderName(launchDirectory) { return folder }
+        return fallback
+    }
+
+    nonisolated private static func folderName(_ path: String) -> String? {
+        let folder = (path as NSString).lastPathComponent
+        return folder.isEmpty || folder == "/" ? nil : folder
     }
 
     /// Manual project names are user-authored labels, not terminal protocol
     /// payloads. Normalize only surrounding whitespace.
-    static func normalizedCustomName(_ name: String?) -> String? {
+    nonisolated static func normalizedCustomName(_ name: String?) -> String? {
         guard let name else { return nil }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed

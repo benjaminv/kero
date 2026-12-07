@@ -1,0 +1,252 @@
+//
+//  DebugTestHooks.swift
+//  kero
+//
+
+#if DEBUG
+import AppKit
+
+/// Debug-only test channel for driving the sidebar from outside the app,
+/// without macOS accessibility or screen-recording permissions. A request is
+/// a distributed notification named `sh.kero.dev.test` whose object is a JSON
+/// string `{"id", "method", ...}`; the reply is written as JSON to
+/// `$TMPDIR/kero-test/<id>.json`. Not compiled into Release builds.
+///
+/// Any local process can post a distributed notification, and this channel
+/// types into terminals, so it starts only when launched with
+/// `-KeroTestHooks YES`, and each request must carry the token written to
+/// `$TMPDIR/kero-test/token` (readable by this user only) at start.
+@MainActor
+enum DebugTestHooks {
+    private static var observer: NSObjectProtocol?
+    private static var token = ""
+
+    static func start() {
+        guard observer == nil, UserDefaults.standard.bool(forKey: "KeroTestHooks") else { return }
+        token = UUID().uuidString
+        try? FileManager.default.createDirectory(
+            at: replyDirectory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: replyDirectory.path)
+        let tokenURL = replyDirectory.appendingPathComponent("token")
+        try? FileManager.default.removeItem(at: tokenURL)
+        guard FileManager.default.createFile(
+            atPath: tokenURL.path, contents: Data(token.utf8), attributes: [.posixPermissions: 0o600]
+        ) else { return }
+        observer = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("sh.kero.dev.test"), object: nil, queue: .main
+        ) { notification in
+            let text = notification.object as? String ?? ""
+            MainActor.assumeIsolated { handle(text) }
+        }
+    }
+
+    private static var replyDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("kero-test", isDirectory: true)
+    }
+
+    private static func handle(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              request["token"] as? String == token,
+              let id = request["id"] as? String,
+              id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" })
+        else { return }
+        Task { @MainActor in
+            var reply: [String: Any]
+            do {
+                reply = ["ok": true, "result": try await run(request)]
+            } catch {
+                reply = ["ok": false, "error": "\(error)"]
+            }
+            try? FileManager.default.createDirectory(at: replyDirectory, withIntermediateDirectories: true)
+            let out = (try? JSONSerialization.data(withJSONObject: reply, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+            try? out.write(to: replyDirectory.appendingPathComponent("\(id).json"), options: .atomic)
+        }
+    }
+
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private static var list: SidebarProjectListView? { SidebarProjectListView.debugCurrent }
+
+    private static func manager() throws -> TerminalManager {
+        guard let manager = list?.debugManager else { throw Failure(description: "no sidebar") }
+        return manager
+    }
+
+    private static func run(_ request: [String: Any]) async throws -> Any {
+        let method = request["method"] as? String ?? ""
+        switch method {
+        case "sidebar.snapshot":
+            guard let list else { throw Failure(description: "no sidebar") }
+            return list.debugSnapshot()
+
+        case "sidebar.press":
+            guard let list, let title = request["title"] as? String else {
+                throw Failure(description: "title required")
+            }
+            let kind = request["kind"] as? String
+            let index = request["index"] as? Int ?? 0
+            guard list.debugPress(kind: kind, title: title, index: index, action: request["action"] as? String)
+            else { throw Failure(description: "no row \(kind ?? "*") \(title)") }
+            return "pressed"
+
+        case "window.capture":
+            guard let path = request["path"] as? String,
+                  // The sidebar's column; terminals draw with Metal and capture blank.
+                  let list, let view = list.superview?.superview ?? list.superview
+            else { throw Failure(description: "path and window required") }
+            let previous = NSApp.appearance
+            if let name = request["appearance"] as? String {
+                NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            defer { NSApp.appearance = previous }
+            view.layoutSubtreeIfNeeded()
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                throw Failure(description: "no bitmap")
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            guard let png = rep.representation(using: .png, properties: [:]) else {
+                throw Failure(description: "no png")
+            }
+            try png.write(to: URL(fileURLWithPath: path))
+            return path
+
+        case "state":
+            let manager = try manager()
+            return manager.projects.enumerated().map { index, project in
+                [
+                    "index": index,
+                    "name": project.name,
+                    "selected": project.id == manager.selectedProjectID,
+                    "selected_tab": project.tabs.firstIndex { $0.id == project.selectedTabID } ?? -1,
+                    "tabs": project.tabs.map { tab in
+                        [
+                            "title": tab.displayTitle ?? "",
+                            "custom_name": tab.customName ?? "",
+                            "machine_label": tab.remoteMachineLabel ?? "",
+                            "panes": tab.allPanes.count,
+                            "focused_pane": tab.allPanes.firstIndex { $0.id == tab.focusedPaneID } ?? -1,
+                        ] as [String: Any]
+                    },
+                ] as [String: Any]
+            }
+
+        case "project.new":
+            let manager = try manager()
+            if let machine = request["machine"] as? String {
+                guard let target = manager.sidebarMachines.map(\.machine).first(where: { $0.label == machine })
+                else { throw Failure(description: "no machine \(machine)") }
+                manager.newProject(on: target)
+            } else {
+                manager.newProject()
+            }
+            return manager.projects.count - 1
+
+        case "project.select":
+            try manager().selectProject(index: request["index"] as? Int ?? 0)
+            return "ok"
+
+        case "project.rename":
+            let manager = try manager()
+            guard let project = manager.selectedProject else { throw Failure(description: "no project") }
+            project.customName = request["name"] as? String
+            return project.name
+
+        case "project.move":
+            let manager = try manager()
+            let from = request["from"] as? Int ?? 0
+            let to = request["to"] as? Int ?? 0
+            manager.moveProject(manager.projects[from].id, to: manager.projects[to].id)
+            return manager.projects.map(\.name)
+
+        case "project.close":
+            let manager = try manager()
+            guard let project = manager.selectedProject else { throw Failure(description: "no project") }
+            manager.close(project)
+            return "ok"
+
+        case "tab.new":
+            guard let project = try manager().selectedProject else { throw Failure(description: "no project") }
+            project.newSession()
+            return project.tabs.count - 1
+
+        case "tab.select":
+            guard let project = try manager().selectedProject else { throw Failure(description: "no project") }
+            let index = request["index"] as? Int ?? 0
+            project.selectedTabID = project.tabs[index].id
+            return "ok"
+
+        case "tab.rename":
+            guard let tab = try manager().selectedProject?.selectedTab else { throw Failure(description: "no tab") }
+            tab.customName = request["name"] as? String
+            return "ok"
+
+        case "tab.close":
+            guard let project = try manager().selectedProject,
+                  let tab = project.selectedTab else { throw Failure(description: "no tab") }
+            project.close(tab)
+            return "ok"
+
+        case "pane.split":
+            try manager().split(toward: .right)
+            return "ok"
+
+        case "pane.focus":
+            guard let tab = try manager().selectedProject?.selectedTab else { throw Failure(description: "no tab") }
+            let index = request["index"] as? Int ?? 0
+            tab.focusedPaneID = tab.allPanes[index].id
+            return "ok"
+
+        case "pane.type":
+            guard let session = try manager().selectedProject?.selectedSession,
+                  let text = request["text"] as? String
+            else { throw Failure(description: "no terminal") }
+            // Return goes as its own key: inside one send it is pasted text.
+            // "raw" types into whatever runs, such as a remote shell over ssh.
+            if request["raw"] as? Bool == true {
+                session.sendCommand(text)
+            } else {
+                let ready = await withCheckedContinuation { done in
+                    TerminalManager.sendWhenShellReady(session, command: text, attemptsLeft: 100) {
+                        done.resume(returning: $0)
+                    }
+                }
+                guard ready else { throw Failure(description: "shell not ready") }
+            }
+            // Sent text is pasted, so a Return in it never submits; press the key.
+            if request["enter"] as? Bool ?? true {
+                guard let view = session.surface as? NSView, let window = view.window,
+                      let down = NSEvent.keyEvent(
+                          with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                          windowNumber: window.windowNumber, context: nil, characters: "\r",
+                          charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)
+                else { throw Failure(description: "terminal not on screen") }
+                view.keyDown(with: down)
+            }
+            return "ok"
+
+        case "pane.read":
+            guard let session = try manager().selectedProject?.selectedSession else {
+                throw Failure(description: "no terminal")
+            }
+            return [
+                "title": session.title,
+                "remote": session.location.remoteConnection?.destination ?? "",
+                "foreground_pid": Int(session.surface.foregroundPid ?? 0),
+                "text": (try? await session.automationReadText(
+                    maxLines: request["lines"] as? Int ?? 15, maxColumns: 200,
+                    requireIdleAgentForHistory: false
+                )) ?? "",
+            ] as [String: Any]
+
+        default:
+            throw Failure(description: "unknown method \(method)")
+        }
+    }
+}
+#endif
