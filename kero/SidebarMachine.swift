@@ -3,13 +3,13 @@
 //  kero
 //
 
-import Foundation
+import AppKit
 
 /// The machine a project row is grouped under in the left sidebar.
 ///
 /// A project has no machine of its own: a pane becomes remote only when the
-/// user types `ssh` in it. The sidebar lists a project under every machine
-/// one of its terminals is on, and highlights the row for the focused pane.
+/// user types `ssh` in it. The sidebar lists projects on their own and
+/// machines in a section below, highlighting the focused pane's machine.
 struct SidebarMachine: Hashable {
     /// `nil` for this Mac; `user@host:port` for a remote.
     let key: String?
@@ -255,54 +255,66 @@ extension Project {
     }
 }
 
-/// One sidebar row: a project's terminals on one machine. A project with
-/// panes on two machines has a row under each.
-struct SidebarEntry {
-    let project: Project
+/// A machine heading in the sidebar's Machines section.
+struct SidebarMachineEntry {
     let machine: SidebarMachine
-    let sessions: [TerminalSession]
+    let connections: [RemoteConnection]
+    /// A project opened from this machine's + is still connecting.
+    let isConnecting: Bool
 }
 
 extension TerminalManager {
-    /// Projects grouped by machine, this Mac first, then remotes in the order
-    /// they first appear in the user's project order. The order depends only
-    /// on where terminals are, never on which pane has focus, so clicking a
-    /// pane never moves rows. This Mac is always listed, even empty, so a
-    /// local project is one click away when every open project is remote.
-    var sidebarGroups: [(machine: SidebarMachine, entries: [SidebarEntry])] {
+    /// This Mac, then every remote a terminal is connected to, in the order
+    /// they first appear across the user's projects. Focus never changes it.
+    var sidebarMachines: [SidebarMachineEntry] {
         var order: [SidebarMachine] = [.local]
-        var members: [SidebarMachine: [SidebarEntry]] = [:]
+        var connections: [SidebarMachine: [RemoteConnection]] = [:]
+        var connecting = Set<SidebarMachine>()
         for project in projects {
-            for (machine, sessions) in project.sessionsByMachine {
-                if members[machine] == nil, !machine.isLocal {
-                    order.append(machine)
-                }
-                members[machine, default: []].append(
-                    SidebarEntry(project: project, machine: machine, sessions: sessions)
-                )
+            if let pending = project.pendingSidebarMachine {
+                connecting.insert(pending)
+                if !order.contains(pending) { order.append(pending) }
+            }
+            for session in project.sessions {
+                guard let connection = session.location.remoteConnection else { continue }
+                let machine = SidebarMachine(connection: connection)
+                if !order.contains(machine) { order.append(machine) }
+                connections[machine, default: []].append(connection)
             }
         }
-        return order.map { machine in (machine, members[machine] ?? []) }
+        return order.map {
+            SidebarMachineEntry(
+                machine: $0,
+                connections: connections[$0] ?? [],
+                isConnecting: connecting.contains($0)
+            )
+        }
     }
 
-    /// The order the sidebar shows projects in, each once at its first row.
-    /// ⌘1-⌘9, the Window menu and project cycling follow it so the shortcut
-    /// matches the row it labels. With every project on this Mac it is
-    /// exactly `projects`.
+    /// The order the sidebar shows projects in. ⌘1-⌘9, the Window menu and
+    /// project cycling follow it so the shortcut matches the row it labels.
     var sidebarOrderedProjects: [Project] {
-        var seen = Set<UUID>()
-        return sidebarGroups.flatMap(\.entries).map(\.project).filter {
-            seen.insert($0.id).inserted
+        projects
+    }
+
+    /// Clicking a machine: focus the last-used terminal there, in the
+    /// selected project when it has one on that machine.
+    func focusMachine(_ machine: SidebarMachine) {
+        let hasTerminal: (Project) -> Bool = { project in
+            project.sessions.contains { project.sidebarMachine(of: $0) == machine }
         }
+        guard let project = selectedProject.flatMap({ hasTerminal($0) ? $0 : nil })
+            ?? projects.first(where: hasTerminal)
+        else { return }
+        selectedProjectID = project.id
+        project.focusSession(on: machine)
     }
 
     /// Machines a new project can open on: this Mac, then every remote that
     /// already has a connected project.
     var sidebarNewProjectMachines: [SidebarMachine] {
-        sidebarGroups.filter { group in
-            group.machine.isLocal || group.entries.contains { entry in
-                entry.sessions.contains { $0.location.remoteConnection?.state == .connected }
-            }
+        sidebarMachines.filter { entry in
+            entry.machine.isLocal || entry.connections.contains { $0.state == .connected }
         }.map(\.machine)
     }
 
@@ -391,4 +403,74 @@ extension TerminalManager {
             )
         }
     }
+}
+
+extension PaneTab {
+    /// The remote machines this tab's terminals run on ("pi", "pi · dc-ben"),
+    /// or nil for a tab entirely on this Mac. Shown in the tab strip so a
+    /// remote tab reads as remote without opening it.
+    @MainActor
+    var remoteMachineLabel: String? {
+        var labels: [String] = []
+        for session in sessions {
+            guard let connection = session.location.remoteConnection else { continue }
+            let label = SidebarMachine(connection: connection).label
+            if !labels.contains(label) { labels.append(label) }
+        }
+        return labels.isEmpty ? nil : labels.joined(separator: " · ")
+    }
+}
+
+/// A small rounded label naming a remote machine, as in the tab strip.
+final class MachineChipView: NSView {
+    private let label = NSTextField(labelWithString: "")
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.cornerRadius = 4
+        label.font = .systemFont(ofSize: 9, weight: .semibold)
+        label.textColor = .secondaryLabelColor
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -5),
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 1),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -1),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func apply(label text: String) {
+        guard label.stringValue != text else { return }
+        label.stringValue = text
+        toolTip = String(
+            localized: "Running on \(text)",
+            comment: "Tooltip on the machine label in a tab. The placeholder is a machine name."
+        )
+        setAccessibilityLabel(toolTip)
+        invalidateIntrinsicContentSize()
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let size = label.intrinsicContentSize
+        return NSSize(width: size.width + 10, height: size.height + 2)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+    }
+
+    override var wantsUpdateLayer: Bool { true }
 }

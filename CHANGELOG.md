@@ -16,8 +16,10 @@ the original feature bullet instead of adding separate entries for them.
 
 ## [Unreleased]
 
-- A project with terminals on more than one machine is listed under each of them, with the number of terminals it has there, and the list no longer reorders when you click between panes; the row for the focused pane's machine is highlighted, and clicking another machine's row focuses that project's last-used terminal there
-- Each machine in the sidebar lists the Claude Code agents running in tmux there, named after their session, with a dot that lights up while an agent works; clicking one switches the attached tmux to that agent and focuses its pane, and the list folds away under its heading
+- The sidebar lists each project once, under its own name or its folder's name rather than the focused terminal's title, with the machines its terminals run on and how many ("This Mac 3 · pi 1")
+- A Machines section lists This Mac and every connected remote, highlights the one the focused pane runs on, and focuses that machine's last-used terminal when clicked
+- Each machine lists the Claude Code agents running in tmux there, grouped by tmux session, with a dot that lights up while an agent works; clicking one switches the Kero terminal attached to that tmux to it, or opens a tab named after the agent, and the agent on screen is highlighted
+- Tabs whose terminals run on a remote machine show that machine's name
 
 ## [0.1.48-remote.3]
 

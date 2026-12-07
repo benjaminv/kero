@@ -66,21 +66,38 @@ final class Project: nonisolated ObservableObject, nonisolated Identifiable {
         }
     }
 
+    /// The user's name for the project, else its folder: the pinned project
+    /// directory, else the directory of the first terminal on this Mac.
+    /// Never a terminal's title, which changes with every tab, prompt and
+    /// ssh hop and would rename the project under the user.
     var name: String {
-        if let customName = Self.normalizedCustomName(customName) {
-            return customName
+        Self.automaticName(
+            customName: customName,
+            customDirectory: customDirectory,
+            firstLocalDirectory: sessions.first { $0.location.remoteConnection == nil }?
+                .currentDirectoryPath,
+            fallback: fallbackName
+        )
+    }
+
+    nonisolated static func automaticName(
+        customName: String?,
+        customDirectory: String?,
+        firstLocalDirectory: String?,
+        fallback: String
+    ) -> String {
+        if let customName = normalizedCustomName(customName) { return customName }
+        for path in [customDirectory, firstLocalDirectory] {
+            guard let path else { continue }
+            let folder = (path as NSString).lastPathComponent
+            if !folder.isEmpty, folder != "/" { return folder }
         }
-        guard let title = selectedSession?.title,
-              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else {
-            return fallbackName
-        }
-        return title
+        return fallback
     }
 
     /// Manual project names are user-authored labels, not terminal protocol
     /// payloads. Normalize only surrounding whitespace.
-    static func normalizedCustomName(_ name: String?) -> String? {
+    nonisolated static func normalizedCustomName(_ name: String?) -> String? {
         guard let name else { return nil }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
