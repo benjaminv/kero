@@ -37,7 +37,7 @@ struct SidebarProjectList: NSViewRepresentable {
 /// assignments.
 final class SidebarProjectListView: NSScrollView {
     private let manager: TerminalManager
-    private let stack = NSStackView()
+    fileprivate let stack = NSStackView()
     private let projectsHeading = SidebarSectionHeadingView(
         title: String(localized: "Projects", comment: "Sidebar section heading over the user's projects.")
     )
@@ -113,6 +113,9 @@ final class SidebarProjectListView: NSScrollView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        #if DEBUG
+        if window != nil { Self.debugCurrent = self }
+        #endif
         if window == nil {
             agentScanner.stop()
         } else {
@@ -181,7 +184,7 @@ final class SidebarProjectListView: NSScrollView {
             ordered.append(header)
             guard !isCollapsed, !agents.isEmpty else { continue }
 
-            let shownPanes = agentScanner.shownPaneIDs[machine.key] ?? []
+            let shownPanes = agentScanner.shownPanes[machine.key] ?? [:]
             var lastSession: String?
             for agent in agents {
                 if agent.sessionName != lastSession {
@@ -197,7 +200,13 @@ final class SidebarProjectListView: NSScrollView {
                 liveAgentRows.insert(key)
                 let row = agentRows[key] ?? makeAgentRow(machine: machine)
                 agentRows[key] = row
-                row.configure(agent: agent, isShown: shownPanes.contains(agent.paneID), fontSize: fontSize)
+                let shownIn = shownPanes[agent.paneID]
+                row.configure(
+                    agent: agent,
+                    isShown: shownIn != nil,
+                    isFocused: shownIn != nil && shownIn == manager.selectedSession?.id,
+                    fontSize: fontSize
+                )
                 ordered.append(row)
             }
         }
@@ -340,7 +349,7 @@ private enum SidebarRowMetrics {
 
 /// "PROJECTS" / "MACHINES": a quiet label over each sidebar section.
 final class SidebarSectionHeadingView: NSView {
-    private let label = NSTextField(labelWithString: "")
+    fileprivate let label = NSTextField(labelWithString: "")
     private var fontSize: Double = 0
 
     init(title: String) {
@@ -391,16 +400,16 @@ final class SidebarMachineHeaderView: NSView {
 
     private let chevron = NSButton()
     private let iconView = NSImageView()
-    private let label = NSTextField(labelWithString: "")
-    private let countLabel = NSTextField(labelWithString: "")
+    fileprivate let label = NSTextField(labelWithString: "")
+    fileprivate let countLabel = NSTextField(labelWithString: "")
     private let addButton = NSButton()
     private let dot = NSView()
-    private var machine: SidebarMachine = .local
-    private var state: State = .connected
-    private var isFocused = false
+    fileprivate var machine: SidebarMachine = .local
+    fileprivate var state: State = .connected
+    fileprivate var isFocused = false
     private var isHovering = false
     private var agentCount = -1
-    private var isCollapsed: Bool?
+    fileprivate var isCollapsed: Bool?
     private var fontSize: Double = 0
     private var trackingArea: NSTrackingArea?
 
@@ -598,16 +607,16 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     var onDragEnded: (() -> Void)?
 
     private let iconView = NSImageView()
-    private let titleLabel = NSTextField(labelWithString: "")
+    fileprivate let titleLabel = NSTextField(labelWithString: "")
     private let renameField = NSTextField()
-    private let subtitleLabel = NSTextField(labelWithString: "")
-    private let badge = AgentStatusBadgeView(frame: .zero)
+    fileprivate let subtitleLabel = NSTextField(labelWithString: "")
+    fileprivate let badge = AgentStatusBadgeView(frame: .zero)
     private let closeButton = NSButton()
-    private let hintLabel = NSTextField(labelWithString: "")
+    fileprivate let hintLabel = NSTextField(labelWithString: "")
     private var iconWidth: NSLayoutConstraint?
 
     private var index = 0
-    private var isSelected = false
+    fileprivate var isSelected = false
     private var focusedMachine: SidebarMachine?
     private var subtitleKey = ""
     private var isDragging = false
@@ -1000,7 +1009,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 
 /// The name of a tmux session, over the agents in it.
 final class SidebarTmuxSessionHeadingView: NSView {
-    private let label = NSTextField(labelWithString: "")
+    fileprivate let label = NSTextField(labelWithString: "")
     private var fontSize: Double = 0
 
     init() {
@@ -1048,9 +1057,10 @@ final class SidebarAgentRowView: NSView {
     var onSelect: ((TmuxAgent) -> Void)?
 
     private let dot = NSView()
-    private let nameLabel = NSTextField(labelWithString: "")
-    private var agent: TmuxAgent?
-    private var isShown = false
+    fileprivate let nameLabel = NSTextField(labelWithString: "")
+    fileprivate var agent: TmuxAgent?
+    fileprivate var isShown = false
+    fileprivate var isFocused = false
     private var fontSize: Double = 0
     private var isHovering = false
     private var trackingArea: NSTrackingArea?
@@ -1091,10 +1101,12 @@ final class SidebarAgentRowView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(agent: TmuxAgent, isShown: Bool, fontSize: Double) {
-        let changed = agent != self.agent || isShown != self.isShown || fontSize != self.fontSize
+    func configure(agent: TmuxAgent, isShown: Bool, isFocused: Bool, fontSize: Double) {
+        let changed = agent != self.agent || isShown != self.isShown
+            || isFocused != self.isFocused || fontSize != self.fontSize
         self.agent = agent
         self.isShown = isShown
+        self.isFocused = isFocused
         guard changed else { return }
         if fontSize != self.fontSize {
             self.fontSize = fontSize
@@ -1116,11 +1128,14 @@ final class SidebarAgentRowView: NSView {
 
     private func updateColors() {
         let working = agent?.isWorking ?? false
-        let alpha: CGFloat = isShown ? 0.07 : (isHovering ? 0.04 : 0)
+        let alpha: CGFloat = isFocused ? 0.09 : isShown ? 0.05 : (isHovering ? 0.04 : 0)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             dot.layer?.backgroundColor = (working ? Theme.accent : NSColor.tertiaryLabelColor).cgColor
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+            // The focused pane's ring, as on the selected project row.
+            layer?.borderColor = isFocused ? Theme.accent.withAlphaComponent(0.85).cgColor : nil
         }
+        layer?.borderWidth = isFocused ? 1.5 : 0
     }
 
     override func updateTrackingAreas() {
@@ -1279,3 +1294,81 @@ final class SidebarNewProjectButtonView: NSView {
         }
     }
 }
+
+#if DEBUG
+/// Read and press the sidebar for DebugTestHooks. Each row is one line:
+/// its kind, title, state flags and detail.
+extension SidebarProjectListView {
+    static weak var debugCurrent: SidebarProjectListView?
+
+    var debugManager: TerminalManager { manager }
+
+    func debugSnapshot() -> [[String: Any]] {
+        stack.arrangedSubviews.compactMap { view -> [String: Any]? in
+            switch view {
+            case let heading as SidebarSectionHeadingView:
+                return ["kind": "section", "title": heading.label.stringValue]
+            case let row as SidebarProjectRowView:
+                return [
+                    "kind": "project", "title": row.titleLabel.stringValue,
+                    "detail": row.subtitleLabel.stringValue, "hint": row.hintLabel.stringValue,
+                    "selected": row.isSelected, "ring": (row.layer?.borderWidth ?? 0) > 0,
+                    "badge_hidden": row.badge.isHidden,
+                ]
+            case let header as SidebarMachineHeaderView:
+                return [
+                    "kind": "machine", "title": header.label.stringValue,
+                    "count": header.countLabel.isHidden ? "" : header.countLabel.stringValue,
+                    "focused": header.isFocused, "collapsed": header.isCollapsed ?? false,
+                    "state": "\(header.state)",
+                ]
+            case let heading as SidebarTmuxSessionHeadingView:
+                return ["kind": "tmux-session", "title": heading.label.stringValue]
+            case let row as SidebarAgentRowView:
+                return [
+                    "kind": "agent", "title": row.nameLabel.stringValue,
+                    "pane": row.agent?.paneID ?? "", "working": row.agent?.isWorking ?? false,
+                    "shown": row.isShown, "ring": row.isFocused,
+                ]
+            default:
+                return ["kind": "\(type(of: view))"]
+            }
+        }
+    }
+
+    /// Runs what a click on the `index`th row of `kind` titled `title` runs.
+    /// `action` picks a header's chevron ("toggle") or + ("new").
+    func debugPress(kind: String?, title: String, index: Int, action: String?) -> Bool {
+        var matches: [NSView] = []
+        for view in stack.arrangedSubviews {
+            switch view {
+            case let row as SidebarProjectRowView where kind == nil || kind == "project":
+                if row.titleLabel.stringValue == title { matches.append(row) }
+            case let header as SidebarMachineHeaderView where kind == nil || kind == "machine":
+                if header.label.stringValue == title { matches.append(header) }
+            case let row as SidebarAgentRowView where kind == nil || kind == "agent":
+                if row.nameLabel.stringValue == title { matches.append(row) }
+            default:
+                continue
+            }
+        }
+        guard matches.indices.contains(index) else { return false }
+        switch matches[index] {
+        case let row as SidebarProjectRowView:
+            row.onSelect?()
+        case let header as SidebarMachineHeaderView:
+            switch action {
+            case "toggle": header.onToggleAgents?(header.machine)
+            case "new": header.onNewProject?(header.machine)
+            default: header.onSelect?(header.machine)
+            }
+        case let row as SidebarAgentRowView:
+            guard let agent = row.agent else { return false }
+            row.onSelect?(agent)
+        default:
+            return false
+        }
+        return true
+    }
+}
+#endif

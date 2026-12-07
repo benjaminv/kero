@@ -1,0 +1,204 @@
+//
+//  DebugTestHooks.swift
+//  kero
+//
+
+#if DEBUG
+import AppKit
+
+/// Debug-only test channel for driving the sidebar from outside the app,
+/// without macOS accessibility or screen-recording permissions. A request is
+/// a distributed notification named `sh.kero.dev.test` whose object is a JSON
+/// string `{"id", "method", ...}`; the reply is written as JSON to
+/// `$TMPDIR/kero-test/<id>.json`. Not compiled into Release builds.
+@MainActor
+enum DebugTestHooks {
+    private static var observer: NSObjectProtocol?
+
+    static func start() {
+        guard observer == nil else { return }
+        observer = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("sh.kero.dev.test"), object: nil, queue: .main
+        ) { notification in
+            let text = notification.object as? String ?? ""
+            MainActor.assumeIsolated { handle(text) }
+        }
+    }
+
+    private static var replyDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("kero-test", isDirectory: true)
+    }
+
+    private static func handle(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let id = request["id"] as? String,
+              id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" })
+        else { return }
+        Task { @MainActor in
+            var reply: [String: Any]
+            do {
+                reply = ["ok": true, "result": try await run(request)]
+            } catch {
+                reply = ["ok": false, "error": "\(error)"]
+            }
+            try? FileManager.default.createDirectory(at: replyDirectory, withIntermediateDirectories: true)
+            let out = (try? JSONSerialization.data(withJSONObject: reply, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+            try? out.write(to: replyDirectory.appendingPathComponent("\(id).json"), options: .atomic)
+        }
+    }
+
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private static var list: SidebarProjectListView? { SidebarProjectListView.debugCurrent }
+
+    private static func manager() throws -> TerminalManager {
+        guard let manager = list?.debugManager else { throw Failure(description: "no sidebar") }
+        return manager
+    }
+
+    private static func run(_ request: [String: Any]) async throws -> Any {
+        let method = request["method"] as? String ?? ""
+        switch method {
+        case "sidebar.snapshot":
+            guard let list else { throw Failure(description: "no sidebar") }
+            return list.debugSnapshot()
+
+        case "sidebar.press":
+            guard let list, let title = request["title"] as? String else {
+                throw Failure(description: "title required")
+            }
+            let kind = request["kind"] as? String
+            let index = request["index"] as? Int ?? 0
+            guard list.debugPress(kind: kind, title: title, index: index, action: request["action"] as? String)
+            else { throw Failure(description: "no row \(kind ?? "*") \(title)") }
+            return "pressed"
+
+        case "window.capture":
+            guard let path = request["path"] as? String,
+                  let window = list?.window ?? NSApp.windows.first(where: \.isVisible),
+                  let view = window.contentView?.superview ?? window.contentView
+            else { throw Failure(description: "path and window required") }
+            let previous = NSApp.appearance
+            if let name = request["appearance"] as? String {
+                NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            defer { NSApp.appearance = previous }
+            view.layoutSubtreeIfNeeded()
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                throw Failure(description: "no bitmap")
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            guard let png = rep.representation(using: .png, properties: [:]) else {
+                throw Failure(description: "no png")
+            }
+            try png.write(to: URL(fileURLWithPath: path))
+            return path
+
+        case "state":
+            let manager = try manager()
+            return manager.projects.enumerated().map { index, project in
+                [
+                    "index": index,
+                    "name": project.name,
+                    "selected": project.id == manager.selectedProjectID,
+                    "selected_tab": project.tabs.firstIndex { $0.id == project.selectedTabID } ?? -1,
+                    "tabs": project.tabs.map { tab in
+                        [
+                            "title": tab.displayTitle ?? "",
+                            "custom_name": tab.customName ?? "",
+                            "machine_label": tab.remoteMachineLabel ?? "",
+                            "panes": tab.allPanes.count,
+                            "focused_pane": tab.allPanes.firstIndex { $0.id == tab.focusedPaneID } ?? -1,
+                        ] as [String: Any]
+                    },
+                ] as [String: Any]
+            }
+
+        case "project.new":
+            let manager = try manager()
+            if let machine = request["machine"] as? String {
+                guard let target = manager.sidebarMachines.map(\.machine).first(where: { $0.label == machine })
+                else { throw Failure(description: "no machine \(machine)") }
+                manager.newProject(on: target)
+            } else {
+                manager.newProject()
+            }
+            return manager.projects.count - 1
+
+        case "project.select":
+            try manager().selectProject(index: request["index"] as? Int ?? 0)
+            return "ok"
+
+        case "project.rename":
+            let manager = try manager()
+            guard let project = manager.selectedProject else { throw Failure(description: "no project") }
+            project.customName = request["name"] as? String
+            return project.name
+
+        case "project.move":
+            let manager = try manager()
+            let from = request["from"] as? Int ?? 0
+            let to = request["to"] as? Int ?? 0
+            manager.moveProject(manager.projects[from].id, to: manager.projects[to].id)
+            return manager.projects.map(\.name)
+
+        case "project.close":
+            let manager = try manager()
+            guard let project = manager.selectedProject else { throw Failure(description: "no project") }
+            manager.close(project)
+            return "ok"
+
+        case "tab.new":
+            guard let project = try manager().selectedProject else { throw Failure(description: "no project") }
+            project.newSession()
+            return project.tabs.count - 1
+
+        case "tab.select":
+            guard let project = try manager().selectedProject else { throw Failure(description: "no project") }
+            let index = request["index"] as? Int ?? 0
+            project.selectedTabID = project.tabs[index].id
+            return "ok"
+
+        case "tab.close":
+            guard let project = try manager().selectedProject,
+                  let tab = project.selectedTab else { throw Failure(description: "no tab") }
+            project.close(tab)
+            return "ok"
+
+        case "pane.split":
+            try manager().split(toward: .right)
+            return "ok"
+
+        case "pane.focus":
+            guard let tab = try manager().selectedProject?.selectedTab else { throw Failure(description: "no tab") }
+            let index = request["index"] as? Int ?? 0
+            tab.focusedPaneID = tab.allPanes[index].id
+            return "ok"
+
+        case "pane.type":
+            guard let session = try manager().selectedProject?.selectedSession,
+                  let text = request["text"] as? String
+            else { throw Failure(description: "no terminal") }
+            session.sendCommand(text)
+            return "ok"
+
+        case "pane.read":
+            guard let session = try manager().selectedProject?.selectedSession else {
+                throw Failure(description: "no terminal")
+            }
+            return [
+                "title": session.title,
+                "remote": session.location.remoteConnection?.destination ?? "",
+                "foreground_pid": Int(session.surface.foregroundPid ?? 0),
+            ] as [String: Any]
+
+        default:
+            throw Failure(description: "unknown method \(method)")
+        }
+    }
+}
+#endif

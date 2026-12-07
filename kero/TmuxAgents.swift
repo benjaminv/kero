@@ -15,33 +15,41 @@ struct TmuxAgent: Hashable {
     /// tmux's stable pane id (`%12`), a valid target for every command.
     let paneID: String
     let name: String
-    /// Claude Code shows a braille spinner in its title while it works and
-    /// `✳` when it waits.
+    /// Claude Code redraws its spinner many times a second while it works and
+    /// prints nothing while it waits. Its title keeps `✳` either way in
+    /// current releases; older ones put the spinner in the title.
     let isWorking: Bool
+
+    /// How recent the window's last output must be for its agent to count as
+    /// working. Typing into an idle agent also counts, briefly.
+    static let workingWindow: TimeInterval = 3
 
     /// One line per pane, tab-separated. Tabs never appear in session names
     /// or Claude's titles, unlike spaces and colons.
     static let listFormat = [
         "#{session_name}", "#{window_index}", "#{pane_id}",
-        "#{pane_current_command}", "#{pane_title}",
+        "#{pane_current_command}", "#{window_activity}", "#{pane_title}",
     ].joined(separator: "\t")
 
-    static func parse(_ output: String) -> [TmuxAgent] {
+    /// `now` is the machine's own clock, as window_activity uses it.
+    static func parse(_ output: String, now: TimeInterval) -> [TmuxAgent] {
         // Grouped sessions list a shared pane once per session; keep one.
         var seen = Set<String>()
         return output.split(whereSeparator: \.isNewline).compactMap { line -> TmuxAgent? in
-            let fields = line.split(separator: "\t", maxSplits: 4, omittingEmptySubsequences: false)
-            guard fields.count == 5, let window = Int(fields[1]),
+            let fields = line.split(separator: "\t", maxSplits: 5, omittingEmptySubsequences: false)
+            guard fields.count == 6, let window = Int(fields[1]),
                   isClaude(command: String(fields[3]))
             else { return nil }
             guard seen.insert(String(fields[2])).inserted else { return nil }
-            let title = String(fields[4])
+            let title = String(fields[5])
+            let lastOutput = TimeInterval(fields[4]) ?? 0
+            let spinner = title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
             return TmuxAgent(
                 sessionName: String(fields[0]),
                 windowIndex: window,
                 paneID: String(fields[2]),
                 name: displayName(title: title, fallback: String(fields[0])),
-                isWorking: title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
+                isWorking: spinner || now - lastOutput <= workingWindow
             )
         }
     }
@@ -88,6 +96,7 @@ struct TmuxScan: Equatable {
     static func parse(_ output: String) -> TmuxScan {
         var scan = TmuxScan()
         var paneLines: [Substring] = []
+        var clock: TimeInterval?
         for line in output.split(whereSeparator: \.isNewline) {
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
             switch fields.first {
@@ -99,13 +108,19 @@ struct TmuxScan: Equatable {
                     pid: pid, parentPid: pid_t(fields[2]),
                     tty: String(fields[3]), paneID: String(fields[4])
                 ))
+            case "T" where fields.count == 2:
+                clock = TimeInterval(fields[1])
             case "S" where fields.count == 3:
                 if let pid = pid_t(fields[1]) { scan.shellTTYs[pid] = String(fields[2]) }
             default:
                 continue
             }
         }
-        scan.agents = TmuxAgent.parse(paneLines.joined(separator: "\n"))
+        // A remote reports its own clock; this Mac's scan has no T line.
+        scan.agents = TmuxAgent.parse(
+            paneLines.joined(separator: "\n"),
+            now: clock ?? Date().timeIntervalSince1970
+        )
         return scan
     }
 
@@ -138,7 +153,8 @@ final class TmuxAgentScanner: ObservableObject {
     private var agentTabNames: [UUID: String] = [:]
     /// Panes a Kero terminal shows, by machine key, matched when a scan is
     /// stored so the sidebar's frequent reloads cost nothing.
-    @Published private(set) var shownPaneIDs: [String?: Set<String>] = [:]
+    /// Each shown tmux pane, with the Kero terminal showing it.
+    @Published private(set) var shownPanes: [String?: [String: UUID]] = [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -164,7 +180,7 @@ final class TmuxAgentScanner: ObservableObject {
         let live = Set<String?>([nil] + remotes.map(\.key))
         if scans.keys.contains(where: { !live.contains($0) }) {
             scans = scans.filter { live.contains($0.key) }
-            shownPaneIDs = shownPaneIDs.filter { live.contains($0.key) }
+            shownPanes = shownPanes.filter { live.contains($0.key) }
         }
         tick += 1
         let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
@@ -182,8 +198,11 @@ final class TmuxAgentScanner: ObservableObject {
     private func store(_ scan: TmuxScan?, for machine: SidebarMachine) {
         let scan = scan ?? TmuxScan()
         if scans[machine.key] != scan { scans[machine.key] = scan }
-        let shown = Set(keroClients(on: machine, in: scan).map(\.client.paneID))
-        if shownPaneIDs[machine.key] != shown { shownPaneIDs[machine.key] = shown }
+        var shown: [String: UUID] = [:]
+        for client in keroClients(on: machine, in: scan) {
+            shown[client.client.paneID] = client.session.id
+        }
+        if shownPanes[machine.key] != shown { shownPanes[machine.key] = shown }
     }
 
     private func remoteMachines() -> [SidebarMachine] {
@@ -245,6 +264,7 @@ final class TmuxAgentScanner: ObservableObject {
         return """
             command -v tmux >/dev/null 2>&1 || exit 0; \
             T=$(printf '\\t'); \
+            printf 'T%s%s\\n' "$T" "$(date +%s)"; \
             tmux -u list-panes -a -F \(RemoteCommands.quote(TmuxScan.paneFormat)) 2>/dev/null; \
             tmux -u list-clients -F '#{client_pid} #{client_tty} #{pane_id}' 2>/dev/null | \
             while read -r p t pane; do \
@@ -401,17 +421,19 @@ extension TmuxScan {
     /// launch in Debug builds.
     static func runSelfCheck() {
         let sample = [
-            "P\tcto\t1\t%0\t2.1.329\t✳ cto-m3",
-            "P\tcto\t2\t%1\tclaude\t⠂ contextman-builder",
-            "P\tdc\t1\t%2\tzsh\tbenhu@pi:~",
-            "P\tgrouped\t1\t%1\tclaude\t⠂ contextman-builder",
+            "T\t1000",
+            "P\tcto\t1\t%0\t2.1.329\t900\t✳ cto-m3",
+            "P\tcto\t2\t%1\tclaude\t900\t⠂ contextman-builder",
+            "P\tcto\t3\t%3\tclaude\t998\t✳ kero-builder",
+            "P\tdc\t1\t%2\tzsh\t1000\tbenhu@pi:~",
+            "P\tgrouped\t1\t%1\tclaude\t900\t⠂ contextman-builder",
             "C\t812\t-\t/dev/ttys004\t%1",
             "C\t900\t899\t/dev/pts/3\t%0",
             "S\t899\t/dev/pts/3",
         ].joined(separator: "\n")
         let scan = parse(sample)
-        precondition(scan.agents.map(\.name) == ["cto-m3", "contextman-builder"], "agents")
-        precondition(scan.agents.map(\.isWorking) == [false, true], "working")
+        precondition(scan.agents.map(\.name) == ["cto-m3", "contextman-builder", "kero-builder"], "agents")
+        precondition(scan.agents.map(\.isWorking) == [false, true, true], "working")
         precondition(scan.clients.count == 2 && scan.clients[1].parentPid == 899, "clients")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
