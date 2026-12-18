@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.5]
+
+- A Claude Code agent in tmux keeps its name in the sidebar after Claude restarts in its pane, instead of showing the tmux session's name
+
 ## [0.1.48-remote.4]
 
 - The sidebar lists each project once, under its own name or its folder's name rather than the focused terminal's title, with the machines its terminals run on and how many ("This Mac 3 · pi 1")
