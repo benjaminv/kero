@@ -14,7 +14,10 @@ struct TmuxAgent: Hashable {
     let windowIndex: Int
     /// tmux's stable pane id (`%12`), a valid target for every command.
     let paneID: String
-    let name: String
+    var name: String
+    /// False when the pane has no title and `name` is its session's name:
+    /// `claude attach`, which Claude's own restart runs, never sets one.
+    let isTitled: Bool
     /// Claude Code redraws its spinner many times a second while it works and
     /// prints nothing while it waits. Its title keeps `✳` either way in
     /// current releases; older ones put the spinner in the title.
@@ -46,13 +49,15 @@ struct TmuxAgent: Hashable {
             else { return nil }
             guard seen.insert(String(fields[2])).inserted else { return nil }
             let title = String(fields[5])
+            let titleName = displayName(title: title, fallback: "")
             let lastOutput = TimeInterval(fields[4]) ?? 0
             let spinner = title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
             return TmuxAgent(
                 sessionName: String(fields[0]),
                 windowIndex: window,
                 paneID: String(fields[2]),
-                name: displayName(title: title, fallback: String(fields[0])),
+                name: titleName.isEmpty ? String(fields[0]) : titleName,
+                isTitled: !titleName.isEmpty,
                 isWorking: spinner || now - lastOutput <= workingWindow
             )
         }
@@ -205,6 +210,9 @@ final class TmuxAgentScanner: ObservableObject {
     /// stored so the sidebar's frequent reloads cost nothing.
     /// Each shown tmux pane, with the Kero terminal showing it.
     @Published private(set) var shownPanes: [String?: [String: UUID]] = [:]
+    /// Each pane's last titled name, by machine key and pane id, kept while
+    /// the pane lives so a restarted agent keeps its name.
+    private var lastNames: [String?: [String: String]] = [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -231,6 +239,7 @@ final class TmuxAgentScanner: ObservableObject {
         if scans.keys.contains(where: { !live.contains($0) }) {
             scans = scans.filter { live.contains($0.key) }
             shownPanes = shownPanes.filter { live.contains($0.key) }
+            lastNames = lastNames.filter { live.contains($0.key) }
         }
         tick += 1
         let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
@@ -245,14 +254,34 @@ final class TmuxAgentScanner: ObservableObject {
         }
     }
 
-    private func store(_ scan: TmuxScan?, for machine: SidebarMachine) {
-        let scan = scan ?? TmuxScan()
+    private func store(_ result: TmuxScan?, for machine: SidebarMachine) {
+        var result = result
+        lastNames[machine.key] = Self.carryNames(&result, remembered: lastNames[machine.key] ?? [:])
+        let scan = result ?? TmuxScan()
         if scans[machine.key] != scan { scans[machine.key] = scan }
         var shown: [String: UUID] = [:]
         for client in keroClients(on: machine, in: scan) {
             shown[client.client.paneID] = client.session.id
         }
         if shownPanes[machine.key] != shown { shownPanes[machine.key] = shown }
+    }
+
+    /// Names untitled agents from `remembered`; returns the names to keep.
+    /// A failed scan (nil) keeps them all: a slow ssh is not a closed pane.
+    nonisolated static func carryNames(_ scan: inout TmuxScan?, remembered: [String: String]) -> [String: String] {
+        guard var agents = scan?.agents else { return remembered }
+        var kept: [String: String] = [:]
+        for index in agents.indices {
+            let pane = agents[index].paneID
+            if agents[index].isTitled {
+                kept[pane] = agents[index].name
+            } else if let name = remembered[pane] {
+                agents[index].name = name
+                kept[pane] = name
+            }
+        }
+        scan?.agents = agents
+        return kept
     }
 
     private func remoteMachines() -> [SidebarMachine] {
@@ -548,6 +577,16 @@ extension TmuxScan {
         precondition(!TmuxAgent.isKeroSession("cto-kero-ab12", linkedTo: "ct"), "linked prefix")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
+        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t\nP\tSupport\t7\t%8\tclaude\t1\t")
+        let untitled = restarted
+        precondition(restarted?.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
+        var kept = TmuxAgentScanner.carryNames(&restarted, remembered: ["%9": "ap #1035", "%5": "gone"])
+        precondition(restarted?.agents.map(\.name) == ["ap #1035", "Support"] && kept == ["%9": "ap #1035"], "restart keeps name")
+        var failed: TmuxScan? = nil
+        kept = TmuxAgentScanner.carryNames(&failed, remembered: kept)
+        restarted = untitled
+        kept = TmuxAgentScanner.carryNames(&restarted, remembered: kept)
+        precondition(failed == nil && restarted?.agents.first?.name == "ap #1035", "failed scan keeps names")
         precondition(!TmuxAgent.isClaude(command: "2.1"), "version")
         func name(_ custom: String?, _ pinned: String?, _ launch: String?, _ remote: String?) -> String {
             Project.automaticName(
