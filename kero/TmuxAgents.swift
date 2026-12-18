@@ -254,10 +254,10 @@ final class TmuxAgentScanner: ObservableObject {
         }
     }
 
-    private func store(_ scan: TmuxScan?, for machine: SidebarMachine) {
-        var scan = scan ?? TmuxScan()
-        let names = lastNames[machine.key] ?? [:]
-        lastNames[machine.key] = Self.carryNames(&scan.agents, remembered: names)
+    private func store(_ result: TmuxScan?, for machine: SidebarMachine) {
+        var result = result
+        lastNames[machine.key] = Self.carryNames(&result, remembered: lastNames[machine.key] ?? [:])
+        let scan = result ?? TmuxScan()
         if scans[machine.key] != scan { scans[machine.key] = scan }
         var shown: [String: UUID] = [:]
         for client in keroClients(on: machine, in: scan) {
@@ -267,7 +267,9 @@ final class TmuxAgentScanner: ObservableObject {
     }
 
     /// Names untitled agents from `remembered`; returns the names to keep.
-    nonisolated static func carryNames(_ agents: inout [TmuxAgent], remembered: [String: String]) -> [String: String] {
+    /// A failed scan (nil) keeps them all: a slow ssh is not a closed pane.
+    nonisolated static func carryNames(_ scan: inout TmuxScan?, remembered: [String: String]) -> [String: String] {
+        guard var agents = scan?.agents else { return remembered }
         var kept: [String: String] = [:]
         for index in agents.indices {
             let pane = agents[index].paneID
@@ -278,6 +280,7 @@ final class TmuxAgentScanner: ObservableObject {
                 kept[pane] = name
             }
         }
+        scan?.agents = agents
         return kept
     }
 
@@ -574,10 +577,16 @@ extension TmuxScan {
         precondition(!TmuxAgent.isKeroSession("cto-kero-ab12", linkedTo: "ct"), "linked prefix")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
-        var restarted = parse("P\tSupport\t6\t%9\tclaude\t1\t\nP\tSupport\t7\t%8\tclaude\t1\t")
-        precondition(restarted.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
-        let kept = TmuxAgentScanner.carryNames(&restarted.agents, remembered: ["%9": "ap #1035", "%5": "gone"])
-        precondition(restarted.agents.map(\.name) == ["ap #1035", "Support"] && kept == ["%9": "ap #1035"], "restart keeps name")
+        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t\nP\tSupport\t7\t%8\tclaude\t1\t")
+        let untitled = restarted
+        precondition(restarted?.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
+        var kept = TmuxAgentScanner.carryNames(&restarted, remembered: ["%9": "ap #1035", "%5": "gone"])
+        precondition(restarted?.agents.map(\.name) == ["ap #1035", "Support"] && kept == ["%9": "ap #1035"], "restart keeps name")
+        var failed: TmuxScan? = nil
+        kept = TmuxAgentScanner.carryNames(&failed, remembered: kept)
+        restarted = untitled
+        kept = TmuxAgentScanner.carryNames(&restarted, remembered: kept)
+        precondition(failed == nil && restarted?.agents.first?.name == "ap #1035", "failed scan keeps names")
         precondition(!TmuxAgent.isClaude(command: "2.1"), "version")
         func name(_ custom: String?, _ pinned: String?, _ launch: String?, _ remote: String?) -> String {
             Project.automaticName(
