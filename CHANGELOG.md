@@ -14,6 +14,13 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.12]
+
+- In the sidebar, right-click a tmux session to rename it, or a Claude agent to rename its session (Kero types /rename while its prompt is empty)
+- Drag an agent onto another in its session to move its tmux window there, or drag a session heading to reorder sessions; Claude sessions still come back in the right window after a restart
+- Claude sessions opened from the sidebar are now recorded under their tmux session's own name, so they come back after a restart even when Kero's linked session is gone (run "Set Up tmux…" on each host to pick this up)
+- The "Set Up tmux…" sheet no longer shows settings that don't apply while it checks a host
+
 ## [0.1.48-remote.11]
 
 - "Set Up tmux…" in Settings > Hosts now works on remote hosts too, over ssh: on Linux hosts it also shows whether tmux keeps running after you log out
