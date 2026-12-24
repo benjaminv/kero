@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS stand-in for tmux-save.timer: save every 15 min whether or not a
+     client is attached. The has-session guard means a missing server never
+     writes an empty save. macOS has no shutdown hook: save by hand
+     (~/.local/bin/tmux-resurrect-save) before a planned restart. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>@LABEL_PREFIX@.tmux-save</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string>
+    <string>tmux has-session 2>/dev/null &amp;&amp; exec "$HOME/.local/bin/tmux-resurrect-save"</string></array>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string><key>LANG</key><string>@LANG@</string></dict>
+  <key>StartInterval</key><integer>900</integer>
+  <key>StandardErrorPath</key><string>/tmp/tmux-save.err</string>
+</dict></plist>

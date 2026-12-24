@@ -100,6 +100,7 @@
 				FF3FDD71300B6A7400112486 /* Resources */,
 				AA40000000000000000000A1 /* Install ssh helper symlink */,
 				AA40000000000000000000A2 /* Install zsh shell integration */,
+				AA40000000000000000000A3 /* Install tmux setup files */,
 			);
 			buildRules = (
 			);
@@ -220,6 +221,55 @@
 			);
 			shellPath = /bin/sh;
 			shellScript = "# Kero starts zsh with ZDOTDIR pointing at this directory, which is how a\n# typed `ssh` reaches Kero's helper. PATH cannot do the job: /etc/zprofile\n# runs path_helper, which puts the system directories first.\nset -e\ndestination=\"${CODESIGNING_FOLDER_PATH}/Contents/Resources/shell-integration/zsh\"\nmkdir -p \"$destination\"\ncp -f \"${SRCROOT}/shell-integration/zsh/.zshenv\" \"$destination/.zshenv\"\n";
+		};
+		AA40000000000000000000A3 /* Install tmux setup files */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			inputPaths = (
+				"$(SRCROOT)/tmux/kero-tmux-setup",
+				"$(SRCROOT)/tmux/kero-tmux.conf",
+				"$(SRCROOT)/tmux/legacy-restore-blocks.txt",
+				"$(SRCROOT)/tmux/claude-hook.json",
+				"$(SRCROOT)/tmux/bin/claude-pane-record",
+				"$(SRCROOT)/tmux/bin/claude-pane-resume",
+				"$(SRCROOT)/tmux/bin/tmux-resurrect-save",
+				"$(SRCROOT)/tmux/patches/tmux-resurrect-empty-title.patch",
+				"$(SRCROOT)/tmux/linux/systemd/tmux-server.service",
+				"$(SRCROOT)/tmux/linux/systemd/tmux-save.service",
+				"$(SRCROOT)/tmux/linux/systemd/tmux-save.timer",
+				"$(SRCROOT)/tmux/macos/tmux-save.plist.template",
+				"$(SRCROOT)/tmux/macos/tmux-server.plist.template",
+			);
+			name = "Install tmux setup files";
+			outputPaths = (
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/kero-tmux-setup",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/kero-tmux.conf",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/legacy-restore-blocks.txt",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/claude-hook.json",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-pane-record",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-pane-resume",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/tmux-resurrect-save",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/patches/tmux-resurrect-empty-title.patch",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/linux/systemd/tmux-server.service",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/linux/systemd/tmux-save.service",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/linux/systemd/tmux-save.timer",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/macos/tmux-save.plist.template",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/macos/tmux-server.plist.template",
+			);
+			shellPath = /bin/sh;
+			shellScript = "# The tmux setup Kero offers in Settings > Hosts. Every file is listed so a
+# change to any of them reruns this phase; scripts keep their executable bit.
+set -e
+src=\"${SRCROOT}/tmux\"
+dst=\"${CODESIGNING_FOLDER_PATH}/Contents/Resources/tmux\"
+rm -rf \"$dst\"
+mkdir -p \"$dst\"
+for f in kero-tmux-setup kero-tmux.conf legacy-restore-blocks.txt claude-hook.json bin/claude-pane-record bin/claude-pane-resume bin/tmux-resurrect-save patches/tmux-resurrect-empty-title.patch linux/systemd/tmux-server.service linux/systemd/tmux-save.service linux/systemd/tmux-save.timer macos/tmux-save.plist.template macos/tmux-server.plist.template; do
+  mkdir -p \"$dst/$(dirname \"$f\")\"
+  cp -p \"$src/$f\" \"$dst/$f\"
+done
+chmod 755 \"$dst/kero-tmux-setup\" \"$dst\"/bin/*
+";
 		};
 /* End PBXShellScriptBuildPhase section */
 

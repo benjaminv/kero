@@ -173,6 +173,23 @@ enum DebugTestHooks {
             }
             throw Failure(description: "no hosts table on screen")
 
+        case "tmux.sheet":
+            // Opens the sheet (a read-only status run) and captures it; never clicks Set Up.
+            guard let path = request["path"] as? String else { throw Failure(description: "path required") }
+            for window in NSApp.windows {
+                guard HostsSettingsView.debugFind(in: window.contentView) != nil else { continue }
+                TmuxSetupSheetController().present(on: window)
+                try await Task.sleep(for: .milliseconds(request["wait"] as? Int ?? 4000))
+                guard let sheet = window.attachedSheet, let content = sheet.contentView,
+                      let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)
+                else { throw Failure(description: "no sheet") }
+                content.cacheDisplay(in: content.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                window.endSheet(sheet, returnCode: .cancel)
+                return path
+            }
+            throw Failure(description: "no hosts table on screen")
+
         case "hosts.test":
             let label = request["label"] as? String ?? ""
             guard let machine = try manager().sidebarNewProjectMachines.first(where: { $0.label == label }),

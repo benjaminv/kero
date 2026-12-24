@@ -1,0 +1,9 @@
+#!/bin/sh
+# Claude Code SessionStart hook: remember which session runs in this tmux pane,
+# so claude-pane-resume can reopen it after a tmux-resurrect restore.
+[ -n "$TMUX_PANE" ] || exit 0
+id=$(jq -r '.session_id // empty') || exit 0
+[ -n "$id" ] || exit 0
+key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null) || exit 0
+dir="$HOME/.local/state/claude-panes"
+mkdir -p "$dir" && printf '%s\n' "$id" > "$dir/$key"

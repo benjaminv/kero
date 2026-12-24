@@ -56,6 +56,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
     private let addRemoveControl = NSSegmentedControl()
     private let connectOnceButton = NSButton()
     private let testButton = NSButton()
+    private let tmuxButton = NSButton()
     private let resultLabel = NSTextField(wrappingLabelWithString: "")
     private var note: NSTextField?
     private var tableHeight: NSLayoutConstraint?
@@ -185,7 +186,14 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
         testButton.target = self
         testButton.action = #selector(testClicked)
 
-        let buttons = NSStackView(views: [addRemoveControl, NSView(), connectOnceButton, testButton])
+        tmuxButton.title = String(localized: "Set Up tmux…")
+        tmuxButton.bezelStyle = .push
+        tmuxButton.controlSize = .small
+        tmuxButton.target = self
+        tmuxButton.action = #selector(tmuxClicked)
+        tmuxButton.toolTip = String(localized: "Bring tmux sessions back after a restart (This Mac)")
+
+        let buttons = NSStackView(views: [addRemoveControl, NSView(), tmuxButton, connectOnceButton, testButton])
         buttons.orientation = .horizontal
         buttons.spacing = 8
         buttons.translatesAutoresizingMaskIntoConstraints = false
@@ -309,6 +317,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
             addRemoveControl.setEnabled(false, forSegment: 1)
         }
         testButton.isEnabled = row != nil && row != .local
+        tmuxButton.isEnabled = row == .local
     }
 
     private func subtitle(for row: Row) -> String {
@@ -362,12 +371,16 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let index = tableView.clickedRow
-        guard let row = row(at: index), row != .local else { return }
+        guard let row = row(at: index) else { return }
         func item(_ title: String, _ action: Selector) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
             item.tag = index
             return item
+        }
+        if row == .local {
+            menu.addItem(item(String(localized: "Set Up tmux…"), #selector(tmuxClicked)))
+            return
         }
         menu.addItem(item(String(localized: "New Project"), #selector(newProjectFromMenu(_:))))
         menu.addItem(item(String(localized: "Test Connection"), #selector(testFromMenu(_:))))
@@ -422,13 +435,18 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
         test(row)
     }
 
+    @objc private func tmuxClicked() {
+        guard let window else { return }
+        TmuxSetupSheetController().present(on: window)
+    }
+
     @objc private func connectOnceClicked() {
         presentEditor(.connectOnce)
     }
 
     private func edit(_ row: Row) {
         switch row {
-        case .local: return
+        case .local: tmuxClicked()
         case .config(let alias, _): presentEditor(.config(alias: alias))
         case .manual(let host): presentEditor(.existing(host))
         case .unsaved(_, _, let destination, let port): presentEditor(.save(destination: destination, port: port))

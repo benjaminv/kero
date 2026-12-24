@@ -1,0 +1,10 @@
+# Periodic resurrect save, independent of an attached client (continuum only
+# saves on status-line refresh). Skipped when no server runs, so an empty
+# save can never repoint `last`.
+[Unit]
+Description=tmux-resurrect save
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/tmux has-session
+ExecStart=%h/.local/bin/tmux-resurrect-save
