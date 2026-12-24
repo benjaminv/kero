@@ -14,6 +14,12 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.9]
+
+- Settings has a Hosts page: every ~/.ssh/config host plus hosts you add by hand (address, port, jump host), which also appear in the New Project On menu
+- Any host can have a default folder that new projects on a Linux host open in
+- Connect Once opens a project on an address without saving it; Test Connection checks a host, and each host shows whether tmux keeps running after you log out
+
 ## [0.1.48-remote.8]
 
 - Settings > Port Forwarding shows more forwards at once (up to six before it scrolls), its Forward and Status columns can be resized and keep their widths, and long names are shortened in the middle
