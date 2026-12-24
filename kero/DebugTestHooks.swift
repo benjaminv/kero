@@ -80,6 +80,17 @@ enum DebugTestHooks {
     private static func run(_ request: [String: Any]) async throws -> Any {
         let method = request["method"] as? String ?? ""
         switch method {
+        case "sidebar.width":
+            guard let list else { throw Failure(description: "no sidebar") }
+            UserDefaults.standard.set(request["width"] as? Double ?? 220, forKey: "leftSidebarWidth")
+            try await Task.sleep(for: .milliseconds(300))
+            list.window?.layoutIfNeeded()
+            return list.debugLayout()
+
+        case "sidebar.layout":
+            guard let list else { throw Failure(description: "no sidebar") }
+            return list.debugLayout()
+
         case "sidebar.snapshot":
             guard let list else { throw Failure(description: "no sidebar") }
             return list.debugSnapshot()

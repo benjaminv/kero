@@ -66,8 +66,19 @@ struct TmuxAgent: Hashable {
     /// Kero shows tmux through its own session linked to the user's, so
     /// changing windows never moves the user's other views of that session.
     /// Linked sessions share the windows but each has its own current one.
+    /// Named after the user's session even when only Kero's are left, so a
+    /// link of a link never grows the name.
     static func linkedSessionName(for session: String) -> String {
-        session + "-kero-" + String(format: "%04x", UInt16.random(in: .min ... .max))
+        userSessionName(session) + "-kero-" + String(format: "%04x", UInt16.random(in: .min ... .max))
+    }
+
+    /// `cto-kero-ab12-kero-cd34` -> `cto`.
+    static func userSessionName(_ name: String) -> String {
+        var name = name
+        while let range = name.range(of: #"-kero-[0-9a-f]{4}$"#, options: .regularExpression) {
+            name.removeSubrange(range)
+        }
+        return name
     }
 
     static func isKeroSession(_ name: String) -> Bool {
@@ -75,7 +86,7 @@ struct TmuxAgent: Hashable {
     }
 
     static func isKeroSession(_ name: String, linkedTo session: String) -> Bool {
-        name.hasPrefix(session + "-kero-") && isKeroSession(name)
+        isKeroSession(name) && userSessionName(name) == userSessionName(session)
     }
 
     /// Claude's process is `claude` on Linux and its version (`2.1.337`) on
@@ -487,7 +498,7 @@ final class TmuxAgentScanner: ObservableObject {
             "select-window", "-t", "=\(linked):\(agent.windowIndex)", ";",
             "select-pane", "-t", agent.paneID, ";",
             // Last, since tmux before 3.4 rejects keep-group and stops here.
-            "set-option", "destroy-unattached", "keep-group",
+            "set-option", "-t", "=\(linked):", "destroy-unattached", "keep-group",
         ].map(RemoteCommands.quote).joined(separator: " ")
         TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
     }
@@ -575,6 +586,9 @@ extension TmuxScan {
             "shared session moves to a new linked one"
         )
         precondition(!TmuxAgent.isKeroSession("cto-kero-ab12", linkedTo: "ct"), "linked prefix")
+        precondition(TmuxAgent.isKeroSession("board-kero-aed4-kero-ffc4", linkedTo: "board-kero-aed4"), "link of a link")
+        precondition(TmuxAgent.linkedSessionName(for: "board-kero-aed4-kero-ffc4").hasPrefix("board-kero-")
+            && TmuxAgent.linkedSessionName(for: "board-kero-aed4-kero-ffc4").count == "board-kero-0000".count, "no nested names")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
         var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t\nP\tSupport\t7\t%8\tclaude\t1\t")
