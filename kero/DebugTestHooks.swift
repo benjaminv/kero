@@ -89,6 +89,10 @@ enum DebugTestHooks {
             return "ok"
 
         case "forwards.set":
+            // Replaces every saved forward: only ever in the Debug config folder.
+            guard AppSettings.configURL.path.contains("/kero-dev/") else {
+                throw Failure(description: "not the Debug config folder")
+            }
             let manager = TunnelManager.shared
             for tunnel in manager.tunnels { manager.remove(id: tunnel.id) }
             let names = request["names"] as? [String] ?? []
@@ -101,6 +105,10 @@ enum DebugTestHooks {
             try await Task.sleep(for: .milliseconds(400))
             for window in NSApp.windows {
                 if let view = TunnelSettingsView.debugFind(in: window.contentView) {
+                    if let width = request["route_width"] as? Double {
+                        view.debugSetRouteWidth(width)
+                        try await Task.sleep(for: .milliseconds(200))
+                    }
                     if let width = request["status_width"] as? Double {
                         view.debugSetStatusWidth(width)
                         try await Task.sleep(for: .milliseconds(200))

@@ -188,6 +188,13 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
         ])
     }
 
+    /// A dragged column never makes the table wider than its clip view,
+    /// which would cut Status off or scroll the table sideways.
+    func tableViewColumnDidResize(_ notification: Notification) {
+        guard tableView.frame.width > scrollView.contentView.bounds.width + 0.5 else { return }
+        tableView.sizeToFit()
+    }
+
     // MARK: - Data
 
     private func reload() {
@@ -752,6 +759,16 @@ extension TunnelSettingsView {
         guard let column = tableView.tableColumn(withIdentifier: Column.status) else { return }
         column.width = width
         tableView.sizeToFit()
+    }
+
+    /// Sets the width the way a header drag does, without refitting first.
+    func debugSetRouteWidth(_ width: CGFloat) {
+        guard let column = tableView.tableColumn(withIdentifier: Column.route) else { return }
+        column.width = width
+        NotificationCenter.default.post(
+            name: NSTableView.columnDidResizeNotification, object: tableView,
+            userInfo: ["NSTableColumn": column, "NSOldWidth": width]
+        )
     }
 
     static func debugFind(in view: NSView?) -> TunnelSettingsView? {
