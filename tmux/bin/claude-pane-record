@@ -5,5 +5,12 @@
 id=$(jq -r '.session_id // empty') || exit 0
 [ -n "$id" ] || exit 0
 key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null) || exit 0
+# Under the user's session name, not a Kero session linked to it
+# (`cto-kero-ab12`), which a restore or a rename leaves behind.
+s=${key%%:*}
+while :; do
+  case "$s" in *-kero-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) s=${s%-kero-????} ;; *) break ;; esac
+done
+key="$s:${key#*:}"
 dir="$HOME/.local/state/claude-panes"
 mkdir -p "$dir" && printf '%s\n' "$id" > "$dir/$key"

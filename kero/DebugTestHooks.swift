@@ -263,6 +263,10 @@ enum DebugTestHooks {
             else { throw Failure(description: "no row \(kind ?? "*") \(title)") }
             return "pressed"
 
+        case "sidebar.tmux":
+            guard let list, list.debugTmux(request) else { throw Failure(description: "bad sidebar.tmux request") }
+            return "started"
+
         case "window.capture":
             guard let path = request["path"] as? String,
                   // The sidebar's column; terminals draw with Metal and capture blank.

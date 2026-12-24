@@ -48,6 +48,7 @@ final class TunnelManager: ObservableObject {
         #if DEBUG
         TunnelStore.runSelfCheck()
         TmuxScan.runSelfCheck()
+        TmuxEdit.runSelfCheck()
         HostFile.runSelfCheck()
         DebugTestHooks.start()
         #endif

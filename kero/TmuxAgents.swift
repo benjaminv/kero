@@ -514,6 +514,64 @@ final class TmuxAgentScanner: ObservableObject {
         TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
     }
 
+    // MARK: Editing
+
+    /// Runs one of `TmuxEdit`'s scripts on `machine`, with its scan paused,
+    /// then rescans. `message` says what went wrong, or what to know.
+    func runEdit(_ script: String, _ arguments: [String], on machine: SidebarMachine) async
+        -> (succeeded: Bool, message: String?) {
+        let command = TmuxEdit.command(script, arguments)
+        Self.pause(machine.key)
+        let result: (status: Int32, stdout: Data, stderr: Data)?
+        var failure: String?
+        if machine.isLocal {
+            result = await Task.detached { Self.runLocalShell(command) }.value
+        } else if let connection = remoteShells(on: machine).connection {
+            do {
+                result = try await connection.run([command], stdin: nil, timeout: 30)
+            } catch {
+                result = nil
+                failure = error.localizedDescription
+            }
+        } else {
+            result = nil
+        }
+        Self.resume(machine.key)
+        refresh()
+        guard let result else {
+            return (false, failure ?? String(localized: "Kero is not connected to \(machine.label)."))
+        }
+        let stdout = String(data: result.stdout, encoding: .utf8) ?? ""
+        if result.status == 0, stdout.split(whereSeparator: \.isNewline).contains("ok") {
+            return (true, stdout.contains("saved=failed")
+                ? String(localized: "Done, but tmux-resurrect could not save. The next automatic save picks up the change.")
+                : nil)
+        }
+        let stderr = (String(data: result.stderr, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return (false, stderr.isEmpty ? String(localized: "tmux did not make the change (exit \(result.status)).") : stderr)
+    }
+
+    nonisolated private static func runLocalShell(_ command: String) -> (status: Int32, stdout: Data, stderr: Data)? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command]
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let watchdog = DispatchWorkItem { [process] in
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: watchdog)
+        defer { watchdog.cancel() }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        let errorData = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, data, errorData)
+    }
+
     // MARK: Running tmux
 
     /// The remote login shell finds tmux on its own PATH; a machine without
