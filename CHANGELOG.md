@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.10]
+
+- Settings > Hosts can set up tmux on This Mac ("Set Up tmux…"), so tmux sessions and the Claude sessions in them come back after a restart: it shows what is in place, checks everything before changing anything, backs up each file it changes, and never restarts tmux
+
 ## [0.1.48-remote.9]
 
 - Settings has a Hosts page: every ~/.ssh/config host plus hosts you add by hand (address, port, jump host), which also appear in the New Project On menu
