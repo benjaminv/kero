@@ -27,6 +27,8 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
     private let addRemoveControl = NSSegmentedControl()
+    private var note: NSTextField?
+    private var tableHeight: NSLayoutConstraint?
     private let emptyLabel = NSTextField(
         labelWithString: String(localized: "No saved forwards. Click + to add one.")
     )
@@ -53,38 +55,70 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// The table shows at least `minimumRows` and grows to `maximumRows`
+    /// before it scrolls, so a few forwards never sit in a two-row slot.
+    static let minimumRows = 3
+    static let maximumRows = 6
+    private static let rowHeight: CGFloat = 40
+
+    static func visibleRows(for count: Int) -> Int {
+        min(max(count, minimumRows), maximumRows)
+    }
+
+    private var scrollHeight: CGFloat {
+        let rows = CGFloat(Self.visibleRows(for: manager.tunnels.count))
+        let header = tableView.headerView?.frame.height ?? 28
+        // The inset style pads above and below the rows; the bezel adds 2.
+        return header + rows * (Self.rowHeight + tableView.intercellSpacing.height) + 12
+    }
+
+    /// Height for a given width: the note wraps, so it depends on it.
+    func preferredHeight(forWidth width: CGFloat) -> CGFloat {
+        let noteHeight = note.map { field in
+            field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 0
+        } ?? 0
+        return scrollHeight + 6 + addRemoveControl.intrinsicContentSize.height + 6 + ceil(noteHeight)
+    }
+
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: 176)
+        NSSize(width: NSView.noIntrinsicMetric, height: preferredHeight(forWidth: max(bounds.width, 400)))
     }
 
     // MARK: - Layout
 
     private func buildTable() {
-        // Only the route column takes the width the pane leaves: the switch
-        // and the status word are fixed. Its minimum has to stay well under
-        // what the pane offers beside them, about 260 pt with the scroller
-        // showing, or the table overflows its clip view and the status
-        // column is cut off instead.
-        let columns: [(NSUserInterfaceItemIdentifier, String, CGFloat, CGFloat)] = [
-            (Column.enabled, "", 24, 24),
-            (Column.route, String(localized: "Forward"), 200, 120),
-            (Column.status, String(localized: "Status"), 96, 96),
+        // The route column takes the width the pane leaves. Forward and
+        // Status can be dragged wider or narrower; their minimums plus
+        // Status's maximum stay well under what the 600 pt pane offers, so
+        // a dragged width can never push Status out of the clip view.
+        let columns: [(NSUserInterfaceItemIdentifier, String, CGFloat, CGFloat, CGFloat)] = [
+            (Column.enabled, "", 24, 24, 24),
+            (Column.route, String(localized: "Forward"), 200, 120, 10_000),
+            (Column.status, String(localized: "Status"), 96, 70, 180),
         ]
-        for (identifier, title, width, minimum) in columns {
+        for (identifier, title, width, minimum, maximum) in columns {
             let column = NSTableColumn(identifier: identifier)
             column.title = title
             column.width = width
             column.minWidth = minimum
-            column.resizingMask = identifier == Column.route ? .autoresizingMask : []
-            if identifier != Column.route { column.maxWidth = width }
+            column.maxWidth = maximum
+            column.resizingMask = switch identifier {
+            case Column.route: [.autoresizingMask, .userResizingMask]
+            case Column.status: .userResizingMask
+            default: []
+            }
             tableView.addTableColumn(column)
         }
+        // Bump the version when the columns change, so an old saved width
+        // never lands on a different column.
+        tableView.autosaveName = "KeroTunnelColumns.v1"
+        tableView.autosaveTableColumns = true
         tableView.dataSource = self
         tableView.delegate = self
         tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsMultipleSelection = false
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
-        tableView.rowHeight = 40
+        tableView.rowHeight = Self.rowHeight
         tableView.style = .inset
         tableView.target = self
         tableView.doubleAction = #selector(editClickedRow)
@@ -131,12 +165,15 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
         note.textColor = .secondaryLabelColor
         note.translatesAutoresizingMaskIntoConstraints = false
         addSubview(note)
+        self.note = note
+        let tableHeight = scrollView.heightAnchor.constraint(equalToConstant: scrollHeight)
+        self.tableHeight = tableHeight
 
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scrollView.heightAnchor.constraint(equalToConstant: 112),
+            tableHeight,
 
             emptyLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
@@ -151,6 +188,13 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
         ])
     }
 
+    /// A dragged column never makes the table wider than its clip view,
+    /// which would cut Status off or scroll the table sideways.
+    func tableViewColumnDidResize(_ notification: Notification) {
+        guard tableView.frame.width > scrollView.contentView.bounds.width + 0.5 else { return }
+        tableView.sizeToFit()
+    }
+
     // MARK: - Data
 
     private func reload() {
@@ -160,6 +204,10 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
             tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         }
         emptyLabel.isHidden = !manager.tunnels.isEmpty
+        if tableHeight?.constant != scrollHeight {
+            tableHeight?.constant = scrollHeight
+            invalidateIntrinsicContentSize()
+        }
         addRemoveControl.setEnabled(selectedTunnel != nil, forSegment: 1)
         updateCountdownTimer()
     }
@@ -402,7 +450,7 @@ private final class TwoLineCellView: NSTableCellView {
         subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         subtitle.textColor = .secondaryLabelColor
         for field in [title, subtitle] {
-            field.lineBreakMode = .byTruncatingTail
+            field.lineBreakMode = .byTruncatingMiddle
             field.translatesAutoresizingMaskIntoConstraints = false
             addSubview(field)
         }
@@ -683,4 +731,53 @@ struct TunnelSettingsRow: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TunnelSettingsView, context: Context) {}
+
+    /// The table grows with its rows and the note wraps with the width.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: TunnelSettingsView, context: Context) -> CGSize? {
+        let width = proposal.width ?? 520
+        return CGSize(width: width, height: nsView.preferredHeight(forWidth: width))
+    }
 }
+
+#if DEBUG
+extension TunnelSettingsView {
+    /// Layout facts for the Debug test channel.
+    func debugLayout() -> [String: Any] {
+        [
+            "view_height": frame.height, "preferred": preferredHeight(forWidth: frame.width),
+            "scroll_height": scrollView.frame.height, "rows": manager.tunnels.count,
+            "controls_bottom": addRemoveControl.frame.minY, "note_bottom": note?.frame.minY ?? -1,
+            "columns": tableView.tableColumns.map { "\($0.identifier.rawValue)=\(Int($0.width))" },
+            "table_width": tableView.frame.width, "clip_width": scrollView.contentView.bounds.width,
+            "clip_height": scrollView.contentView.bounds.height,
+            "header_height": tableView.headerView?.frame.height ?? 0,
+            "rows_bottom": manager.tunnels.isEmpty ? 0 : tableView.rect(ofRow: min(manager.tunnels.count, Self.maximumRows) - 1).maxY,
+        ]
+    }
+
+    func debugSetStatusWidth(_ width: CGFloat) {
+        guard let column = tableView.tableColumn(withIdentifier: Column.status) else { return }
+        column.width = width
+        tableView.sizeToFit()
+    }
+
+    /// Sets the width the way a header drag does, without refitting first.
+    func debugSetRouteWidth(_ width: CGFloat) {
+        guard let column = tableView.tableColumn(withIdentifier: Column.route) else { return }
+        column.width = width
+        NotificationCenter.default.post(
+            name: NSTableView.columnDidResizeNotification, object: tableView,
+            userInfo: ["NSTableColumn": column, "NSOldWidth": width]
+        )
+    }
+
+    static func debugFind(in view: NSView?) -> TunnelSettingsView? {
+        guard let view else { return nil }
+        if let match = view as? TunnelSettingsView { return match }
+        for child in view.subviews {
+            if let match = debugFind(in: child) { return match }
+        }
+        return nil
+    }
+}
+#endif

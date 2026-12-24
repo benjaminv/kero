@@ -80,6 +80,44 @@ enum DebugTestHooks {
     private static func run(_ request: [String: Any]) async throws -> Any {
         let method = request["method"] as? String ?? ""
         switch method {
+        case "settings.open":
+            let appMenu = NSApp.mainMenu?.items.first?.submenu
+            guard let item = appMenu?.items.first(where: { $0.keyEquivalent == "," }),
+                  let menu = item.menu, let index = menu.items.firstIndex(of: item)
+            else { throw Failure(description: "no Settings item") }
+            menu.performActionForItem(at: index)
+            return "ok"
+
+        case "forwards.set":
+            // Replaces every saved forward: only ever in the Debug config folder.
+            guard AppSettings.configURL.path.contains("/kero-dev/") else {
+                throw Failure(description: "not the Debug config folder")
+            }
+            let manager = TunnelManager.shared
+            for tunnel in manager.tunnels { manager.remove(id: tunnel.id) }
+            let names = request["names"] as? [String] ?? []
+            for (index, name) in names.enumerated() {
+                manager.add(TunnelDefinition(name: name, host: "test-host-\(index)", localPort: 40_000 + index, remotePort: 40_000 + index))
+            }
+            return manager.tunnels.count
+
+        case "forwards.layout":
+            try await Task.sleep(for: .milliseconds(400))
+            for window in NSApp.windows {
+                if let view = TunnelSettingsView.debugFind(in: window.contentView) {
+                    if let width = request["route_width"] as? Double {
+                        view.debugSetRouteWidth(width)
+                        try await Task.sleep(for: .milliseconds(200))
+                    }
+                    if let width = request["status_width"] as? Double {
+                        view.debugSetStatusWidth(width)
+                        try await Task.sleep(for: .milliseconds(200))
+                    }
+                    return view.debugLayout()
+                }
+            }
+            throw Failure(description: "no forwards table on screen")
+
         case "sidebar.width":
             guard let list else { throw Failure(description: "no sidebar") }
             UserDefaults.standard.set(request["width"] as? Double ?? 220, forKey: "leftSidebarWidth")
