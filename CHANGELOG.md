@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.6]
+
+- The + at the bottom of the sidebar always asks which machine to open a new project on, listing every host in ~/.ssh/config (except git hosting such as github.com) even when none is connected
+
 ## [0.1.48-remote.5]
 
 - A Claude Code agent in tmux keeps its name in the sidebar after Claude restarts in its pane, instead of showing the tmux session's name
