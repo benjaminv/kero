@@ -5,14 +5,26 @@
 
 import AppKit
 
-/// Runs the bundled `kero-tmux-setup` script on This Mac and reads its
-/// report. The script does the work; Kero only shows it and passes the
-/// values the user confirmed.
+/// Runs the bundled `kero-tmux-setup` script on This Mac or a remote host
+/// and reads its report. The script does the work; Kero only shows it and
+/// passes the values the user confirmed.
 nonisolated enum TmuxSetup {
     struct Item: Equatable {
         let key: String
         let state: String
         let detail: String
+    }
+
+    /// Where the script runs.
+    struct Target: Equatable {
+        let label: String
+        /// `SidebarMachine.key`: nil for This Mac.
+        let machineKey: String?
+        /// What ssh is given to reach the host; nil for This Mac.
+        let sshArguments: [String]?
+
+        static let local = Target(label: SidebarMachine.local.label, machineKey: nil, sshArguments: nil)
+        var isLocal: Bool { sshArguments == nil }
     }
 
     static var scriptURL: URL? {
@@ -25,6 +37,56 @@ nonisolated enum TmuxSetup {
             guard fields.count >= 2 else { return nil }
             return Item(key: fields[0], state: fields[1], detail: fields.count > 2 ? fields[2] : "")
         }
+    }
+
+    static func run(_ arguments: [String], on target: Target) async -> [Item] {
+        guard let ssh = target.sshArguments else { return await run(arguments) }
+        guard let bundle = scriptURL?.deletingLastPathComponent(), let archive = archive(bundle) else {
+            return [Item(key: "result", state: "error", detail: String(localized: "The setup script is missing from Kero."))]
+        }
+        // The files go up on stdin into a private temporary folder, which is
+        // removed whatever the script's outcome. bash, not the login shell,
+        // reads this, so a fish or csh login shell does not matter.
+        let quoted = arguments.map(shellQuoted).joined(separator: " ")
+        let remote = "bash -c " + shellQuoted(
+            #"d=$(mktemp -d) || exit 1; tar -xzf - -C "$d" 2>/dev/null && bash "$d/tmux/kero-tmux-setup" "$@"; s=$?; rm -rf "$d"; exit $s"#
+        ) + " kero " + quoted
+        let options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ControlMaster=no"]
+        guard let destination = ssh.last else { return [] }
+        // Cloning the plugins from GitHub on a slow host takes a while.
+        let result = await RemoteConnection.runSSH(
+            arguments: options + ssh.dropLast() + ["--", destination, remote], stdin: archive, timeout: 300)
+        let items = parse(String(data: result.stdout, encoding: .utf8) ?? "")
+        if items.isEmpty || (result.status != 0 && !items.contains { $0.key == "result" }) {
+            let stderr = (String(data: result.stderr, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let detail = result.status == 255
+                ? HostConnectionTest.message(status: result.status, stderr: stderr, label: target.label)
+                : String(localized: "The setup script did not finish (exit \(result.status)). \(stderr)")
+            return items + [Item(key: "result", state: "error", detail: detail)]
+        }
+        return items
+    }
+
+    static func shellQuoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    /// The tmux folder as a gzipped tar, without macOS metadata files.
+    private static func archive(_ folder: URL) -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        process.arguments = ["--no-xattrs", "--no-mac-metadata", "-czf", "-", "-C",
+                             folder.deletingLastPathComponent().path, folder.lastPathComponent]
+        var environment = ProcessInfo.processInfo.environment
+        environment["COPYFILE_DISABLE"] = "1"
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
     }
 
     static func run(_ arguments: [String]) async -> [Item] {
@@ -88,6 +150,8 @@ nonisolated enum TmuxSetup {
         case "agent:server": String(localized: "Start tmux at login")
         case "agents": String(localized: "Login agents")
         case "tpm": "tpm"
+        case "linger": String(localized: "Keeps running after logout")
+        case "os": String(localized: "System")
         case "server": String(localized: "tmux server")
         case "reload": String(localized: "Reload")
         case "backup": String(localized: "Backup")
@@ -141,8 +205,13 @@ final class TmuxSetupSheetController: NSObject {
     private var items: [TmuxSetup.Item] = []
     private var loaded: TmuxSetup.Settings?
     private var retainedSelf: TmuxSetupSheetController?
+    private let target: TmuxSetup.Target
+    private var settingsGrid: NSGridView?
+    /// The label prefix and language only reach launchd agents (macOS).
+    private var usesLaunchd = true
 
-    override init() {
+    init(target: TmuxSetup.Target = .local) {
+        self.target = target
         sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 10), styleMask: [.titled],
                          backing: .buffered, defer: true)
         super.init()
@@ -156,7 +225,7 @@ final class TmuxSetupSheetController: NSObject {
     }
 
     private func build() {
-        let heading = NSTextField(labelWithString: String(localized: "tmux on This Mac"))
+        let heading = NSTextField(labelWithString: String(localized: "tmux on \(target.label)"))
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         let intro = NSTextField(wrappingLabelWithString: String(
             localized: "Kero sets up tmux-resurrect and tmux-continuum so tmux sessions, and the Claude sessions in them, come back after a restart. It checks everything before changing anything, backs up each file it changes, and never restarts tmux."))
@@ -185,6 +254,7 @@ final class TmuxSetupSheetController: NSObject {
         settingsGrid.rowSpacing = 8
         settingsGrid.columnSpacing = 8
         settingsGrid.column(at: 0).xPlacement = .trailing
+        self.settingsGrid = settingsGrid
         startServerBox.isHidden = true
 
         summaryLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -229,13 +299,17 @@ final class TmuxSetupSheetController: NSObject {
 
     private func refresh() {
         Task { [weak self] in
-            let items = await TmuxSetup.run(["status"])
-            self?.loaded(items)
+            guard let self else { return }
+            let items = await TmuxSetup.run(["status"], on: self.target)
+            self.loaded(items)
         }
     }
 
     private func loaded(_ items: [TmuxSetup.Item]) {
         self.items = items
+        if let os = items.first(where: { $0.key == "os" })?.state { usesLaunchd = os == "Darwin" }
+        settingsGrid?.row(at: 0).isHidden = !usesLaunchd
+        settingsGrid?.row(at: 1).isHidden = !usesLaunchd
         showStatus(items)
         if let settings = TmuxSetup.settings(from: items) {
             loaded = settings
@@ -244,12 +318,14 @@ final class TmuxSetupSheetController: NSObject {
             remoteControlBox.state = settings.remoteControl ? .on : .off
         }
         let serverStopped = items.contains { $0.key == "server" && $0.state == "stopped" }
-        startServerBox.isHidden = !serverStopped
+        // On Linux Kero only enables the units, so it never starts tmux.
+        startServerBox.isHidden = !serverStopped || !usesLaunchd
+        let unreachable = items.contains { $0.key == "result" && $0.state == "error" }
         let needsWork = items.contains { ["missing", "differs", "needed", "unloaded", "disabled"].contains($0.state) }
         let blocked = items.contains { $0.key != "patch" && ["broken", "unknown"].contains($0.state) }
             || items.contains { $0.key == "tools" && $0.state == "missing" }
         applyButton.title = needsWork ? String(localized: "Set Up") : String(localized: "Apply Settings")
-        applyButton.isEnabled = !blocked
+        applyButton.isEnabled = !blocked && !unreachable
         resize()
     }
 
@@ -260,16 +336,19 @@ final class TmuxSetupSheetController: NSObject {
             for index in 0..<row.numberOfCells { row.cell(at: index).contentView?.removeFromSuperview() }
             statusGrid.removeRow(at: 0)
         }
-        for item in items where item.key != "backup" {
+        for item in items where item.key != "backup" && item.key != "os" {
             let title = NSTextField(labelWithString: TmuxSetup.title(for: item.key))
             title.textColor = .secondaryLabelColor
             var text = item.key == "result" && item.state == "stopped"
                 ? String(localized: "Stopped") : TmuxSetup.stateText(item.state)
             if item.key == "settings" {
                 let found = TmuxSetup.settings(from: [item])
+                let rc = found?.remoteControl == true ? "on" : "off"
                 text = item.state == "ok"
                     ? String(localized: "Saved")
-                    : String(localized: "Not saved yet. Found in your current setup: prefix \(found?.labelPrefix ?? "?"), language \(found?.lang ?? "?"), remote control \(found?.remoteControl == true ? "on" : "off"). Set Up saves the values below.")
+                    : usesLaunchd
+                    ? String(localized: "Not saved yet. Found in your current setup: prefix \(found?.labelPrefix ?? "?"), language \(found?.lang ?? "?"), remote control \(rc). Set Up saves the values below.")
+                    : String(localized: "Not saved yet. Found in your current setup: remote control \(rc). Set Up saves the value below.")
             } else if !item.detail.isEmpty {
                 text += ": " + item.detail
             }
@@ -295,8 +374,8 @@ final class TmuxSetupSheetController: NSObject {
     @objc private func applyClicked() {
         let prefix = prefixField.stringValue.trimmingCharacters(in: .whitespaces)
         let lang = langField.stringValue.trimmingCharacters(in: .whitespaces)
-        var arguments = ["apply", "--label-prefix", prefix, "--lang", lang,
-                         "--remote-control", remoteControlBox.state == .on ? "on" : "off"]
+        var arguments = ["apply", "--remote-control", remoteControlBox.state == .on ? "on" : "off"]
+        if usesLaunchd { arguments += ["--label-prefix", prefix, "--lang", lang] }
         if loaded?.saved == true { arguments.append("--update-settings") }
         if !startServerBox.isHidden, startServerBox.state == .on { arguments.append("--allow-start-server") }
         applyButton.isEnabled = false
@@ -304,15 +383,22 @@ final class TmuxSetupSheetController: NSObject {
         summaryLabel.textColor = .secondaryLabelColor
         summaryLabel.isHidden = false
         resize()
+        // Kero's own tmux scan of this host would count as a second tmux
+        // server to tmux-continuum during the reload and drop its save.
+        let target = self.target
+        if !target.isLocal { TmuxAgentScanner.pause(target.machineKey) }
         Task { [weak self] in
-            let result = await TmuxSetup.run(arguments)
+            let result = await TmuxSetup.run(arguments, on: target)
+            // Ends the pause whether or not the sheet is still around.
+            if !target.isLocal { TmuxAgentScanner.resume(target.machineKey) }
             guard let self else { return }
-            let stopped = result.first { $0.key == "result" }?.state == "stopped"
-            let problems = result.filter { TmuxSetup.isProblem($0.state) }
+            let outcome = result.first { $0.key == "result" }
+            let stopped = outcome?.state == "stopped" || outcome?.state == "error"
+            let problems = result.filter { TmuxSetup.isProblem($0.state) && $0.key != "result" }
             let backups = result.filter { $0.key == "backup" }.map(\.detail)
             var lines: [String] = []
             if stopped {
-                lines.append(String(localized: "Stopped before changing anything."))
+                lines.append(outcome?.detail.isEmpty == false ? outcome!.detail : String(localized: "Stopped."))
             } else {
                 lines.append(String(localized: "Done."))
             }
@@ -322,7 +408,7 @@ final class TmuxSetupSheetController: NSObject {
             }
             self.summaryLabel.stringValue = lines.joined(separator: "\n")
             self.summaryLabel.textColor = stopped || !problems.isEmpty ? .systemRed : .secondaryLabelColor
-            let refreshed = await TmuxSetup.run(["status"])
+            let refreshed = await TmuxSetup.run(["status"], on: self.target)
             self.loaded(refreshed)
         }
     }
