@@ -66,7 +66,9 @@ os=$(uname -s)
 stamp=$(date +%Y%m%d-%H%M%S)
 
 say() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}"; }
-tm() { if [ -n "$socket" ]; then tmux -L "$socket" "$@"; else tmux "$@"; fi; }
+# -u: Kero's ssh sends LC_ALL=C, which would make tmux print UTF-8 as "_".
+# The reload never goes through here (see reload).
+tm() { if [ -n "$socket" ]; then tmux -u -L "$socket" "$@"; else tmux -u "$@"; fi; }
 server_running() { tm has-session 2>/dev/null; }
 
 backup() {
@@ -242,6 +244,15 @@ status_agents() {
   done
 }
 
+# systemd stops a user's tmux at logout unless linger is on; only root can turn it on.
+status_linger() {
+  [ "$os" = Linux ] || return 0
+  local user=${USER:-$(id -un)} l
+  l=$(loginctl show-user "$user" -p Linger --value 2>/dev/null)
+  if [ "$l" = yes ]; then say linger ok
+  else say linger note "tmux stops when you log out. To keep it running, run on this host: sudo loginctl enable-linger $user"; fi
+}
+
 status_tpm() { [ -d "$PLUGINS/tpm" ] && say tpm note "~/.tmux/plugins/tpm is present but not loaded; left untouched"; }
 
 render_plist() {
@@ -253,9 +264,10 @@ render_plist() {
 }
 
 run_status() {
+  say os "$os"
   status_tools; status_settings
   status_plugin tmux-resurrect "$RESURRECT_COMMIT"; status_plugin tmux-continuum "$CONTINUUM_COMMIT"
-  status_patch; status_scripts; status_hook; status_kero_conf; status_tmux_conf; status_agents; status_tpm
+  status_patch; status_scripts; status_hook; status_kero_conf; status_tmux_conf; status_agents; status_linger; status_tpm
   if server_running; then say server running; else say server stopped; fi
 }
 

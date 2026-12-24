@@ -173,12 +173,34 @@ enum DebugTestHooks {
             }
             throw Failure(description: "no hosts table on screen")
 
+        case "tmux.run":
+            // Runs the setup script through the same Swift path as the sheet's button,
+            // pausing the scan for a remote host as the sheet does.
+            guard let args = request["args"] as? [String] else { throw Failure(description: "args required") }
+            var target = TmuxSetup.Target.local
+            if let host = request["host"] as? String {
+                guard let view = NSApp.windows.lazy.compactMap({ HostsSettingsView.debugFind(in: $0.contentView) }).first,
+                      let row = view.rows.first(where: { $0.label == host }),
+                      let found = view.tmuxTarget(for: row) else { throw Failure(description: "no host \(host)") }
+                target = found
+            }
+            if !target.isLocal { TmuxAgentScanner.pausedMachineKeys.insert(target.machineKey) }
+            defer { if !target.isLocal { TmuxAgentScanner.pausedMachineKeys.remove(target.machineKey) } }
+            let items = await TmuxSetup.run(args, on: target)
+            return items.map { "\($0.key)\t\($0.state)\t\($0.detail)" }.joined(separator: "\n")
+
         case "tmux.sheet":
             // Opens the sheet (a read-only status run) and captures it; never clicks Set Up.
             guard let path = request["path"] as? String else { throw Failure(description: "path required") }
             for window in NSApp.windows {
-                guard HostsSettingsView.debugFind(in: window.contentView) != nil else { continue }
-                TmuxSetupSheetController().present(on: window)
+                guard let view = HostsSettingsView.debugFind(in: window.contentView) else { continue }
+                var target = TmuxSetup.Target.local
+                if let host = request["host"] as? String {
+                    guard let row = view.rows.first(where: { $0.label == host }),
+                          let found = view.tmuxTarget(for: row) else { throw Failure(description: "no host \(host)") }
+                    target = found
+                }
+                TmuxSetupSheetController(target: target).present(on: window)
                 try await Task.sleep(for: .milliseconds(request["wait"] as? Int ?? 4000))
                 guard let sheet = window.attachedSheet, let content = sheet.contentView,
                       let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)

@@ -191,7 +191,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
         tmuxButton.controlSize = .small
         tmuxButton.target = self
         tmuxButton.action = #selector(tmuxClicked)
-        tmuxButton.toolTip = String(localized: "Bring tmux sessions back after a restart (This Mac)")
+        tmuxButton.toolTip = String(localized: "Bring tmux sessions back after a restart on the selected host")
 
         let buttons = NSStackView(views: [addRemoveControl, NSView(), tmuxButton, connectOnceButton, testButton])
         buttons.orientation = .horizontal
@@ -317,7 +317,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
             addRemoveControl.setEnabled(false, forSegment: 1)
         }
         testButton.isEnabled = row != nil && row != .local
-        tmuxButton.isEnabled = row == .local
+        tmuxButton.isEnabled = row != nil
     }
 
     private func subtitle(for row: Row) -> String {
@@ -378,10 +378,9 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
             item.tag = index
             return item
         }
-        if row == .local {
-            menu.addItem(item(String(localized: "Set Up tmux…"), #selector(tmuxClicked)))
-            return
-        }
+        menu.addItem(item(String(localized: "Set Up tmux…"), #selector(tmuxClickedRow)))
+        if row == .local { return }
+        menu.addItem(.separator())
         menu.addItem(item(String(localized: "New Project"), #selector(newProjectFromMenu(_:))))
         menu.addItem(item(String(localized: "Test Connection"), #selector(testFromMenu(_:))))
         menu.addItem(.separator())
@@ -436,8 +435,30 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     @objc private func tmuxClicked() {
-        guard let window else { return }
-        TmuxSetupSheetController().present(on: window)
+        guard let row = selectedRow else { return }
+        presentTmux(row)
+    }
+
+    @objc private func tmuxClickedRow(_ sender: NSMenuItem) {
+        guard let row = row(at: sender.tag) else { return }
+        presentTmux(row)
+    }
+
+    func presentTmux(_ row: Row) {
+        guard let window, let target = tmuxTarget(for: row) else { return }
+        TmuxSetupSheetController(target: target).present(on: window)
+    }
+
+    func tmuxTarget(for row: Row) -> TmuxSetup.Target? {
+        if row == .local { return .local }
+        guard let machine = machine(for: row) else { return nil }
+        guard let arguments = machine.sshArguments else {
+            showResult(
+                String(localized: "\(row.label): its jump hosts go round in a loop or go deeper than three. Edit the host to fix them."),
+                isProblem: true)
+            return nil
+        }
+        return TmuxSetup.Target(label: row.label, machineKey: machine.key, sshArguments: arguments)
     }
 
     @objc private func connectOnceClicked() {
@@ -446,7 +467,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     private func edit(_ row: Row) {
         switch row {
-        case .local: tmuxClicked()
+        case .local: presentTmux(.local)
         case .config(let alias, _): presentEditor(.config(alias: alias))
         case .manual(let host): presentEditor(.existing(host))
         case .unsaved(_, _, let destination, let port): presentEditor(.save(destination: destination, port: port))

@@ -229,6 +229,10 @@ final class TmuxAgentScanner: ObservableObject {
         self.manager = manager
     }
 
+    /// Hosts Kero is setting up tmux on: no scan runs there meanwhile, since a
+    /// scan's tmux process during the reload stops tmux-continuum's save.
+    static var pausedMachineKeys: Set<String?> = []
+
     func start() {
         guard timer == nil else { return }
         refresh()
@@ -254,7 +258,7 @@ final class TmuxAgentScanner: ObservableObject {
         }
         tick += 1
         let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
-        for machine in machines {
+        for machine in machines where !Self.pausedMachineKeys.contains(machine.key) {
             guard inFlight.insert(machine.key).inserted else { continue }
             Task { [weak self] in
                 guard let self else { return }
