@@ -255,6 +255,8 @@ final class TmuxSetupSheetController: NSObject {
         settingsGrid.columnSpacing = 8
         settingsGrid.column(at: 0).xPlacement = .trailing
         self.settingsGrid = settingsGrid
+        // Hidden until the check says which rows apply, so nothing flashes.
+        settingsGrid.isHidden = true
         startServerBox.isHidden = true
 
         summaryLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -321,6 +323,7 @@ final class TmuxSetupSheetController: NSObject {
         // On Linux Kero only enables the units, so it never starts tmux.
         startServerBox.isHidden = !serverStopped || !usesLaunchd
         let unreachable = items.contains { $0.key == "result" && $0.state == "error" }
+        settingsGrid?.isHidden = unreachable
         let needsWork = items.contains { ["missing", "differs", "needed", "unloaded", "disabled"].contains($0.state) }
         let blocked = items.contains { $0.key != "patch" && ["broken", "unknown"].contains($0.state) }
             || items.contains { $0.key == "tools" && $0.state == "missing" }
