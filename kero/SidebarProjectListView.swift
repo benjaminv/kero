@@ -20,6 +20,12 @@ struct SidebarProjectList: NSViewRepresentable {
     func updateNSView(_ view: SidebarProjectListView, context: Context) {
         view.scheduleReload()
     }
+
+    /// Takes the column's width whatever the rows' natural widths: SwiftUI
+    /// otherwise widens the list to its fitting size and clips it at the left.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SidebarProjectListView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
 }
 
 /// The left sidebar: the user's projects in their own order, then a
@@ -193,7 +199,7 @@ final class SidebarProjectListView: NSScrollView {
                     liveSessionHeadings.insert(key)
                     let heading = tmuxSessionHeadings[key] ?? SidebarTmuxSessionHeadingView()
                     tmuxSessionHeadings[key] = heading
-                    heading.configure(name: agent.sessionName, fontSize: fontSize)
+                    heading.configure(name: TmuxAgent.userSessionName(agent.sessionName), fontSize: fontSize)
                     ordered.append(heading)
                 }
                 let key = machineKey + "|" + agent.paneID
@@ -1017,6 +1023,7 @@ final class SidebarTmuxSessionHeadingView: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         label.textColor = .tertiaryLabelColor
         label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
@@ -1302,6 +1309,18 @@ extension SidebarProjectListView {
     static weak var debugCurrent: SidebarProjectListView?
 
     var debugManager: TerminalManager { manager }
+
+    func debugLayout() -> [String: Any] {
+        let widest = stack.arrangedSubviews.max { $0.fittingSize.width < $1.fittingSize.width }
+        return [
+            "scroll_width": frame.width, "clip_x": contentView.bounds.origin.x,
+            "clip_width": contentView.bounds.width,
+            "document_width": documentView?.frame.width ?? 0, "stack_width": stack.frame.width,
+            "stack_fitting": stack.fittingSize.width,
+            "widest": "\(widest.map { type(of: $0) }.map(String.init(describing:)) ?? "")",
+            "widest_fitting": widest?.fittingSize.width ?? 0,
+        ]
+    }
 
     func debugSnapshot() -> [[String: Any]] {
         stack.arrangedSubviews.compactMap { view -> [String: Any]? in
