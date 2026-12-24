@@ -123,6 +123,9 @@ detected_settings() {
     lang=$(plist_lang "$agent")
   fi
   [ -f "$BIN/claude-pane-resume" ] && grep -q -- '--remote-control' "$BIN/claude-pane-resume" && rc=on
+  # Values read from a plist go into sed and the settings file: keep them plain.
+  [[ "$prefix" =~ ^[A-Za-z0-9._-]*$ ]] || prefix=
+  [[ "$lang" =~ ^[A-Za-z0-9._@-]*$ ]] || lang=
   printf '%s\t%s\t%s\n' "${prefix:-sh.kero}" "${lang:-$(default_lang)}" "$rc"
 }
 
@@ -171,7 +174,11 @@ status_scripts() {
   done
 }
 
-hook_present() { [ -f "$CLAUDE_SETTINGS" ] && grep -q 'claude-pane-record' "$CLAUDE_SETTINGS"; }
+# The same test as align-setup's check.sh: a SessionStart command, not any mention.
+hook_present() {
+  [ -f "$CLAUDE_SETTINGS" ] &&
+    jq -e '[.hooks.SessionStart[]?.hooks[]?.command] | any(test("claude-pane-record"))' "$CLAUDE_SETTINGS" >/dev/null 2>&1
+}
 
 status_hook() {
   if [ -f "$CLAUDE_SETTINGS" ] && ! jq -e . "$CLAUDE_SETTINGS" >/dev/null 2>&1; then say hook broken "~/.claude/settings.json does not parse"
@@ -255,6 +262,8 @@ run_status() {
 # --- apply ----------------------------------------------------------------
 
 fail() { say "$1" error "$2"; say result stopped "nothing was changed"; exit 1; }
+# After the first write: say so, and point at the backups listed above.
+fail_after() { say "$1" error "$2"; say result stopped "stopped after some changes; backups are listed above"; exit 1; }
 
 valid_setting() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
 
@@ -431,7 +440,7 @@ reload() {
 
 run_apply() {
   checks
-  write_settings || fail settings "could not write $SETTINGS"
+  write_settings || fail_after settings "could not write $SETTINGS"
   local s
   for s in $SCRIPTS; do
     # A newer copy (from a newer Kero or align-setup) is never replaced by an older one.
@@ -440,13 +449,14 @@ run_apply() {
     fi
     install_file "$BIN/$s" "$here/bin/$s" 755 && say "script:$s" ok
   done
-  clone_plugin tmux-resurrect "$RESURRECT_URL" "$RESURRECT_COMMIT" || fail plugin:tmux-resurrect "clone failed"
-  clone_plugin tmux-continuum "$CONTINUUM_URL" "$CONTINUUM_COMMIT" || fail plugin:tmux-continuum "clone failed"
+  clone_plugin tmux-resurrect "$RESURRECT_URL" "$RESURRECT_COMMIT" || fail_after plugin:tmux-resurrect "clone failed"
+  clone_plugin tmux-continuum "$CONTINUUM_URL" "$CONTINUUM_COMMIT" || fail_after plugin:tmux-continuum "clone failed"
   if ! patch_applied; then
-    git -C "$PLUGINS/tmux-resurrect" apply "$here/patches/tmux-resurrect-empty-title.patch" && say patch applied
+    if git -C "$PLUGINS/tmux-resurrect" apply "$here/patches/tmux-resurrect-empty-title.patch"; then say patch applied
+    else say patch error "the fix does not apply to this tmux-resurrect; restores may lose pane folders"; fi
   fi
   install_file "$KERO_CONF" "$here/kero-tmux.conf" 644 && say kero-conf ok
-  [ -f "$KERO_CONF" ] || fail kero-conf "could not write ~/.config/kero/tmux.conf"
+  [ -f "$KERO_CONF" ] || fail_after kero-conf "could not write ~/.config/kero/tmux.conf"
   migrate_tmux_conf || say tmux-conf error "could not migrate ~/.tmux.conf"
   add_hook || true
   install_agents
