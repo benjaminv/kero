@@ -440,7 +440,7 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
 /// column. `title` doubles as the cell's `textField` so the table treats it
 /// as the row's text.
 @MainActor
-private final class TwoLineCellView: NSTableCellView {
+final class TwoLineCellView: NSTableCellView {
     let title = NSTextField(labelWithString: "")
     let subtitle = NSTextField(labelWithString: "")
 

@@ -101,6 +101,87 @@ enum DebugTestHooks {
             }
             return manager.tunnels.count
 
+        case "hosts.set":
+            // Replaces every hand-added host: only ever in the Debug config folder.
+            guard HostFile.fileURL.path.contains("/kero-dev/") else {
+                throw Failure(description: "not the Debug config folder")
+            }
+            let store = HostStore.shared
+            for host in store.hosts { store.remove(id: host.id) }
+            for entry in request["hosts"] as? [[String: Any]] ?? [] {
+                let host = HostDefinition(
+                    name: entry["name"] as? String ?? "",
+                    destination: entry["destination"] as? String ?? "",
+                    port: entry["port"] as? Int ?? 22,
+                    jumpHost: entry["jump"] as? String)
+                if let problem = store.validationProblem(host, replacing: nil) { return problem }
+                var saved = host
+                saved.identity = await HostStore.resolveIdentity(destination: host.destination, port: host.port)
+                if let problem = store.validationProblem(saved, replacing: nil) { return problem }
+                if let alias = store.configAlias(sameAs: saved) { return "same as \(alias)" }
+                store.save(saved, folder: entry["folder"] as? String)
+            }
+            if let folders = request["folders"] as? [String: String] {
+                for (label, path) in folders { store.setDefaultFolder(path, for: label) }
+            }
+            return store.hosts.map { ["name": $0.name, "key": $0.machineKey, "args": store.sshArguments(for: $0)] }
+
+        case "hosts.validate":
+            let host = HostDefinition(
+                name: request["name"] as? String ?? "", destination: request["destination"] as? String ?? "",
+                port: request["port"] as? Int ?? 22, jumpHost: request["jump"] as? String)
+            return HostStore.shared.validationProblem(host, replacing: nil) ?? "ok"
+
+        case "hosts.layout":
+            try await Task.sleep(for: .milliseconds(400))
+            for window in NSApp.windows {
+                if let view = HostsSettingsView.debugFind(in: window.contentView) {
+                    view.reload()
+                    return view.debugLayout()
+                }
+            }
+            throw Failure(description: "no hosts table on screen")
+
+        case "hosts.capture":
+            guard let path = request["path"] as? String else { throw Failure(description: "path required") }
+            for window in NSApp.windows {
+                guard let view = HostsSettingsView.debugFind(in: window.contentView),
+                      let content = window.contentView else { continue }
+                view.scrollToVisible(view.bounds)
+                try await Task.sleep(for: .milliseconds(300))
+                content.layoutSubtreeIfNeeded()
+                guard let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { break }
+                content.cacheDisplay(in: content.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                return path
+            }
+            throw Failure(description: "no hosts table on screen")
+
+        case "hosts.sheet":
+            guard let path = request["path"] as? String else { throw Failure(description: "path required") }
+            for window in NSApp.windows {
+                guard let view = HostsSettingsView.debugFind(in: window.contentView) else { continue }
+                view.debugPresent(request["mode"] as? String ?? "new")
+                try await Task.sleep(for: .milliseconds(request["wait"] as? Int ?? 800))
+                guard let sheet = window.attachedSheet, let content = sheet.contentView,
+                      let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)
+                else { throw Failure(description: "no sheet") }
+                content.cacheDisplay(in: content.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                window.endSheet(sheet, returnCode: .cancel)
+                return path
+            }
+            throw Failure(description: "no hosts table on screen")
+
+        case "hosts.test":
+            let label = request["label"] as? String ?? ""
+            guard let machine = try manager().sidebarNewProjectMachines.first(where: { $0.label == label }),
+                  let arguments = machine.sshArguments
+            else { throw Failure(description: "no such host") }
+            let outcome = await HostConnectionTest.run(arguments: arguments, label: label)
+            let linger = await HostConnectionTest.linger(arguments: arguments, key: machine.key)
+            return ["ok": outcome.succeeded, "message": outcome.message, "linger": "\(linger)"]
+
         case "forwards.layout":
             try await Task.sleep(for: .milliseconds(400))
             for window in NSApp.windows {

@@ -218,6 +218,10 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Hosts") {
+                HostsSettingsRow()
+            }
+
             Section("Port Forwarding") {
                 TunnelSettingsRow()
             }

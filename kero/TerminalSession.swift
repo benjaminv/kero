@@ -414,6 +414,21 @@ final class TerminalSession: NSObject, nonisolated ObservableObject, nonisolated
         surface.sendText(text)
     }
 
+    /// Presses Return as a key. A "\r" sent as text can arrive as part of a
+    /// paste, which a shell with bracketed paste (bash on Linux) never runs.
+    func pressReturn() {
+        guard let view = surface as? NSView, let window = view.window,
+              let down = NSEvent.keyEvent(
+                  with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                  windowNumber: window.windowNumber, context: nil, characters: "\r",
+                  charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)
+        else {
+            surface.sendText("\r")
+            return
+        }
+        view.keyDown(with: down)
+    }
+
     /// Clears the emulator's visible screen and scrollback, then asks the
     /// foreground shell to repaint its prompt at the top.
     func clear() {
