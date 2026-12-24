@@ -136,10 +136,13 @@ enum DebugTestHooks {
                 ] as [String: Any]
             }
 
+        case "project.machines":
+            return try manager().sidebarNewProjectMachines.map(\.label)
+
         case "project.new":
             let manager = try manager()
             if let machine = request["machine"] as? String {
-                guard let target = manager.sidebarMachines.map(\.machine).first(where: { $0.label == machine })
+                guard let target = manager.sidebarNewProjectMachines.first(where: { $0.label == machine })
                 else { throw Failure(description: "no machine \(machine)") }
                 manager.newProject(on: target)
             } else {
