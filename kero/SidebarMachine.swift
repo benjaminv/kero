@@ -47,7 +47,7 @@ struct SidebarMachine: Hashable {
         }
     }
 
-    private init(key: String?, label: String, sshArguments: [String]?) {
+    fileprivate init(key: String?, label: String, sshArguments: [String]?) {
         self.key = key
         self.label = label
         self.sshArguments = sshArguments
@@ -106,6 +106,34 @@ final class SSHConfigAliases {
         }?.alias
     }
 
+    /// Every `~/.ssh/config` alias a terminal can open on, for the + menu.
+    func configuredMachines() -> [SidebarMachine] {
+        reloadIfChanged()
+        return Self.machines(from: entries, localUser: NSUserName())
+    }
+
+    nonisolated static func machines(fromConfig text: String, localUser: String) -> [SidebarMachine] {
+        machines(from: parse(text), localUser: localUser)
+    }
+
+    /// Git hosting aliases only accept git commands, never a shell.
+    nonisolated private static let gitHosts: Set<String> = [
+        "github.com", "gitlab.com", "bitbucket.org", "ssh.dev.azure.com", "vs-ssh.visualstudio.com",
+    ]
+
+    /// Keyed like a connection to the same host (`user@host:port`), so a
+    /// connected host is not listed twice.
+    nonisolated private static func machines(from entries: [Entry], localUser: String) -> [SidebarMachine] {
+        entries.compactMap { entry in
+            guard entry.user != "git", !gitHosts.contains(entry.hostName.lowercased()) else { return nil }
+            return SidebarMachine(
+                key: "\(entry.user ?? localUser)@\(entry.hostName):\(entry.port ?? 22)",
+                label: entry.alias,
+                sshArguments: [entry.alias]
+            )
+        }
+    }
+
     private func reloadIfChanged() {
         if let lastCheck, Date().timeIntervalSince(lastCheck) < 1 { return }
         lastCheck = Date()
@@ -124,7 +152,7 @@ final class SSHConfigAliases {
     /// labels, but a `Host *` block's `User` and `Port` fill in aliases that
     /// leave them out, as ssh itself would. `Include` is not followed; an
     /// unmatched host falls back to its address.
-    private static func parse(_ text: String) -> [Entry] {
+    nonisolated private static func parse(_ text: String) -> [Entry] {
         struct Block {
             var aliases: [String] = []
             var isCatchAll = false
@@ -188,7 +216,7 @@ final class SSHConfigAliases {
         }
     }
 
-    private static func unquoted(_ value: String) -> String {
+    nonisolated private static func unquoted(_ value: String) -> String {
         guard value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") else { return value }
         return String(value.dropFirst().dropLast())
     }
@@ -310,12 +338,16 @@ extension TerminalManager {
         project.focusSession(on: machine)
     }
 
-    /// Machines a new project can open on: this Mac, then every remote that
-    /// already has a connected project.
+    /// Machines a new project can open on: this Mac, then every connected
+    /// remote, then each `~/.ssh/config` host not already listed.
     var sidebarNewProjectMachines: [SidebarMachine] {
-        sidebarMachines.filter { entry in
+        let connected = sidebarMachines.filter { entry in
             entry.machine.isLocal || entry.connections.contains { $0.state == .connected }
         }.map(\.machine)
+        let configured = SSHConfigAliases.shared.configuredMachines().filter { host in
+            !connected.contains { $0 == host || $0.label == host.label }
+        }
+        return connected + configured
     }
 
     /// Opens a project and, for a remote, types `ssh <target>` into its first

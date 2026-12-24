@@ -588,6 +588,20 @@ extension TmuxScan {
         kept = TmuxAgentScanner.carryNames(&restarted, remembered: kept)
         precondition(failed == nil && restarted?.agents.first?.name == "ap #1035", "failed scan keeps names")
         precondition(!TmuxAgent.isClaude(command: "2.1"), "version")
+        let hosts = SSHConfigAliases.machines(fromConfig: """
+            Host pi
+              HostName pi.local
+            Host github.com.dc
+              HostName github.com
+              User git
+            Host gitlab.com
+              User bgit
+            Host box *.lan
+              HostName 10.0.0.2
+              Port 2222
+            """, localUser: "me")
+        precondition(hosts.map(\.label) == ["pi", "box"], "config hosts skip git hosting and patterns")
+        precondition(hosts.map(\.key) == ["me@pi.local:22", "me@10.0.0.2:2222"] && hosts[0].sshArguments == ["pi"], "config host keys")
         func name(_ custom: String?, _ pinned: String?, _ launch: String?, _ remote: String?) -> String {
             Project.automaticName(
                 customName: custom, customDirectory: pinned, launchDirectory: launch,
