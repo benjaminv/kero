@@ -14,7 +14,13 @@ settings="$HOME/.config/kero/tmux-settings"
 rc=--remote-control
 if [ -f "$settings" ] && ! grep -qx 'remote_control=on' "$settings"; then rc=; fi
 key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null)
-f="$HOME/.local/state/claude-panes/$key"
+dir="$HOME/.local/state/claude-panes"
+# Recorded under the user's session name; older records may carry a Kero
+# linked name (`cto-kero-ab12`). The newest of these wins.
+s=${key%%:*}
+while [[ $s =~ -kero-[0-9a-f]{4}$ ]]; do s=${s%-kero-????}; done
+f=
+[ -n "$key" ] && f=$(ls -t "$dir/$s:${key#*:}" "$dir/$s"-kero-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]":${key#*:}" 2>/dev/null | head -n1)
 if [ -n "$key" ] && [ -s "$f" ]; then
   id=$(head -n1 "$f")
   if compgen -G "$HOME/.claude/projects/*/$id.jsonl" >/dev/null; then

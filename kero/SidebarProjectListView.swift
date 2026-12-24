@@ -65,6 +65,10 @@ final class SidebarProjectListView: NSScrollView {
     private var connectionObservations: [ObjectIdentifier: AnyCancellable] = [:]
     private var isReloadScheduled = false
     private var draggedProjectID: UUID?
+    /// tmux has no order for sessions, so Kero keeps one per machine key
+    /// ("" for this Mac). Sessions not in it follow, in tmux's order.
+    private var tmuxSessionOrder = UserDefaults.standard.dictionary(forKey: "SidebarTmuxSessionOrder")
+        as? [String: [String]] ?? [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -192,20 +196,23 @@ final class SidebarProjectListView: NSScrollView {
 
             let shownPanes = agentScanner.shownPanes[machine.key] ?? [:]
             var lastSession: String?
-            for agent in agents {
-                if agent.sessionName != lastSession {
-                    lastSession = agent.sessionName
-                    let key = machineKey + "|" + agent.sessionName
+            for agent in orderedAgents(agents, machineKey: machineKey) {
+                let sessionName = TmuxAgent.userSessionName(agent.sessionName)
+                if sessionName != lastSession {
+                    lastSession = sessionName
+                    let key = machineKey + "|" + sessionName
                     liveSessionHeadings.insert(key)
-                    let heading = tmuxSessionHeadings[key] ?? SidebarTmuxSessionHeadingView()
+                    let heading = tmuxSessionHeadings[key] ?? makeSessionHeading()
                     tmuxSessionHeadings[key] = heading
-                    heading.configure(name: TmuxAgent.userSessionName(agent.sessionName), fontSize: fontSize)
+                    heading.machine = machine
+                    heading.configure(name: sessionName, fontSize: fontSize)
                     ordered.append(heading)
                 }
                 let key = machineKey + "|" + agent.paneID
                 liveAgentRows.insert(key)
                 let row = agentRows[key] ?? makeAgentRow(machine: machine)
                 agentRows[key] = row
+                row.machineKey = machineKey
                 let shownIn = shownPanes[agent.paneID]
                 row.configure(
                     agent: agent,
@@ -311,7 +318,190 @@ final class SidebarProjectListView: NSScrollView {
         row.onSelect = { [weak self] agent in
             self?.agentScanner.activate(agent, on: machine)
         }
+        row.onRename = { [weak self] agent in self?.askAgentName(agent, on: machine) }
+        row.onDrop = { [weak self] agent, location in self?.dropAgent(agent, on: machine, at: location) }
         return row
+    }
+
+    private func makeSessionHeading() -> SidebarTmuxSessionHeadingView {
+        let heading = SidebarTmuxSessionHeadingView()
+        heading.onRename = { [weak self, weak heading] in
+            guard let heading else { return }
+            self?.askSessionName(heading.label.stringValue, on: heading.machine)
+        }
+        heading.onDrop = { [weak self, weak heading] location in
+            guard let heading else { return }
+            self?.dropSession(heading.label.stringValue, on: heading.machine, at: location)
+        }
+        return heading
+    }
+
+    // MARK: tmux editing
+
+    /// Agents grouped by session, sessions in Kero's stored order, windows
+    /// and panes in tmux's.
+    private func orderedAgents(_ agents: [TmuxAgent], machineKey: String) -> [TmuxAgent] {
+        var groups: [String: [TmuxAgent]] = [:]
+        var names: [String] = []
+        for agent in agents {
+            let name = TmuxAgent.userSessionName(agent.sessionName)
+            if groups[name] == nil { names.append(name) }
+            groups[name, default: []].append(agent)
+        }
+        return sessionNames(names, machineKey: machineKey).flatMap { groups[$0] ?? [] }
+    }
+
+    private func sessionNames(_ names: [String], machineKey: String) -> [String] {
+        let stored = tmuxSessionOrder[machineKey] ?? []
+        let rank = Dictionary(stored.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return names.enumerated().sorted { a, b in
+            (rank[a.element] ?? stored.count + a.offset) < (rank[b.element] ?? stored.count + b.offset)
+        }.map(\.element)
+    }
+
+    private func storeSessionOrder(_ names: [String], machineKey: String) {
+        tmuxSessionOrder[machineKey] = names
+        UserDefaults.standard.set(tmuxSessionOrder, forKey: "SidebarTmuxSessionOrder")
+        scheduleReload()
+    }
+
+    private func shownSessionNames(on machine: SidebarMachine) -> [String] {
+        var names: [String] = []
+        for agent in agentScanner.scans[machine.key]?.agents ?? [] {
+            let name = TmuxAgent.userSessionName(agent.sessionName)
+            if !names.contains(name) { names.append(name) }
+        }
+        return sessionNames(names, machineKey: machine.key ?? "")
+    }
+
+    private func askSessionName(_ name: String, on machine: SidebarMachine) {
+        askName(
+            title: String(localized: "Rename tmux Session"),
+            message: String(localized: "Kero renames \(name) on \(machine.label) and copies the records that reopen its Claude sessions after a restart."),
+            initial: name
+        ) { [weak self] text in
+            guard let self else { return }
+            let new = text.trimmingCharacters(in: .whitespaces)
+            guard new != name else { return }
+            let others = self.shownSessionNames(on: machine).filter { $0 != name }
+            if let problem = TmuxEdit.sessionNameProblem(new, existing: others) {
+                self.showProblem(problem)
+                return
+            }
+            self.renameSession(name, to: new, on: machine)
+        }
+    }
+
+    func renameSession(_ name: String, to new: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let (succeeded, problem) = await self.agentScanner.runEdit(
+                TmuxEdit.renameSessionScript, [name, new], on: machine)
+            if succeeded {
+                let key = machine.key ?? ""
+                var names = self.tmuxSessionOrder[key] ?? self.shownSessionNames(on: machine)
+                if let index = names.firstIndex(of: name) { names[index] = new } else { names.append(new) }
+                self.storeSessionOrder(names, machineKey: key)
+            }
+            if let problem { self.showProblem(problem) }
+        }
+    }
+
+    private func askAgentName(_ agent: TmuxAgent, on machine: SidebarMachine) {
+        askName(
+            title: String(localized: "Rename Claude Session"),
+            message: String(localized: "Kero types /rename and the new name into this Claude session. It only does this while the prompt is empty."),
+            initial: agent.name
+        ) { [weak self] text in
+            let name = TmuxEdit.agentName(text)
+            guard !name.isEmpty, name != agent.name else { return }
+            self?.renameAgent(agent, to: name, on: machine)
+        }
+    }
+
+    func renameAgent(_ agent: TmuxAgent, to name: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            if let problem = await self.agentScanner.runEdit(
+                TmuxEdit.renameAgentScript, [agent.paneID, TmuxEdit.sendable(name)], on: machine
+            ).message {
+                self.showProblem(problem)
+            }
+        }
+    }
+
+    /// Dropping an agent on another in its session moves its tmux window to
+    /// that place; windows without an agent keep theirs.
+    private func dropAgent(_ agent: TmuxAgent, on machine: SidebarMachine, at windowLocation: NSPoint) {
+        let machineKey = machine.key ?? ""
+        let session = TmuxAgent.userSessionName(agent.sessionName)
+        let target = agentRows.values.first { row in
+            row.machineKey == machineKey && row.convert(row.bounds, to: nil).contains(windowLocation)
+        }?.agent
+        guard let target, TmuxAgent.userSessionName(target.sessionName) == session else {
+            if target != nil { NSSound.beep() }
+            return
+        }
+        moveAgent(agent, to: target, on: machine)
+    }
+
+    func moveAgent(_ agent: TmuxAgent, to target: TmuxAgent, on machine: SidebarMachine) {
+        let session = TmuxAgent.userSessionName(agent.sessionName)
+        var windows: [Int] = []
+        for other in agentScanner.scans[machine.key]?.agents ?? []
+        where TmuxAgent.userSessionName(other.sessionName) == session && !windows.contains(other.windowIndex) {
+            windows.append(other.windowIndex)
+        }
+        guard let move = TmuxEdit.move(agent.windowIndex, to: target.windowIndex, among: windows.sorted()) else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            if let problem = await self.agentScanner.runEdit(
+                TmuxEdit.moveWindowsScript,
+                [agent.sessionName, TmuxEdit.pairs(move.swaps), TmuxEdit.pairs(move.moves)],
+                on: machine
+            ).message {
+                self.showProblem(problem)
+            }
+        }
+    }
+
+    private func dropSession(_ name: String, on machine: SidebarMachine, at windowLocation: NSPoint) {
+        let target = tmuxSessionHeadings.values.first { heading in
+            heading.machine == machine && heading.convert(heading.bounds, to: nil).contains(windowLocation)
+        }?.label.stringValue
+        guard let target else { return }
+        moveSession(name, to: target, on: machine)
+    }
+
+    func moveSession(_ name: String, to target: String, on machine: SidebarMachine) {
+        var names = shownSessionNames(on: machine)
+        guard name != target, let from = names.firstIndex(of: name), let to = names.firstIndex(of: target) else { return }
+        names.remove(at: from)
+        names.insert(name, at: to)
+        storeSessionOrder(names, machineKey: machine.key ?? "")
+    }
+
+    private func askName(title: String, message: String, initial: String, completion: @escaping (String) -> Void) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        let field = NSTextField(string: initial)
+        field.frame = NSRect(x: 0, y: 0, width: 280, height: 22)
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn { completion(field.stringValue) }
+        }
+    }
+
+    private func showProblem(_ problem: String) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = problem
+        alert.beginSheetModal(for: window)
     }
 
     private func drag(_ project: Project, to windowLocation: NSPoint) {
@@ -1015,8 +1205,13 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 
 /// The name of a tmux session, over the agents in it.
 final class SidebarTmuxSessionHeadingView: NSView {
+    var onRename: (() -> Void)?
+    var onDrop: ((NSPoint) -> Void)?
+    var machine: SidebarMachine = .local
     fileprivate let label = NSTextField(labelWithString: "")
     private var fontSize: Double = 0
+    private var mouseDownLocation: NSPoint?
+    private var didDrag = false
 
     init() {
         super.init(frame: .zero)
@@ -1055,6 +1250,39 @@ final class SidebarTmuxSessionHeadingView: NSView {
         self.fontSize = fontSize
         label.font = .systemFont(ofSize: 9.5 * SidebarRowMetrics.scale(fontSize), weight: .semibold)
     }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: String(localized: "Rename Session…"), action: #selector(rename), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func rename() { onRename?() }
+
+    // Dragged onto another heading, the session takes its place on drop.
+    override func mouseDown(with event: NSEvent) {
+        mouseDownLocation = event.locationInWindow
+        didDrag = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = mouseDownLocation else { return }
+        let location = event.locationInWindow
+        if !didDrag, hypot(location.x - start.x, location.y - start.y) < 4 { return }
+        didDrag = true
+        alphaValue = 0.5
+        NSCursor.closedHand.set()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { mouseDownLocation = nil }
+        guard didDrag else { return }
+        alphaValue = 1
+        NSCursor.arrow.set()
+        onDrop?(event.locationInWindow)
+    }
 }
 
 /// One Claude Code pane in tmux: a dot (accent while working) and its
@@ -1062,6 +1290,12 @@ final class SidebarTmuxSessionHeadingView: NSView {
 /// shows it in the Kero terminal attached to that tmux server.
 final class SidebarAgentRowView: NSView {
     var onSelect: ((TmuxAgent) -> Void)?
+    var onRename: ((TmuxAgent) -> Void)?
+    /// Dropped where the pointer was released, in window coordinates.
+    var onDrop: ((TmuxAgent, NSPoint) -> Void)?
+    var machineKey = ""
+    private var mouseDownLocation: NSPoint?
+    private var didDrag = false
 
     private let dot = NSView()
     fileprivate let nameLabel = NSTextField(labelWithString: "")
@@ -1167,8 +1401,47 @@ final class SidebarAgentRowView: NSView {
         updateColors()
     }
 
+    override func mouseDown(with event: NSEvent) {
+        mouseDownLocation = event.locationInWindow
+        didDrag = false
+    }
+
+    // The window moves once, on drop: each move runs tmux and a save.
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = mouseDownLocation else { return }
+        let location = event.locationInWindow
+        if !didDrag, hypot(location.x - start.x, location.y - start.y) < 4 { return }
+        didDrag = true
+        alphaValue = 0.5
+        NSCursor.closedHand.set()
+    }
+
     override func mouseUp(with event: NSEvent) {
-        if let agent { onSelect?(agent) }
+        defer { mouseDownLocation = nil }
+        guard let agent else { return }
+        if didDrag {
+            alphaValue = 1
+            NSCursor.arrow.set()
+            onDrop?(agent, event.locationInWindow)
+        } else {
+            onSelect?(agent)
+        }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let agent else { return nil }
+        let menu = NSMenu()
+        let item = NSMenuItem(title: String(localized: "Rename…"), action: #selector(rename), keyEquivalent: "")
+        item.target = self
+        // Kero types into Claude's prompt, which only an idle agent shows.
+        item.isEnabled = !agent.isWorking
+        menu.autoenablesItems = false
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func rename() {
+        if let agent { onRename?(agent) }
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -1353,6 +1626,35 @@ extension SidebarProjectListView {
                 return ["kind": "\(type(of: view))"]
             }
         }
+    }
+
+    /// Runs a sidebar tmux edit without its dialog: "rename-session" (name,
+    /// new), "rename-agent" (pane, name), "move" (pane onto target pane) or
+    /// "order" (session name onto target session). `host` names the machine.
+    func debugTmux(_ request: [String: Any]) -> Bool {
+        let label = request["host"] as? String
+        guard let machine = label == nil ? SidebarMachine.local
+            : manager.sidebarMachines.first(where: { $0.machine.label == label })?.machine else { return false }
+        let agents = agentScanner.scans[machine.key]?.agents ?? []
+        let agent = agents.first { $0.paneID == request["pane"] as? String }
+        switch request["op"] as? String {
+        case "rename-session":
+            guard let name = request["name"] as? String, let new = request["new"] as? String else { return false }
+            renameSession(name, to: new, on: machine)
+        case "rename-agent":
+            guard let agent, let name = request["name"] as? String else { return false }
+            renameAgent(agent, to: name, on: machine)
+        case "move":
+            guard let agent, let target = agents.first(where: { $0.paneID == request["target"] as? String })
+            else { return false }
+            moveAgent(agent, to: target, on: machine)
+        case "order":
+            guard let name = request["name"] as? String, let target = request["target"] as? String else { return false }
+            moveSession(name, to: target, on: machine)
+        default:
+            return false
+        }
+        return true
     }
 
     /// Runs what a click on the `index`th row of `kind` titled `title` runs.
