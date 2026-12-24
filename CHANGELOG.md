@@ -14,6 +14,11 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.7]
+
+- The sidebar fits any width: long tmux session names are cut short instead of pushing the list off the left edge
+- Agents shown from a tmux session that has closed no longer pile up ever-longer session names
+
 ## [0.1.48-remote.6]
 
 - The + at the bottom of the sidebar always asks which machine to open a new project on, listing every host in ~/.ssh/config (except git hosting such as github.com) even when none is connected
