@@ -383,7 +383,7 @@ extension TerminalManager {
         }
         let listed = connected + configured
         let handAdded = HostStore.shared.hosts.map(SidebarMachine.init(host:)).filter { host in
-            !listed.contains { $0 == host || $0.label == host.label }
+            host.sshArguments != nil && !listed.contains { $0 == host || $0.label == host.label }
         }
         return listed + handAdded
     }

@@ -118,7 +118,8 @@ nonisolated enum HostFile {
                 contents.hosts.append(HostDefinition(
                     name: name,
                     destination: destination,
-                    port: table["port"]?.double.map(Int.init) ?? 22,
+                    port: table["port"]?.double.flatMap { Int(exactly: $0) }
+                        .flatMap { HostDefinition.portRange.contains($0) ? $0 : nil } ?? 22,
                     jumpHost: table["jump"]?.string.flatMap { $0.isEmpty ? nil : $0 },
                     identity: table["identity"]?.string
                 ))
@@ -186,10 +187,13 @@ final class HostStore: ObservableObject {
 
     /// What `ssh` is given to reach a hand-added host: its stored
     /// destination with the port and the jump chain, never its name.
-    func sshArguments(for host: HostDefinition) -> [String] {
+    /// nil when the jump chain is broken (a loop or too deep, from a hand
+    /// edit): connecting without the jump would reach a different machine.
+    func sshArguments(for host: HostDefinition) -> [String]? {
         var arguments: [String] = []
         if host.port != 22 { arguments += ["-p", String(host.port)] }
-        if let jump = host.jumpHost, let chain = try? Self.jumpChain(for: jump, hosts: hosts) {
+        if let jump = host.jumpHost {
+            guard let chain = try? Self.jumpChain(for: jump, hosts: hosts) else { return nil }
             arguments += ["-J", chain]
         }
         return arguments + [host.destination]
@@ -389,6 +393,7 @@ extension HostFile {
         precondition((try? HostStore.jumpChain(for: "a", hosts: chainHosts)) == "oracle,u@b,u@a:2200", "jump chain")
         precondition((try? HostStore.jumpChain(for: "c", hosts: chainHosts)) == nil, "jump loop")
         precondition((try? HostStore.jumpChain(for: "user@x", hosts: chainHosts)) == "user@x", "typed jump")
+        precondition(parse("[[host]]\nname = \"x\"\ndestination = \"y\"\nport = 1e30\n").hosts.first?.port == 22, "huge port")
         _ = store
         NSLog("kero self-check: hosts ok")
     }

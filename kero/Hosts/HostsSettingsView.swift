@@ -455,7 +455,12 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     private func test(_ row: Row) {
-        guard let machine = machine(for: row), let arguments = machine.sshArguments else { return }
+        guard let machine = machine(for: row) else { return }
+        guard let arguments = machine.sshArguments else {
+            return showResult(
+                String(localized: "\(row.label): its jump hosts go round in a loop or go deeper than three. Edit the host to fix them."),
+                isProblem: true)
+        }
         showResult(String(localized: "Testing \(row.label)…"), isProblem: false)
         Task { [weak self] in
             let outcome = await HostConnectionTest.run(arguments: arguments, label: row.label)
@@ -585,6 +590,7 @@ private final class HostEditorController: NSObject {
     private let folderField = NSTextField()
     private let lingerLabel = NSTextField(wrappingLabelWithString: "")
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
+    private var saveButton: NSButton?
     private var retainedSelf: HostEditorController?
 
     init(mode: Mode) {
@@ -707,6 +713,7 @@ private final class HostEditorController: NSObject {
             title: isConnectOnce ? String(localized: "Connect") : String(localized: "Save"),
             target: self, action: #selector(saveClicked))
         saveButton.keyEquivalent = "\r"
+        self.saveButton = saveButton
         let buttons = NSStackView()
         buttons.orientation = .horizontal
         buttons.spacing = 8
@@ -804,12 +811,18 @@ private final class HostEditorController: NSObject {
             return show(problem)
         }
         let finalHost = host
+        // `ssh -G` can take a few seconds; a second Save meanwhile would add the host twice.
+        saveButton?.isEnabled = false
         Task { @MainActor [weak self] in
             var saved = finalHost
             if saved.identity == nil {
                 saved.identity = await HostStore.resolveIdentity(destination: saved.destination, port: saved.port)
             }
             guard let self else { return }
+            // Again with the identity ssh resolved: two typed addresses can be one machine.
+            if let problem = HostStore.shared.validationProblem(saved, replacing: replacing) {
+                return self.show(problem)
+            }
             if let alias = HostStore.shared.configAlias(sameAs: saved) {
                 return self.show(String(
                     localized: "This is the same host as \"\(alias)\" in ~/.ssh/config. Use that host, or set its default folder there."))
@@ -820,6 +833,7 @@ private final class HostEditorController: NSObject {
     }
 
     private func show(_ problem: String) {
+        saveButton?.isEnabled = true
         problemLabel.stringValue = problem
         problemLabel.isHidden = false
         sheet.setContentSize(sheet.contentView?.fittingSize ?? sheet.frame.size)

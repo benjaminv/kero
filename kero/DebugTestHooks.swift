@@ -117,6 +117,7 @@ enum DebugTestHooks {
                 if let problem = store.validationProblem(host, replacing: nil) { return problem }
                 var saved = host
                 saved.identity = await HostStore.resolveIdentity(destination: host.destination, port: host.port)
+                if let problem = store.validationProblem(saved, replacing: nil) { return problem }
                 if let alias = store.configAlias(sameAs: saved) { return "same as \(alias)" }
                 store.save(saved, folder: entry["folder"] as? String)
             }
