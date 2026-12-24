@@ -1,0 +1,19 @@
+# tmux server at boot (Linger=yes), so sessions come back without logging in.
+# continuum restores the last save when this server loads ~/.tmux.conf.
+# Not named tmux.service: continuum disables that unit whenever
+# @continuum-boot is off (scripts/handle_tmux_automatic_start/systemd_disable.sh).
+# _boot only keeps the server alive until the restore lands; it's then killed
+# so it never ends up in a save. ExecStop takes a final save before shutdown.
+[Unit]
+Description=tmux server (restores last resurrect save)
+
+[Service]
+Type=forking
+ExecStart=/usr/bin/tmux new-session -d -s _boot
+ExecStartPost=/bin/sh -c 'for i in $(seq 30); do tmux ls -F "#S" | grep -qvx _boot && exec tmux kill-session -t =_boot; sleep 1; done; true'
+ExecStop=%h/.local/bin/tmux-resurrect-save
+ExecStop=/usr/bin/tmux kill-server
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

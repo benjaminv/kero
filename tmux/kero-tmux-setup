@@ -1,0 +1,461 @@
+#!/bin/bash
+# Kero's tmux setup: tmux-resurrect and tmux-continuum, the Claude pane
+# recorder and resumer, and the agents that start tmux at login and save it
+# every 15 minutes. Run by Kero from the app bundle (This Mac) or from a
+# private temporary folder (a remote host).
+#
+#   kero-tmux-setup status [options]   report each piece, change nothing
+#   kero-tmux-setup apply  [options]   check everything, then set up
+#
+# Options:
+#   -L SOCKET              talk to this tmux socket (tests); the real reload
+#                          is always the bare `tmux source-file ~/.tmux.conf`
+#   --skip-launchd         never touch launchd or systemd (tests)
+#   --allow-start-server   load the login agent even when no tmux server
+#                          runs (it starts tmux and restores the last save)
+#   --label-prefix P --lang L --remote-control on|off
+#                          values for ~/.config/kero/tmux-settings, used only
+#                          when that file does not exist yet, or with
+#   --update-settings      replace the values in an existing file
+#
+# Output: one line per item, tab-separated: item, state, detail.
+# Never kills, restarts or stops a tmux server.
+
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+# A GUI app and a non-interactive ssh session on macOS have no Homebrew PATH.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+mode=${1:-status}
+shift || true
+socket=
+skip_launchd=0
+allow_start=0
+update_settings=0
+old_prefix=
+want_prefix= want_lang= want_rc=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -L) socket=$2; shift ;;
+    --skip-launchd) skip_launchd=1 ;;
+    --allow-start-server) allow_start=1 ;;
+    --update-settings) update_settings=1 ;;
+    --label-prefix) want_prefix=$2; shift ;;
+    --lang) want_lang=$2; shift ;;
+    --remote-control) want_rc=$2; shift ;;
+    *) echo "error	usage	unknown option $1"; exit 2 ;;
+  esac
+  shift
+done
+
+RESURRECT_COMMIT=cff343c
+CONTINUUM_COMMIT=0698e8f
+RESURRECT_URL=https://github.com/tmux-plugins/tmux-resurrect
+CONTINUUM_URL=https://github.com/tmux-plugins/tmux-continuum
+PLUGINS="$HOME/.tmux/plugins"
+KERO_DIR="$HOME/.config/kero"
+SETTINGS="$KERO_DIR/tmux-settings"
+KERO_CONF="$KERO_DIR/tmux.conf"
+TMUX_CONF="$HOME/.tmux.conf"
+SOURCE_LINE='source-file ~/.config/kero/tmux.conf'
+LOCAL_LINE='source-file -q ~/.tmux.local.conf'
+CLAUDE_SETTINGS="$HOME/.claude/settings.json"
+BIN="$HOME/.local/bin"
+SCRIPTS="claude-pane-record claude-pane-resume tmux-resurrect-save"
+os=$(uname -s)
+stamp=$(date +%Y%m%d-%H%M%S)
+
+say() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}"; }
+tm() { if [ -n "$socket" ]; then tmux -L "$socket" "$@"; else tmux "$@"; fi; }
+server_running() { tm has-session 2>/dev/null; }
+
+backup() {
+  [ -e "$1" ] || return 0
+  local target="$1.bak-$stamp" n=1
+  while [ -e "$target" ]; do target="$1.bak-$stamp-$n"; n=$((n + 1)); done
+  cp -p "$1" "$target" && say backup ok "$target"
+}
+
+# Write $2's content to $1 through a temporary file and a rename.
+install_file() {
+  local dest=$1 src=$2 mode_bits=${3:-644}
+  mkdir -p "$(dirname "$dest")"
+  if [ -f "$dest" ] && cmp -s "$src" "$dest"; then return 0; fi
+  backup "$dest"
+  local tmp="$dest.kero-tmp.$$"
+  cp "$src" "$tmp" && chmod "$mode_bits" "$tmp" && mv -f "$tmp" "$dest"
+}
+
+# --- settings -------------------------------------------------------------
+
+setting() { [ -f "$SETTINGS" ] && sed -n "s/^$1=//p" "$SETTINGS" | head -n1; }
+
+default_lang() {
+  case "${LANG:-}" in *.UTF-8|*.utf8) echo "$LANG"; return ;; esac
+  if locale -a 2>/dev/null | grep -qix 'en_US.UTF-8\|en_US.utf8'; then echo en_US.UTF-8; else echo C.UTF-8; fi
+}
+
+# The agent (macOS plist or systemd unit) that runs $1, under any label.
+find_agent() {
+  local pattern=$1 f
+  if [ "$os" = Darwin ]; then
+    for f in "$HOME"/Library/LaunchAgents/*.plist; do
+      [ -f "$f" ] && grep -q -- "$pattern" "$f" && { echo "$f"; return; }
+    done
+  else
+    for f in "$HOME"/.config/systemd/user/*.service; do
+      [ -f "$f" ] && grep -q -- "$pattern" "$f" && { echo "$f"; return; }
+    done
+  fi
+}
+SAVE_PATTERN='tmux-resurrect-save'
+SERVER_PATTERN='new-session -d -s _boot'
+
+plist_label() { sed -n 's:.*<key>Label</key><string>\(.*\)</string>.*:\1:p' "$1" | head -n1; }
+plist_lang() { sed -n 's:.*<key>LANG</key><string>\([^<]*\)</string>.*:\1:p' "$1" | head -n1; }
+
+# What an existing setup implies, for a machine with no settings file yet.
+detected_settings() {
+  local prefix= lang= rc=off agent
+  agent=$(find_agent "$SAVE_PATTERN")
+  if [ -n "$agent" ] && [ "$os" = Darwin ]; then
+    prefix=$(plist_label "$agent"); prefix=${prefix%.tmux-save}
+    lang=$(plist_lang "$agent")
+  fi
+  [ -f "$BIN/claude-pane-resume" ] && grep -q -- '--remote-control' "$BIN/claude-pane-resume" && rc=on
+  printf '%s\t%s\t%s\n' "${prefix:-sh.kero}" "${lang:-$(default_lang)}" "$rc"
+}
+
+# --- status ---------------------------------------------------------------
+
+status_tools() {
+  local missing= t
+  for t in tmux git jq; do command -v "$t" >/dev/null || missing="$missing $t"; done
+  if [ -n "$missing" ]; then say tools missing "${missing# }"; else say tools ok; fi
+}
+
+status_settings() {
+  if [ -f "$SETTINGS" ]; then
+    say settings ok "label_prefix=$(setting label_prefix) lang=$(setting lang) remote_control=$(setting remote_control)"
+  else
+    local d; d=$(detected_settings)
+    say settings missing "detected label_prefix=$(cut -f1 <<<"$d") lang=$(cut -f2 <<<"$d") remote_control=$(cut -f3 <<<"$d")"
+  fi
+}
+
+status_plugin() {
+  local name=$1 pin=$2 dir="$PLUGINS/$1" head
+  if [ ! -d "$dir/.git" ]; then say "plugin:$name" missing; return; fi
+  head=$(git -C "$dir" rev-parse --short=7 HEAD 2>/dev/null)
+  if [ "$head" = "$pin" ]; then say "plugin:$name" ok "$pin"; else say "plugin:$name" other "at $head, Kero pins $pin; left as it is"; fi
+}
+
+patch_applied() {
+  grep -qF 'format+=":#{pane_title}"' "$PLUGINS/tmux-resurrect/scripts/save.sh" 2>/dev/null &&
+    grep -qF -- '-T "${pane_title#:}"' "$PLUGINS/tmux-resurrect/scripts/restore.sh" 2>/dev/null
+}
+
+status_patch() {
+  if [ ! -d "$PLUGINS/tmux-resurrect" ]; then say patch pending "after tmux-resurrect is installed"
+  elif patch_applied; then say patch ok
+  elif git -C "$PLUGINS/tmux-resurrect" apply --check "$here/patches/tmux-resurrect-empty-title.patch" 2>/dev/null; then say patch needed
+  else say patch fails "the patch does not apply to this tmux-resurrect"; fi
+}
+
+status_scripts() {
+  local s
+  for s in $SCRIPTS; do
+    if [ ! -f "$BIN/$s" ]; then say "script:$s" missing
+    elif cmp -s "$here/bin/$s" "$BIN/$s"; then say "script:$s" ok
+    else say "script:$s" differs "$(date -r "$BIN/$s" +%Y-%m-%d 2>/dev/null) installed, $(date -r "$here/bin/$s" +%Y-%m-%d 2>/dev/null) in Kero"; fi
+  done
+}
+
+hook_present() { [ -f "$CLAUDE_SETTINGS" ] && grep -q 'claude-pane-record' "$CLAUDE_SETTINGS"; }
+
+status_hook() {
+  if [ -f "$CLAUDE_SETTINGS" ] && ! jq -e . "$CLAUDE_SETTINGS" >/dev/null 2>&1; then say hook broken "~/.claude/settings.json does not parse"
+  elif hook_present; then say hook ok
+  else say hook missing; fi
+}
+
+status_kero_conf() {
+  if [ ! -f "$KERO_CONF" ]; then say kero-conf missing
+  elif cmp -s "$here/kero-tmux.conf" "$KERO_CONF"; then say kero-conf ok
+  else say kero-conf differs; fi
+}
+
+# migrated | legacy | plain | unknown | absent
+tmux_conf_kind() {
+  [ -f "$TMUX_CONF" ] || { echo absent; return; }
+  if grep -qxF "$SOURCE_LINE" "$TMUX_CONF"; then echo migrated; return; fi
+  local conf blocks
+  conf=$(cat "$TMUX_CONF"; echo x); conf=${conf%x}
+  blocks=$(cat "$here/legacy-restore-blocks.txt"; echo x); blocks=${blocks%x}
+  if [[ "$conf" == *"$blocks"* ]]; then echo legacy; return; fi
+  if grep -qE 'tmux-resurrect|tmux-continuum|@resurrect|@continuum|automatic-rename-format' "$TMUX_CONF"; then echo unknown; else echo plain; fi
+}
+
+status_tmux_conf() {
+  local kind; kind=$(tmux_conf_kind)
+  case "$kind" in
+    migrated)
+      if [ -f "$KERO_CONF" ]; then say tmux-conf ok "sources ~/.config/kero/tmux.conf"
+      else say tmux-conf broken "source line present but ~/.config/kero/tmux.conf missing"; fi ;;
+    legacy) say tmux-conf needed "known restore lines will move to ~/.config/kero/tmux.conf" ;;
+    plain|absent) say tmux-conf needed "a source line will be added" ;;
+    unknown) say tmux-conf unknown "restore lines Kero does not recognise; add this line yourself: $SOURCE_LINE" ;;
+  esac
+}
+
+status_agents() {
+  [ "$skip_launchd" = 1 ] && { say agents skipped; return; }
+  local prefix kind pattern agent label want
+  prefix=$(setting label_prefix); prefix=${prefix:-$(cut -f1 <<<"$(detected_settings)")}
+  for kind in save server; do
+    [ $kind = save ] && pattern=$SAVE_PATTERN || pattern=$SERVER_PATTERN
+    agent=$(find_agent "$pattern")
+    if [ "$os" = Darwin ]; then
+      want="$prefix.tmux-$kind"
+      if [ -z "$agent" ]; then say "agent:$kind" missing "$want"; continue; fi
+      label=$(plist_label "$agent")
+      if [ "$label" != "$want" ]; then say "agent:$kind" other "found as $label; Kero loads nothing"; continue; fi
+      if ! render_plist "$kind" | cmp -s - "$agent"; then say "agent:$kind" differs "$label"; continue; fi
+      if launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then say "agent:$kind" ok "$label"
+      else say "agent:$kind" unloaded "$label; loads at next login"; fi
+    else
+      local unit; [ $kind = save ] && unit=tmux-save.timer || unit=tmux-server.service
+      if [ -n "$agent" ] && [ "$(basename "$agent")" != "${unit%.timer}.service" ] && [ "$(basename "$agent")" != "$unit" ]; then
+        say "agent:$kind" other "found as $(basename "$agent"); Kero loads nothing"; continue
+      fi
+      if [ ! -f "$HOME/.config/systemd/user/$unit" ]; then say "agent:$kind" missing "$unit"
+      elif systemctl --user is-enabled "$unit" >/dev/null 2>&1; then say "agent:$kind" ok "$unit"
+      else say "agent:$kind" disabled "$unit"; fi
+    fi
+  done
+}
+
+status_tpm() { [ -d "$PLUGINS/tpm" ] && say tpm note "~/.tmux/plugins/tpm is present but not loaded; left untouched"; }
+
+render_plist() {
+  local prefix lang d
+  d=$(detected_settings)
+  prefix=$(setting label_prefix); prefix=${prefix:-${want_prefix:-$(cut -f1 <<<"$d")}}
+  lang=$(setting lang); lang=${lang:-${want_lang:-$(cut -f2 <<<"$d")}}
+  sed "s/@LABEL_PREFIX@/$prefix/; s/@LANG@/$lang/" "$here/macos/tmux-$1.plist.template"
+}
+
+run_status() {
+  status_tools; status_settings
+  status_plugin tmux-resurrect "$RESURRECT_COMMIT"; status_plugin tmux-continuum "$CONTINUUM_COMMIT"
+  status_patch; status_scripts; status_hook; status_kero_conf; status_tmux_conf; status_agents; status_tpm
+  if server_running; then say server running; else say server stopped; fi
+}
+
+# --- apply ----------------------------------------------------------------
+
+fail() { say "$1" error "$2"; say result stopped "nothing was changed"; exit 1; }
+
+valid_setting() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
+
+checks() {
+  local t
+  for t in tmux git jq; do command -v "$t" >/dev/null || fail tools "$t is not installed"; done
+  if [ -f "$CLAUDE_SETTINGS" ] && ! jq -e . "$CLAUDE_SETTINGS" >/dev/null 2>&1; then
+    fail hook "~/.claude/settings.json does not parse"
+  fi
+  case "$(tmux_conf_kind)" in unknown) fail tmux-conf "restore lines Kero does not recognise; add this line yourself: $SOURCE_LINE" ;; esac
+  if [ -d "$PLUGINS/tmux-resurrect" ] && ! patch_applied &&
+     ! git -C "$PLUGINS/tmux-resurrect" apply --check "$here/patches/tmux-resurrect-empty-title.patch" 2>/dev/null; then
+    fail patch "the patch does not apply to this tmux-resurrect"
+  fi
+  if [ ! -f "$SETTINGS" ] || [ "$update_settings" = 1 ]; then
+    for t in "$want_prefix" "$want_lang"; do
+      [ -n "$t" ] && ! valid_setting "$t" && fail settings "invalid value: $t"
+    done
+    if [ -n "$want_lang" ] && ! locale -a 2>/dev/null | grep -qix "$want_lang\|${want_lang%.UTF-8}.utf8"; then
+      fail settings "$want_lang is not a locale on this machine"
+    fi
+  fi
+}
+
+write_settings() {
+  if [ -f "$SETTINGS" ]; then
+    [ "$update_settings" = 1 ] || return 0
+    local prefix lang rc
+    prefix=${want_prefix:-$(setting label_prefix)}; lang=${want_lang:-$(setting lang)}; rc=${want_rc:-$(setting remote_control)}
+    [ "$prefix" = "$(setting label_prefix)" ] && [ "$lang" = "$(setting lang)" ] && [ "$rc" = "$(setting remote_control)" ] && return 0
+    [ "$prefix" != "$(setting label_prefix)" ] && old_prefix=$(setting label_prefix)
+    backup "$SETTINGS"
+    local t="$SETTINGS.kero-tmp.$$"
+    printf 'label_prefix=%s\nlang=%s\nremote_control=%s\n' "$prefix" "$lang" "$rc" > "$t" && mv -f "$t" "$SETTINGS" &&
+      say settings written "$(tr '\n' ' ' < "$SETTINGS")"
+    return
+  fi
+  local d; d=$(detected_settings)
+  mkdir -p "$KERO_DIR"
+  local tmp="$SETTINGS.kero-tmp.$$"
+  printf 'label_prefix=%s\nlang=%s\nremote_control=%s\n' \
+    "${want_prefix:-$(cut -f1 <<<"$d")}" "${want_lang:-$(cut -f2 <<<"$d")}" "${want_rc:-$(cut -f3 <<<"$d")}" > "$tmp" &&
+    mv -f "$tmp" "$SETTINGS" && say settings written "$(tr '\n' ' ' < "$SETTINGS")"
+}
+
+clone_plugin() {
+  local name=$1 url=$2 pin=$3 dir="$PLUGINS/$1"
+  [ -d "$dir" ] && return 0
+  mkdir -p "$PLUGINS"
+  local tmp; tmp=$(mktemp -d "$PLUGINS/.kero-$name.XXXXXX")
+  if git clone -q "$url" "$tmp" && git -C "$tmp" checkout -q "$pin"; then
+    mv "$tmp" "$dir" && say "plugin:$name" installed "$pin"
+  else
+    rm -rf "$tmp"; say "plugin:$name" error "clone failed"; return 1
+  fi
+}
+
+migrate_tmux_conf() {
+  local kind; kind=$(tmux_conf_kind)
+  [ "$kind" = migrated ] && return 0
+  local tmp="$TMUX_CONF.kero-tmp.$$" conf= blocks
+  if [ "$kind" != absent ]; then conf=$(cat "$TMUX_CONF"; echo x); conf=${conf%x}; fi
+  if [ "$kind" = legacy ]; then
+    blocks=$(cat "$here/legacy-restore-blocks.txt"; echo x); blocks=${blocks%x}
+    # The blocks and the blank line that followed them.
+    if [[ "$conf" == *"$blocks"$'\n'* ]]; then conf=${conf/"$blocks"$'\n'/}; else conf=${conf/"$blocks"/}; fi
+  fi
+  printf '%s' "$conf" | awk -v src="$SOURCE_LINE" -v loc="$LOCAL_LINE" '
+    { line[NR] = $0 }
+    END {
+      at = 0
+      for (i = 1; i <= NR; i++) if (line[i] == loc) { at = i; break }
+      # Before the per-user overrides line and the comment that introduces it.
+      if (at) { while (at > 1 && line[at - 1] ~ /^#/) at--; }
+      for (i = 1; i <= NR; i++) {
+        if (i == at) { print "# Kero'"'"'s tmux restore settings (Settings > Hosts > Set Up tmux)."; print src; print "" }
+        print line[i]
+      }
+      if (!at) {
+        if (NR > 0 && line[NR] != "") print ""
+        print "# Kero'"'"'s tmux restore settings (Settings > Hosts > Set Up tmux)."; print src
+      }
+    }' > "$tmp" || { rm -f "$tmp"; return 1; }
+  backup "$TMUX_CONF"
+  mv -f "$tmp" "$TMUX_CONF" && say tmux-conf migrated "$kind"
+}
+
+add_hook() {
+  hook_present && return 0
+  mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
+  local entry tmp="$CLAUDE_SETTINGS.kero-tmp.$$" before=
+  entry=$(jq -c '.hooks.SessionStart[0]' "$here/claude-hook.json")
+  if [ -f "$CLAUDE_SETTINGS" ]; then
+    before=$(cksum < "$CLAUDE_SETTINGS")
+    jq --argjson e "$entry" '.hooks.SessionStart = ((.hooks.SessionStart // []) + [$e])' "$CLAUDE_SETTINGS" > "$tmp" || { rm -f "$tmp"; return 1; }
+    # Claude Code may have written meanwhile: never overwrite that.
+    if [ "$(cksum < "$CLAUDE_SETTINGS")" != "$before" ]; then rm -f "$tmp"; say hook error "settings.json changed while writing; try again"; return 1; fi
+    backup "$CLAUDE_SETTINGS"
+  else
+    jq -n --argjson e "$entry" '{hooks: {SessionStart: [$e]}}' > "$tmp" || { rm -f "$tmp"; return 1; }
+  fi
+  mv -f "$tmp" "$CLAUDE_SETTINGS" && say hook added
+}
+
+install_agents() {
+  [ "$skip_launchd" = 1 ] && return 0
+  local kind pattern agent
+  if [ "$os" = Darwin ]; then
+    local prefix uid; prefix=$(setting label_prefix); uid=$(id -u)
+    if ! launchctl print "gui/$uid" >/dev/null 2>&1; then
+      say agents skipped "no desktop login session for this user; agents load at next login"; return 0
+    fi
+    # The label prefix changed: retire the agents under the old one first.
+    if [ -n "$old_prefix" ]; then
+      for kind in save server; do
+        local old="$old_prefix.tmux-$kind" oldfile="$HOME/Library/LaunchAgents/$old_prefix.tmux-$kind.plist"
+        launchctl print "gui/$uid/$old" >/dev/null 2>&1 && launchctl bootout "gui/$uid/$old" 2>/dev/null
+        if [ -f "$oldfile" ]; then backup "$oldfile"; rm -f "$oldfile"; say "agent:$kind" removed "$old"; fi
+      done
+    fi
+    for kind in save server; do
+      [ $kind = save ] && pattern=$SAVE_PATTERN || pattern=$SERVER_PATTERN
+      agent=$(find_agent "$pattern")
+      local label="$prefix.tmux-$kind" dest="$HOME/Library/LaunchAgents/$prefix.tmux-$kind.plist"
+      if [ -n "$agent" ] && [ "$(plist_label "$agent")" != "$label" ]; then
+        say "agent:$kind" other "found as $(plist_label "$agent"); Kero loads nothing"; continue
+      fi
+      local rendered; rendered=$(mktemp); render_plist "$kind" > "$rendered"
+      local changed=0
+      if ! { [ -f "$dest" ] && cmp -s "$rendered" "$dest"; }; then
+        install_file "$dest" "$rendered" 644; changed=1
+      fi
+      rm -f "$rendered"
+      local loaded=0; launchctl print "gui/$uid/$label" >/dev/null 2>&1 && loaded=1
+      if [ $loaded = 1 ] && [ $changed = 0 ]; then continue; fi
+      if [ $kind = server ] && ! server_running && [ $allow_start = 0 ]; then
+        say "agent:server" unloaded "installed; not loaded because loading it would start tmux and restore the last save"; continue
+      fi
+      [ $loaded = 1 ] && launchctl bootout "gui/$uid/$label" 2>/dev/null
+      if launchctl bootstrap "gui/$uid" "$dest" 2>/dev/null; then say "agent:$kind" loaded "$label"
+      else say "agent:$kind" error "launchctl bootstrap failed for $label"; fi
+    done
+  else
+    local unit changed=0
+    for unit in tmux-server.service tmux-save.service tmux-save.timer; do
+      if ! cmp -s "$here/linux/systemd/$unit" "$HOME/.config/systemd/user/$unit" 2>/dev/null; then
+        install_file "$HOME/.config/systemd/user/$unit" "$here/linux/systemd/$unit" 644; changed=1
+      fi
+    done
+    [ $changed = 1 ] && systemctl --user daemon-reload
+    # enable only: never start, restart or stop tmux-server.service (its stop kills every session).
+    systemctl --user enable tmux-server.service tmux-save.timer >/dev/null 2>&1 &&
+      say agents enabled "tmux-server.service tmux-save.timer; the timer first runs after the next login or boot"
+  fi
+}
+
+save_line_present() { tm show -gv status-right 2>/dev/null | grep -q continuum_save.sh; }
+
+reload() {
+  server_running || { say reload skipped "no tmux server running"; return 0; }
+  local had=0 try
+  save_line_present && had=1
+  for try in 1 2 3; do
+    # Exactly `tmux source-file`: tmux-continuum counts any other tmux command
+    # line as a second server and would not re-add its save.
+    if [ -n "$socket" ]; then tmux -L "$socket" source-file "$TMUX_CONF"; else tmux source-file ~/.tmux.conf; fi
+    if save_line_present; then say reload ok; return 0; fi
+    [ -n "$socket" ] && { say reload ok "test socket"; return 0; }
+    sleep 1
+  done
+  if [ $had = 1 ]; then say reload warning "tmux-continuum's save line is missing after three reloads; the launchd or systemd save still runs"
+  else say reload warning "tmux-continuum's save line is not in status-right"; fi
+}
+
+run_apply() {
+  checks
+  write_settings || fail settings "could not write $SETTINGS"
+  local s
+  for s in $SCRIPTS; do
+    # A newer copy (from a newer Kero or align-setup) is never replaced by an older one.
+    if [ -f "$BIN/$s" ] && ! cmp -s "$here/bin/$s" "$BIN/$s" && [ "$BIN/$s" -nt "$here/bin/$s" ]; then
+      say "script:$s" newer "installed copy is newer than Kero's; left as it is"; continue
+    fi
+    install_file "$BIN/$s" "$here/bin/$s" 755 && say "script:$s" ok
+  done
+  clone_plugin tmux-resurrect "$RESURRECT_URL" "$RESURRECT_COMMIT" || fail plugin:tmux-resurrect "clone failed"
+  clone_plugin tmux-continuum "$CONTINUUM_URL" "$CONTINUUM_COMMIT" || fail plugin:tmux-continuum "clone failed"
+  if ! patch_applied; then
+    git -C "$PLUGINS/tmux-resurrect" apply "$here/patches/tmux-resurrect-empty-title.patch" && say patch applied
+  fi
+  install_file "$KERO_CONF" "$here/kero-tmux.conf" 644 && say kero-conf ok
+  [ -f "$KERO_CONF" ] || fail kero-conf "could not write ~/.config/kero/tmux.conf"
+  migrate_tmux_conf || say tmux-conf error "could not migrate ~/.tmux.conf"
+  add_hook || true
+  install_agents
+  reload
+  say result done
+}
+
+case "$mode" in
+  status) run_status ;;
+  apply) run_apply ;;
+  *) echo "usage: kero-tmux-setup status|apply [options]" >&2; exit 2 ;;
+esac

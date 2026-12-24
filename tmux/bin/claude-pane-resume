@@ -1,0 +1,24 @@
+#!/bin/bash
+# Run by tmux-resurrect in place of `claude`: resume the session this pane had
+# before the reboot (recorded by claude-pane-record), else start a fresh one.
+# --remote-control (the phone app can reach the pane straight away) when
+# ~/.config/kero/tmux-settings says remote_control=on, or when that file does
+# not exist yet, which keeps a machine set up before Kero managed it as it was.
+# It stays last because it takes an optional [name] argument.
+claude_bin=$(command -v claude)
+for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
+  [ -n "$claude_bin" ] && break; [ -x "$c" ] && claude_bin=$c
+done
+[ -n "$claude_bin" ] || { echo "claude-pane-resume: claude not found on PATH" >&2; exec "${SHELL:-bash}"; }
+settings="$HOME/.config/kero/tmux-settings"
+rc=--remote-control
+if [ -f "$settings" ] && ! grep -qx 'remote_control=on' "$settings"; then rc=; fi
+key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null)
+f="$HOME/.local/state/claude-panes/$key"
+if [ -n "$key" ] && [ -s "$f" ]; then
+  id=$(head -n1 "$f")
+  if compgen -G "$HOME/.claude/projects/*/$id.jsonl" >/dev/null; then
+    exec "$claude_bin" --resume "$id" $rc
+  fi
+fi
+exec "$claude_bin" $rc
