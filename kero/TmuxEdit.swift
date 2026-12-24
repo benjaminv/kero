@@ -42,6 +42,12 @@ nonisolated enum TmuxEdit {
         IFS=$NL
         for s in $names; do
           [ "$s" = "$new" ] && { echo "A tmux session named $new already exists." >&2; exit 3; }
+          case "$s" in
+            "$old"-kero-[0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+              for o in $names; do
+                [ "$o" = "$new${s#"$old"}" ] && { echo "A tmux session named $o already exists." >&2; exit 3; }
+              done ;;
+          esac
         done
         found=
         for s in $names; do
@@ -89,13 +95,15 @@ nonisolated enum TmuxEdit {
         b=$(mktemp -d) || exit 1
         trap 'rm -rf "$b"' EXIT
         mkdir -p "$d" "$b/old" "$b/new"
-        # Records under Kero's linked names join the session's own, newest
-        # last, before they move.
         IFS=$NL
-        for f in $(ls -tr "$d" 2>/dev/null); do
-          linked "${f%%:*}" && cp -p "$d/$f" "$d/$S:${f#*:}"
-        done
         for f in $(ls "$d" 2>/dev/null); do cp -p "$d/$f" "$b/old/$f"; done
+        # Records under Kero's linked names join the session's own where
+        # they are newer, before they move.
+        for f in $(ls "$d" 2>/dev/null); do
+          linked "${f%%:*}" || continue
+          k="$d/$S:${f#*:}"
+          { [ ! -e "$k" ] || [ "$d/$f" -nt "$k" ]; } && cp -p "$d/$f" "$k"
+        done
         undo() {
           r=$(reverse "$applied"); apply "$r"; reselect
           IFS=$NL
@@ -133,7 +141,9 @@ nonisolated enum TmuxEdit {
     /// picker or a half-typed message would do something else.
     static let renameAgentScript = prelude + "\n" + #"""
         p=$1 name=$2
-        [ "$(t display -p -t "$p" '#{pane_in_mode}')" = 0 ] || { echo "That pane is in tmux copy mode. Leave it first." >&2; exit 7; }
+        mode=$(t display -p -t "$p" '#{pane_in_mode}' 2>/dev/null)
+        [ -n "$mode" ] || { echo "That Claude session's tmux pane no longer exists." >&2; exit 9; }
+        [ "$mode" = 0 ] || { echo "That pane is in tmux copy mode. Leave it first." >&2; exit 7; }
         # Claude draws its suggestion in an empty prompt dim (ESC[2m); typed
         # text is not dim.
         esc=$(printf '\033') nbsp=$(printf '\302\240')
