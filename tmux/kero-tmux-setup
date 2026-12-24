@@ -427,8 +427,12 @@ install_agents() {
     done
     [ $changed = 1 ] && systemctl --user daemon-reload
     # enable only: never start, restart or stop tmux-server.service (its stop kills every session).
-    systemctl --user enable tmux-server.service tmux-save.timer >/dev/null 2>&1 &&
+    local err
+    if err=$(systemctl --user enable tmux-server.service tmux-save.timer 2>&1 >/dev/null); then
       say agents enabled "tmux-server.service tmux-save.timer; the timer first runs after the next login or boot"
+    else
+      say agents error "systemctl --user enable failed: $(tr '\n' ' ' <<<"$err")"
+    fi
   fi
 }
 

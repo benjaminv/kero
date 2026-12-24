@@ -184,8 +184,8 @@ enum DebugTestHooks {
                       let found = view.tmuxTarget(for: row) else { throw Failure(description: "no host \(host)") }
                 target = found
             }
-            if !target.isLocal { TmuxAgentScanner.pausedMachineKeys.insert(target.machineKey) }
-            defer { if !target.isLocal { TmuxAgentScanner.pausedMachineKeys.remove(target.machineKey) } }
+            if !target.isLocal { TmuxAgentScanner.pause(target.machineKey) }
+            defer { if !target.isLocal { TmuxAgentScanner.resume(target.machineKey) } }
             let items = await TmuxSetup.run(args, on: target)
             return items.map { "\($0.key)\t\($0.state)\t\($0.detail)" }.joined(separator: "\n")
 

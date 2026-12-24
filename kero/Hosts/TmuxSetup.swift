@@ -385,12 +385,13 @@ final class TmuxSetupSheetController: NSObject {
         resize()
         // Kero's own tmux scan of this host would count as a second tmux
         // server to tmux-continuum during the reload and drop its save.
-        let key = target.machineKey
-        if !target.isLocal { TmuxAgentScanner.pausedMachineKeys.insert(key) }
+        let target = self.target
+        if !target.isLocal { TmuxAgentScanner.pause(target.machineKey) }
         Task { [weak self] in
+            let result = await TmuxSetup.run(arguments, on: target)
+            // Ends the pause whether or not the sheet is still around.
+            if !target.isLocal { TmuxAgentScanner.resume(target.machineKey) }
             guard let self else { return }
-            let result = await TmuxSetup.run(arguments, on: self.target)
-            if !self.target.isLocal { TmuxAgentScanner.pausedMachineKeys.remove(key) }
             let outcome = result.first { $0.key == "result" }
             let stopped = outcome?.state == "stopped" || outcome?.state == "error"
             let problems = result.filter { TmuxSetup.isProblem($0.state) && $0.key != "result" }
