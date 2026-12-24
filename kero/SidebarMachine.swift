@@ -39,12 +39,35 @@ struct SidebarMachine: Hashable {
         if let alias {
             label = alias
             sshArguments = [alias]
+        } else if let host = HostStore.shared.host(matchingKey: "\(connection.destination):\(connection.port)") {
+            // A hand-added host's name means nothing to ssh: + reaches it by
+            // its stored destination, port and jump hosts.
+            label = host.name
+            sshArguments = HostStore.shared.sshArguments(for: host)
         } else {
             label = connection.destination
             sshArguments = connection.port == 22
                 ? [connection.destination]
                 : ["-p", String(connection.port), connection.destination]
         }
+    }
+
+    /// A host added by hand on the Hosts page.
+    @MainActor
+    init(host: HostDefinition) {
+        self.init(key: host.machineKey, label: host.name, sshArguments: HostStore.shared.sshArguments(for: host))
+    }
+
+    /// A `user@host` typed into "Connect Once", saved nowhere.
+    static func temporary(destination: String, port: Int) -> SidebarMachine {
+        let parts = destination.split(separator: "@", maxSplits: 1).map(String.init)
+        let user = parts.count == 2 ? parts[0] : NSUserName()
+        let host = parts.count == 2 ? parts[1] : destination
+        return SidebarMachine(
+            key: "\(user)@\(host):\(port)",
+            label: destination,
+            sshArguments: port == 22 ? [destination] : ["-p", String(port), destination]
+        )
     }
 
     fileprivate init(key: String?, label: String, sshArguments: [String]?) {
@@ -104,6 +127,17 @@ final class SSHConfigAliases {
                 && (entry.port ?? 22) == port
                 && (entry.user ?? localUser) == (user.isEmpty ? localUser : user)
         }?.alias
+    }
+
+    /// Whether `name` is a `Host` alias in `~/.ssh/config`.
+    func isAlias(_ name: String) -> Bool {
+        reloadIfChanged()
+        return entries.contains { $0.alias == name }
+    }
+
+    /// Every alias with its resolved identity, for the Hosts page.
+    func configuredHosts() -> [(alias: String, key: String)] {
+        configuredMachines().compactMap { machine in machine.key.map { (machine.label, $0) } }
     }
 
     /// Every `~/.ssh/config` alias a terminal can open on, for the + menu.
@@ -347,7 +381,11 @@ extension TerminalManager {
         let configured = SSHConfigAliases.shared.configuredMachines().filter { host in
             !connected.contains { $0 == host || $0.label == host.label }
         }
-        return connected + configured
+        let listed = connected + configured
+        let handAdded = HostStore.shared.hosts.map(SidebarMachine.init(host:)).filter { host in
+            !listed.contains { $0 == host || $0.label == host.label }
+        }
+        return listed + handAdded
     }
 
     /// Opens a project and, for a remote, types `ssh <target>` into its first
@@ -359,6 +397,7 @@ extension TerminalManager {
               let session = project.selectedSession
         else { return }
         project.pendingSidebarMachine = machine
+        let folder = HostStore.shared.defaultFolder(for: machine.label)
         let command = (["ssh"] + arguments)
             .map(RemoteConnection.shellQuoted)
             .joined(separator: " ")
@@ -373,7 +412,56 @@ extension TerminalManager {
             Self.clearPendingMachine(
                 of: project, session: session, sawSSH: false, checksLeft: Self.pendingMachineChecks
             )
+            if let folder {
+                Task { await Self.changeToDefaultFolder(folder, in: session) }
+            }
         }
+    }
+
+    /// Types `cd <folder>` once, into a project just opened from the + menu,
+    /// and only when the remote login shell is in front. Never on a reconnect,
+    /// and never as an ssh remote command, which would stop Kero's ssh helper
+    /// following the connection. The shell probe reads /proc, so this works
+    /// on Linux hosts only; elsewhere no shell is found and nothing is typed.
+    @MainActor
+    static func changeToDefaultFolder(_ folder: String, in session: TerminalSession) async {
+        // Up to ~30 s for the connection to land and the shell to be found.
+        var connection: RemoteConnection?
+        var shell: pid_t?
+        for _ in 0..<60 {
+            if session.hasExited { return }
+            if let remote = session.location.remoteConnection, remote.state == .connected,
+               let pid = remote.shellProcessID {
+                connection = remote
+                shell = pid
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        guard let connection, let shell else { return }
+        guard await shellIsInFront(shell, on: connection),
+              session.location.remoteConnection === connection,
+              connection.shellProcessID == shell
+        else { return }
+        session.sendCommand("cd \(remoteFolderArgument(folder))")
+        session.pressReturn()
+    }
+
+    /// The shell owns the terminal when its process group is the terminal's
+    /// foreground group: nothing it started (tmux, claude, vim) is in front.
+    private static func shellIsInFront(_ pid: pid_t, on connection: RemoteConnection) async -> Bool {
+        guard let result = try? await connection.run(["ps -o tpgid=,pgid= -p \(pid)"], timeout: 5),
+              result.status == 0
+        else { return false }
+        let fields = RemoteConnection.text(result.stdout).split(whereSeparator: \.isWhitespace)
+        return fields.count == 2 && fields[0] == fields[1]
+    }
+
+    /// `~` and `~/x` are left for the remote shell to expand; the rest is quoted.
+    static func remoteFolderArgument(_ folder: String) -> String {
+        if folder == "~" { return "~" }
+        if folder.hasPrefix("~/") { return "~/" + RemoteConnection.shellQuoted(String(folder.dropFirst(2))) }
+        return RemoteConnection.shellQuoted(folder)
     }
 
     /// Half-second checks: about 60 s before giving up on a connection.

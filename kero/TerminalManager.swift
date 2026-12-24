@@ -84,6 +84,18 @@ final class TerminalManager: nonisolated ObservableObject {
     /// Live managers in window-creation order; the persisted snapshot is
     /// one entry per registered manager.
     private static var registry: [TerminalManager] = []
+
+    /// Every open terminal window's manager, for Settings, which belongs to no window.
+    static var allWindows: [TerminalManager] { registry }
+
+    /// The terminal window Settings acts on: the frontmost one, else the first.
+    static var frontmost: TerminalManager? {
+        let order = NSApp.orderedWindows
+        return registry.min { lhs, rhs in
+            (lhs.window.flatMap { order.firstIndex(of: $0) } ?? .max)
+                < (rhs.window.flatMap { order.firstIndex(of: $0) } ?? .max)
+        }
+    }
     /// Read-only module access for the authenticated local automation router.
     /// Mutation and window ownership remain private to `TerminalManager`.
     static var automationManagers: [TerminalManager] { registry }
