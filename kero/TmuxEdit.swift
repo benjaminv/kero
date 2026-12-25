@@ -187,6 +187,8 @@ nonisolated enum TmuxEdit {
           p=$(t new-window -d -P -F '#{pane_id}' -t "=$S:" -c "$dir") || exit 1
         else
           p=$(t new-session -d -P -F '#{pane_id}' -s "$S" -c "$dir") || exit 1
+          # A server this started would keep the flag for its hooks' rekeys.
+          t set-environment -g -u KERO_PANES_LOCKED 2>/dev/null
         fi
         t send-keys -t "$p" -l -- "$(claude_line "$id")" && t send-keys -t "$p" Enter || exit 1
         case "$entry" in ""|*/*|.*) ;; *) rm -f "${c:?}/${S:?}/${entry:?}" ;; esac
@@ -204,6 +206,7 @@ nonisolated enum TmuxEdit {
         [ -d "$dir" ] || { echo "The folder $dir does not exist on this machine." >&2; exit 3; }
         t has-session -t "=$N" 2>/dev/null && { echo "A tmux session named $N already exists." >&2; exit 3; }
         p=$(t new-session -d -P -F '#{pane_id}' -s "$N" -c "$dir") || exit 1
+        t set-environment -g -u KERO_PANES_LOCKED 2>/dev/null
         t send-keys -t "$p" -l -- "$(claude_line "")" && t send-keys -t "$p" Enter || exit 1
         save || echo "saved=failed"
         echo "pane=$p"
