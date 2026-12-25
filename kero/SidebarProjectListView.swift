@@ -69,6 +69,10 @@ final class SidebarProjectListView: NSScrollView {
     /// ("" for this Mac). Sessions not in it follow, in tmux's order.
     private var tmuxSessionOrder = UserDefaults.standard.dictionary(forKey: "SidebarTmuxSessionOrder")
         as? [String: [String]] ?? [:]
+    /// Sessions the user hid from the sidebar, by machine key. tmux keeps
+    /// running them.
+    private var tmuxHiddenSessions = UserDefaults.standard.dictionary(forKey: "SidebarTmuxHiddenSessions")
+        as? [String: [String]] ?? [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -179,7 +183,9 @@ final class SidebarProjectListView: NSScrollView {
             for connection in entry.connections {
                 liveConnections[ObjectIdentifier(connection)] = connection
             }
-            let agents = agentScanner.scans[machine.key]?.agents ?? []
+            let hidden = Set(tmuxHiddenSessions[machineKey] ?? [])
+            let agents = (agentScanner.scans[machine.key]?.agents ?? [])
+                .filter { !hidden.contains(TmuxAgent.userSessionName($0.sessionName)) }
             let isCollapsed = collapsedAgentMachines.contains(machineKey)
             let header = headers[machine] ?? makeHeader()
             headers[machine] = header
@@ -310,6 +316,7 @@ final class SidebarProjectListView: NSScrollView {
             )
             self.scheduleReload()
         }
+        header.menuProvider = { [weak self] machine in self?.machineMenu(machine) }
         return header
     }
 
@@ -318,16 +325,16 @@ final class SidebarProjectListView: NSScrollView {
         row.onSelect = { [weak self] agent in
             self?.agentScanner.activate(agent, on: machine)
         }
-        row.onRename = { [weak self] agent in self?.askAgentName(agent, on: machine) }
+        row.menuProvider = { [weak self] agent in self?.agentMenu(agent, on: machine) }
         row.onDrop = { [weak self] agent, location in self?.dropAgent(agent, on: machine, at: location) }
         return row
     }
 
     private func makeSessionHeading() -> SidebarTmuxSessionHeadingView {
         let heading = SidebarTmuxSessionHeadingView()
-        heading.onRename = { [weak self, weak heading] in
-            guard let heading else { return }
-            self?.askSessionName(heading.label.stringValue, on: heading.machine)
+        heading.menuProvider = { [weak self, weak heading] in
+            guard let heading else { return nil }
+            return self?.sessionMenu(heading.label.stringValue, on: heading.machine)
         }
         heading.onDrop = { [weak self, weak heading] location in
             guard let heading else { return }
@@ -395,15 +402,17 @@ final class SidebarProjectListView: NSScrollView {
     func renameSession(_ name: String, to new: String, on machine: SidebarMachine) {
         Task { [weak self] in
             guard let self else { return }
-            let (succeeded, problem) = await self.agentScanner.runEdit(
-                TmuxEdit.renameSessionScript, [name, new], on: machine)
-            if succeeded {
+            let result = await self.agentScanner.runEdit(TmuxEdit.renameSessionScript, [name, new], on: machine)
+            if result.succeeded {
                 let key = machine.key ?? ""
                 var names = self.tmuxSessionOrder[key] ?? self.shownSessionNames(on: machine)
                 if let index = names.firstIndex(of: name) { names[index] = new } else { names.append(new) }
                 self.storeSessionOrder(names, machineKey: key)
+                if let hidden = self.tmuxHiddenSessions[key], hidden.contains(name) {
+                    self.setHidden(hidden.map { $0 == name ? new : $0 }, machineKey: key)
+                }
             }
-            if let problem { self.showProblem(problem) }
+            if let problem = result.message { self.showProblem(problem) }
         }
     }
 
@@ -438,11 +447,20 @@ final class SidebarProjectListView: NSScrollView {
         let target = agentRows.values.first { row in
             row.machineKey == machineKey && row.convert(row.bounds, to: nil).contains(windowLocation)
         }?.agent
-        guard let target, TmuxAgent.userSessionName(target.sessionName) == session else {
-            if target != nil { NSSound.beep() }
+        if let target {
+            let targetSession = TmuxAgent.userSessionName(target.sessionName)
+            if targetSession == session {
+                moveAgent(agent, to: target, on: machine)
+            } else {
+                moveAgent(agent, toSession: targetSession, on: machine)
+            }
             return
         }
-        moveAgent(agent, to: target, on: machine)
+        // Onto another session's heading: the window joins that session.
+        let heading = tmuxSessionHeadings.values.first { heading in
+            heading.machine == machine && heading.convert(heading.bounds, to: nil).contains(windowLocation)
+        }?.label.stringValue
+        if let heading, heading != session { moveAgent(agent, toSession: heading, on: machine) }
     }
 
     func moveAgent(_ agent: TmuxAgent, to target: TmuxAgent, on machine: SidebarMachine) {
@@ -479,6 +497,377 @@ final class SidebarProjectListView: NSScrollView {
         names.remove(at: from)
         names.insert(name, at: to)
         storeSessionOrder(names, machineKey: machine.key ?? "")
+    }
+
+    // MARK: tmux menus
+
+    private func machineMenu(_ machine: SidebarMachine) -> NSMenu? {
+        guard machine.isLocal || manager.sidebarMachines.contains(where: {
+            $0.machine == machine && $0.connections.contains { $0.state == .connected }
+        }) else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(SidebarMenuItem(String(localized: "New tmux Session…")) { [weak self] in
+            self?.askNewSession(on: machine)
+        })
+        menu.addItem(SidebarMenuItem(String(localized: "Reopen Closed Agent…")) { [weak self] in
+            self?.askReopen(session: nil, on: machine)
+        })
+        let key = machine.key ?? ""
+        let hidden = tmuxHiddenSessions[key] ?? []
+        if !hidden.isEmpty {
+            let running = Set((agentScanner.scans[machine.key]?.agents ?? []).map {
+                TmuxAgent.userSessionName($0.sessionName)
+            })
+            let count = hidden.filter(running.contains).count
+            menu.addItem(.separator())
+            menu.addItem(SidebarMenuItem(String(localized: "Show Hidden Sessions (\(count) running)")) { [weak self] in
+                self?.setHidden([], machineKey: key)
+            })
+        }
+        return menu
+    }
+
+    private func sessionMenu(_ session: String, on machine: SidebarMachine) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(SidebarMenuItem(String(localized: "Rename Session…")) { [weak self] in
+            self?.askSessionName(session, on: machine)
+        })
+        menu.addItem(SidebarMenuItem(String(localized: "New Claude Agent…")) { [weak self] in
+            self?.askNewAgent(in: session, on: machine)
+        })
+        menu.addItem(SidebarMenuItem(String(localized: "Reopen Closed Agent…")) { [weak self] in
+            self?.askReopen(session: session, on: machine)
+        })
+        menu.addItem(.separator())
+        menu.addItem(SidebarMenuItem(String(localized: "Hide Session")) { [weak self] in
+            guard let self else { return }
+            let key = machine.key ?? ""
+            self.setHidden((self.tmuxHiddenSessions[key] ?? []) + [session], machineKey: key)
+        })
+        menu.addItem(.separator())
+        menu.addItem(SidebarMenuItem(String(localized: "Kill Session…")) { [weak self] in
+            self?.askKillSession(session, on: machine)
+        })
+        return menu
+    }
+
+    private func agentMenu(_ agent: TmuxAgent, on machine: SidebarMachine) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        // Kero types into Claude's prompt, which only an idle agent shows.
+        menu.addItem(SidebarMenuItem(String(localized: "Rename…"), enabled: !agent.isWorking) { [weak self] in
+            self?.askAgentName(agent, on: machine)
+        })
+        let session = TmuxAgent.userSessionName(agent.sessionName)
+        let others = shownSessionNames(on: machine).filter { $0 != session }
+        let move = NSMenuItem(title: String(localized: "Move to Session"), action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for other in others {
+            submenu.addItem(SidebarMenuItem(other) { [weak self] in
+                self?.moveAgent(agent, toSession: other, on: machine)
+            })
+        }
+        move.submenu = submenu
+        move.isEnabled = !others.isEmpty
+        menu.addItem(move)
+        menu.addItem(.separator())
+        menu.addItem(SidebarMenuItem(String(localized: "Close Window…")) { [weak self] in
+            self?.askCloseWindow(agent, on: machine)
+        })
+        return menu
+    }
+
+    private func setHidden(_ names: [String], machineKey: String) {
+        var unique: [String] = []
+        for name in names where !unique.contains(name) { unique.append(name) }
+        tmuxHiddenSessions[machineKey] = unique.isEmpty ? nil : unique
+        UserDefaults.standard.set(tmuxHiddenSessions, forKey: "SidebarTmuxHiddenSessions")
+        scheduleReload()
+    }
+
+    // MARK: tmux windows and sessions
+
+    /// Folders the machine's agents are in, the session's own first.
+    private func knownFolders(on machine: SidebarMachine, session: String?) -> [String] {
+        let agents = agentScanner.scans[machine.key]?.agents ?? []
+        var folders: [String] = []
+        let first = agents.filter { TmuxAgent.userSessionName($0.sessionName) == session }
+        for agent in first + agents where !agent.folder.isEmpty && !folders.contains(agent.folder) {
+            folders.append(agent.folder)
+        }
+        return folders
+    }
+
+    private func folderField(_ folders: [String]) -> NSComboBox {
+        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+        field.addItems(withObjectValues: folders + (folders.contains("~") ? [] : ["~"]))
+        field.stringValue = folders.first ?? "~"
+        field.completes = true
+        return field
+    }
+
+    private func askNewAgent(in session: String, on machine: SidebarMachine) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "New Claude Agent in \(session)")
+        alert.informativeText = String(localized: "Kero opens a new tmux window in \(session) on \(machine.label) and starts claude in this folder.")
+        let field = folderField(knownFolders(on: machine, session: session))
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Open"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn else { return }
+            self?.newAgent(in: session, folder: field.stringValue.trimmingCharacters(in: .whitespaces), on: machine)
+        }
+    }
+
+    func newAgent(in session: String, folder: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.agentScanner.runEdit(TmuxEdit.newAgentScript, [session, folder], on: machine)
+            if let pane = result.value("pane") { self.show(pane: pane, on: machine) }
+            if let problem = result.message { self.showProblem(problem) }
+        }
+    }
+
+    private func askNewSession(on machine: SidebarMachine) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "New tmux Session on \(machine.label)")
+        alert.informativeText = String(localized: "Kero starts the session with claude in its first window, in this folder.")
+        let name = NSTextField(string: "")
+        name.placeholderString = String(localized: "Session name")
+        name.frame = NSRect(x: 0, y: 30, width: 320, height: 22)
+        let folder = folderField(knownFolders(on: machine, session: nil))
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 54))
+        box.addSubview(name)
+        box.addSubview(folder)
+        alert.accessoryView = box
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = name
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            let new = name.stringValue.trimmingCharacters(in: .whitespaces)
+            if let problem = TmuxEdit.sessionNameProblem(new, existing: self.shownSessionNames(on: machine)) {
+                self.showProblem(problem)
+                return
+            }
+            self.newSession(new, folder: folder.stringValue.trimmingCharacters(in: .whitespaces), on: machine)
+        }
+    }
+
+    func newSession(_ name: String, folder: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.agentScanner.runEdit(TmuxEdit.newSessionScript, [name, folder], on: machine)
+            if result.succeeded {
+                let key = machine.key ?? ""
+                var names = self.tmuxSessionOrder[key] ?? self.shownSessionNames(on: machine)
+                if !names.contains(name) { names.append(name) }
+                self.storeSessionOrder(names, machineKey: key)
+            }
+            if let pane = result.value("pane") { self.show(pane: pane, on: machine) }
+            if let problem = result.message { self.showProblem(problem) }
+        }
+    }
+
+    /// Shows a new window's agent once Claude has started and the scan
+    /// lists it.
+    private func show(pane: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            for _ in 0 ..< 16 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self else { return }
+                if let agent = self.agentScanner.scans[machine.key]?.agents.first(where: { $0.paneID == pane }) {
+                    self.agentScanner.activate(agent, on: machine)
+                    return
+                }
+                self.agentScanner.refresh()
+            }
+        }
+    }
+
+    private func askCloseWindow(_ agent: TmuxAgent, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let confirmed = await self.confirm(
+                agent.isWorking
+                    ? String(localized: "\(agent.name) is working. Close its window anyway?")
+                    : String(localized: "Close \(agent.name)?"),
+                String(localized: "Kero closes its tmux window on \(machine.label), which ends Claude and anything else running there. Reopen Closed Agent brings the conversation back."),
+                button: String(localized: "Close Window")
+            )
+            guard confirmed else { return }
+            await self.runAsking(TmuxEdit.closeWindowScript, { [agent.paneID, $0] }, on: machine)
+        }
+    }
+
+    func closeWindow(_ agent: TmuxAgent, force: Bool, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.agentScanner.runEdit(TmuxEdit.closeWindowScript, [agent.paneID, force ? "1" : "0"], on: machine)
+            if let problem = result.message { self.showProblem(problem) }
+        }
+    }
+
+    private func askKillSession(_ session: String, on machine: SidebarMachine) {
+        let agents = (agentScanner.scans[machine.key]?.agents ?? []).filter {
+            TmuxAgent.userSessionName($0.sessionName) == session
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            let working = agents.filter(\.isWorking).count
+            var message = String(localized: "Kero kills \(session) on \(machine.label): its \(agents.count) Claude agents and every other window in it close, and terminals attached to it end.")
+            if working > 0 { message += " " + String(localized: "\(working) of them are working.") }
+            message += " " + String(localized: "Reopen Closed Agent on the machine brings the conversations back.")
+            let confirmed = await self.confirm(
+                String(localized: "Kill tmux session \(session)?"), message,
+                button: String(localized: "Kill Session")
+            )
+            guard confirmed else { return }
+            self.killSession(session, on: machine)
+        }
+    }
+
+    func killSession(_ session: String, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.agentScanner.runEdit(TmuxEdit.killSessionScript, [session], on: machine)
+            if result.succeeded {
+                let key = machine.key ?? ""
+                if let names = self.tmuxSessionOrder[key], names.contains(session) {
+                    self.storeSessionOrder(names.filter { $0 != session }, machineKey: key)
+                }
+                if let hidden = self.tmuxHiddenSessions[key], hidden.contains(session) {
+                    self.setHidden(hidden.filter { $0 != session }, machineKey: key)
+                }
+            }
+            if let problem = result.message { self.showProblem(problem) }
+        }
+    }
+
+    func moveAgent(_ agent: TmuxAgent, toSession session: String, force: Bool = false, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            if force {
+                let result = await self.agentScanner.runEdit(
+                    TmuxEdit.moveToSessionScript, [agent.paneID, session, "1"], on: machine)
+                if let problem = result.message { self.showProblem(problem) }
+            } else {
+                await self.runAsking(TmuxEdit.moveToSessionScript, { [agent.paneID, session, $0] }, on: machine)
+            }
+        }
+    }
+
+    /// Runs a script that exits 10 to ask before ending a session, and runs
+    /// it again with "1" once the user agrees.
+    private func runAsking(_ script: String, _ arguments: (String) -> [String], on machine: SidebarMachine) async {
+        var result = await agentScanner.runEdit(script, arguments("0"), on: machine)
+        if result.status == 10 {
+            guard await confirm(result.message ?? "", "", button: String(localized: "Continue")) else { return }
+            result = await agentScanner.runEdit(script, arguments("1"), on: machine)
+        }
+        if let problem = result.message { showProblem(problem) }
+    }
+
+    struct ClosedAgent {
+        let session: String
+        let entry: String
+        let closedAt: Date
+        let isOnMachine: Bool
+        let folder: String
+        let title: String
+
+        /// Parses the `E` lines of `TmuxEdit.closedAgentsScript`.
+        static func parse(_ lines: [String]) -> [ClosedAgent] {
+            lines.compactMap { line in
+                let fields = line.split(separator: "\t", maxSplits: 6, omittingEmptySubsequences: false).map(String.init)
+                guard fields.count == 7, fields[0] == "E", let time = TimeInterval(fields[3]) else { return nil }
+                return ClosedAgent(
+                    session: fields[1], entry: fields[2], closedAt: Date(timeIntervalSince1970: time),
+                    isOnMachine: fields[4] == "1", folder: fields[5], title: fields[6]
+                )
+            }.sorted { $0.closedAt > $1.closedAt }
+        }
+
+        var name: String {
+            let title = TmuxAgent.displayName(title: self.title, fallback: "")
+            return title.isEmpty ? (folder as NSString).lastPathComponent : title
+        }
+    }
+
+    func closedAgents(session: String?, on machine: SidebarMachine) async -> (agents: [ClosedAgent], problem: String?) {
+        let result = await agentScanner.runEdit(TmuxEdit.closedAgentsScript, [session ?? ""], on: machine)
+        return (ClosedAgent.parse(result.lines), result.succeeded ? nil : result.message)
+    }
+
+    private func askReopen(session: String?, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let (agents, problem) = await self.closedAgents(session: session, on: machine)
+            if let problem { self.showProblem(problem); return }
+            guard !agents.isEmpty, let window = self.window else {
+                self.showProblem(session.map { String(localized: "No closed agents from \($0) in the last 30 days.") }
+                    ?? String(localized: "No closed agents on \(machine.label) in the last 30 days."))
+                return
+            }
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Reopen Closed Agent")
+            alert.informativeText = String(localized: "Kero opens a new tmux window and resumes the Claude conversation there. A killed session is made again.")
+            let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 26), pullsDown: false)
+            popup.autoenablesItems = false
+            let formatter = RelativeDateTimeFormatter()
+            formatter.unitsStyle = .short
+            for agent in agents.prefix(20) {
+                var title = agent.name
+                if session == nil { title += " (\(agent.session))" }
+                title += " - " + formatter.localizedString(for: agent.closedAt, relativeTo: Date())
+                if !agent.isOnMachine { title += " - " + String(localized: "conversation gone") }
+                popup.addItem(withTitle: title)
+                popup.lastItem?.isEnabled = agent.isOnMachine
+                popup.lastItem?.toolTip = agent.folder
+            }
+            if let first = agents.firstIndex(where: \.isOnMachine) { popup.selectItem(at: first) }
+            alert.accessoryView = popup
+            alert.addButton(withTitle: String(localized: "Reopen"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard response == .alertFirstButtonReturn else { return }
+                let agent = agents[popup.indexOfSelectedItem]
+                guard agent.isOnMachine else { return }
+                self?.reopen(agent, on: machine)
+            }
+        }
+    }
+
+    func reopen(_ agent: ClosedAgent, on machine: SidebarMachine) {
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.agentScanner.runEdit(
+                TmuxEdit.reopenAgentScript, [agent.session, agent.entry], on: machine)
+            if let pane = result.value("pane") { self.show(pane: pane, on: machine) }
+            if let problem = result.message { self.showProblem(problem) }
+        }
+    }
+
+    private func confirm(_ title: String, _ message: String, button: String) async -> Bool {
+        guard let window else { return false }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.buttons[0].hasDestructiveAction = true
+        return await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { response in
+                continuation.resume(returning: response == .alertFirstButtonReturn)
+            }
+        }
     }
 
     private func askName(title: String, message: String, initial: String, completion: @escaping (String) -> Void) {
@@ -541,6 +930,25 @@ private enum SidebarRowMetrics {
     }
 }
 
+/// A menu item that runs a closure, so the list view can build each row's
+/// menu from what it knows about the machine.
+final class SidebarMenuItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(_ title: String, enabled: Bool = true, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        target = self
+        isEnabled = enabled
+    }
+
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    @objc private func run() { handler() }
+}
+
 // MARK: - Section headings
 
 /// "PROJECTS" / "MACHINES": a quiet label over each sidebar section.
@@ -593,6 +1001,8 @@ final class SidebarMachineHeaderView: NSView {
     var onNewProject: ((SidebarMachine) -> Void)?
     var onSelect: ((SidebarMachine) -> Void)?
     var onToggleAgents: ((SidebarMachine) -> Void)?
+    /// The right-click menu: tmux actions on this machine.
+    var menuProvider: ((SidebarMachine) -> NSMenu?)?
 
     private let chevron = NSButton()
     private let iconView = NSImageView()
@@ -772,6 +1182,10 @@ final class SidebarMachineHeaderView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         onSelect?(machine)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        menuProvider?(machine)
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -1205,7 +1619,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 
 /// The name of a tmux session, over the agents in it.
 final class SidebarTmuxSessionHeadingView: NSView {
-    var onRename: (() -> Void)?
+    var menuProvider: (() -> NSMenu?)?
     var onDrop: ((NSPoint) -> Void)?
     var machine: SidebarMachine = .local
     fileprivate let label = NSTextField(labelWithString: "")
@@ -1252,14 +1666,8 @@ final class SidebarTmuxSessionHeadingView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let menu = NSMenu()
-        let item = NSMenuItem(title: String(localized: "Rename Session…"), action: #selector(rename), keyEquivalent: "")
-        item.target = self
-        menu.addItem(item)
-        return menu
+        menuProvider?()
     }
-
-    @objc private func rename() { onRename?() }
 
     // Dragged onto another heading, the session takes its place on drop.
     override func mouseDown(with event: NSEvent) {
@@ -1290,7 +1698,7 @@ final class SidebarTmuxSessionHeadingView: NSView {
 /// shows it in the Kero terminal attached to that tmux server.
 final class SidebarAgentRowView: NSView {
     var onSelect: ((TmuxAgent) -> Void)?
-    var onRename: ((TmuxAgent) -> Void)?
+    var menuProvider: ((TmuxAgent) -> NSMenu?)?
     /// Dropped where the pointer was released, in window coordinates.
     var onDrop: ((TmuxAgent, NSPoint) -> Void)?
     var machineKey = ""
@@ -1429,19 +1837,7 @@ final class SidebarAgentRowView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        guard let agent else { return nil }
-        let menu = NSMenu()
-        let item = NSMenuItem(title: String(localized: "Rename…"), action: #selector(rename), keyEquivalent: "")
-        item.target = self
-        // Kero types into Claude's prompt, which only an idle agent shows.
-        item.isEnabled = !agent.isWorking
-        menu.autoenablesItems = false
-        menu.addItem(item)
-        return menu
-    }
-
-    @objc private func rename() {
-        if let agent { onRename?(agent) }
+        agent.flatMap { menuProvider?($0) }
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -1629,8 +2025,11 @@ extension SidebarProjectListView {
     }
 
     /// Runs a sidebar tmux edit without its dialog: "rename-session" (name,
-    /// new), "rename-agent" (pane, name), "move" (pane onto target pane) or
-    /// "order" (session name onto target session). `host` names the machine.
+    /// new), "rename-agent" (pane, name), "move" (pane onto target pane),
+    /// "order" (session name onto target session), "new-agent" (name,
+    /// folder), "new-session" (name, folder), "close" (pane, force), "kill"
+    /// (name), "move-to" (pane, name, force), "reopen" (name or none, dry),
+    /// "hide" (name) or "unhide". `host` names the machine.
     func debugTmux(_ request: [String: Any]) -> Bool {
         let label = request["host"] as? String
         guard let machine = label == nil ? SidebarMachine.local
@@ -1651,6 +2050,37 @@ extension SidebarProjectListView {
         case "order":
             guard let name = request["name"] as? String, let target = request["target"] as? String else { return false }
             moveSession(name, to: target, on: machine)
+        case "new-agent":
+            guard let name = request["name"] as? String else { return false }
+            newAgent(in: name, folder: request["folder"] as? String ?? "", on: machine)
+        case "new-session":
+            guard let name = request["name"] as? String else { return false }
+            newSession(name, folder: request["folder"] as? String ?? "", on: machine)
+        case "close":
+            guard let agent else { return false }
+            closeWindow(agent, force: request["force"] as? Bool ?? false, on: machine)
+        case "kill":
+            guard let name = request["name"] as? String else { return false }
+            killSession(name, on: machine)
+        case "move-to":
+            guard let agent, let name = request["name"] as? String else { return false }
+            moveAgent(agent, toSession: name, force: request["force"] as? Bool ?? false, on: machine)
+        case "reopen":
+            let name = request["name"] as? String
+            Task { [weak self] in
+                guard let self else { return }
+                let (closed, _) = await self.closedAgents(session: name, on: machine)
+                NSLog("kero debug closed agents: %@", closed.map { "\($0.session)/\($0.entry) \($0.name) \($0.isOnMachine)" }.joined(separator: "; "))
+                if let first = closed.first(where: \.isOnMachine), request["dry"] as? Bool != true {
+                    self.reopen(first, on: machine)
+                }
+            }
+        case "hide":
+            guard let name = request["name"] as? String else { return false }
+            let key = machine.key ?? ""
+            setHidden((tmuxHiddenSessions[key] ?? []) + [name], machineKey: key)
+        case "unhide":
+            setHidden([], machineKey: machine.key ?? "")
         default:
             return false
         }

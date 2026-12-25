@@ -39,6 +39,7 @@ repatch "$R/save.sh" 'format+=":#{pane_title}"' 'format+="#{pane_title}"' \
 repatch "$R/restore.sh" '-T "${pane_title#:}"' '-T "$pane_title"' \
   's/-T "\$pane_title"/-T "${pane_title#:}"/'
 
+[ -x "$HOME/.local/bin/claude-pane-rekey" ] && "$HOME/.local/bin/claude-pane-rekey"
 prev=$(readlink "$LAST" 2>/dev/null)
 "$SAVE" quiet || exit $?
 if [ ! -e "$LAST" ]; then

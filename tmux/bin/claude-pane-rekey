@@ -1,0 +1,58 @@
+#!/bin/sh
+# Records (claude-pane-record) are named <session>:<window>.<pane>, which goes
+# stale when tmux renumbers windows (renumber-windows on) or a window moves.
+# Moves each record written on this tmux server to where its pane is now, and
+# keeps the record of a pane that has gone in claude-panes-closed, from which
+# Kero's "Reopen Closed Agent" reopens it. Run before each resurrect save.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+dir="$HOME/.local/state/claude-panes"
+closed="$HOME/.local/state/claude-panes-closed"
+[ -d "$dir" ] || exit 0
+server=$(tmux display -p '#{pid}' 2>/dev/null) || exit 0
+[ -n "$server" ] || exit 0
+TAB=$(printf '\t')
+NL='
+'
+user() {
+  u=$1
+  while :; do
+    case "$u" in *-kero-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) u=${u%-kero-????} ;; *) break ;; esac
+  done
+  printf '%s' "$u"
+}
+panes=$(tmux list-panes -a -F "#{pane_id}$TAB#{session_name}:#{window_index}.#{pane_index}") || exit 0
+b=$(mktemp -d) || exit 1
+trap 'rm -rf "$b"' EXIT
+set -f
+IFS=$NL
+# Oldest first, so the newest record for a pane wins.
+for f in $(ls -tr "$dir"); do
+  [ -f "$dir/$f" ] || continue
+  line=$(sed -n 2p "$dir/$f")
+  [ "${line#* }" = "$server" ] || continue
+  p=${line%% *} key=
+  for l in $panes; do
+    [ "${l%%"$TAB"*}" = "$p" ] || continue
+    k=${l#*"$TAB"}
+    key="$(user "${k%%:*}"):${k#*:}"
+    break
+  done
+  if [ -n "$key" ]; then
+    mv "$dir/$f" "$b/$key"
+  else
+    # The pane is gone and pane ids are never reused by one server.
+    s=$(user "${f%%:*}")
+    mkdir -p "$closed/$s" && mv "$dir/$f" "$closed/$s/$(date +%s)-${p#%}"
+  fi
+done
+for f in $(ls "$b"); do
+  s=${f%%:*} w=${f#*:}
+  # Records under Kero's linked names, from before claude-pane-record used
+  # the user's session name, would win over this one in claude-pane-resume.
+  for g in $(ls "$dir"); do
+    case "${g%%:*}" in "$s"-kero-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) [ "${g#*:}" = "$w" ] && rm -f "$dir/$g" ;; esac
+  done
+  mv -f "$b/$f" "$dir/$f"
+done
+find "$closed" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
+exit 0
