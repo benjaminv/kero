@@ -1697,6 +1697,16 @@ final class SidebarTmuxSessionHeadingView: NSView {
 /// session name. Highlighted while a Kero terminal is showing it. Clicking
 /// shows it in the Kero terminal attached to that tmux server.
 final class SidebarAgentRowView: NSView {
+    /// Blue working, amber waiting for the user, red error, grey idle.
+    static func dotColor(_ state: TmuxAgent.State) -> NSColor {
+        switch state {
+        case .working: Theme.accent
+        case .waiting: .systemOrange
+        case .error: .systemRed
+        case .idle: .tertiaryLabelColor
+        }
+    }
+
     var onSelect: ((TmuxAgent) -> Void)?
     var menuProvider: ((TmuxAgent) -> NSMenu?)?
     /// Dropped where the pointer was released, in window coordinates.
@@ -1763,9 +1773,16 @@ final class SidebarAgentRowView: NSView {
         }
         nameLabel.stringValue = agent.name
         nameLabel.textColor = isShown ? .labelColor : .secondaryLabelColor
-        toolTip = agent.isWorking
-            ? String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
-            : agent.name
+        switch agent.state {
+        case .working:
+            toolTip = String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
+        case .waiting:
+            toolTip = String(localized: "\(agent.name) is waiting for you", comment: "Tooltip on a sidebar tmux agent row whose Claude asked for permission or asked a question.")
+        case .error:
+            toolTip = String(localized: "\(agent.name) stopped on an error", comment: "Tooltip on a sidebar tmux agent row whose last turn ended on an API error.")
+        case .idle:
+            toolTip = agent.name
+        }
         setAccessibilityLabel(agent.name)
         updateColors()
     }
@@ -1776,10 +1793,9 @@ final class SidebarAgentRowView: NSView {
     }
 
     private func updateColors() {
-        let working = agent?.isWorking ?? false
         let alpha: CGFloat = isFocused ? 0.09 : isShown ? 0.05 : (isHovering ? 0.04 : 0)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            dot.layer?.backgroundColor = (working ? Theme.accent : NSColor.tertiaryLabelColor).cgColor
+            dot.layer?.backgroundColor = Self.dotColor(agent?.state ?? .idle).cgColor
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
             // The focused pane's ring, as on the selected project row.
             layer?.borderColor = isFocused ? Theme.accent.withAlphaComponent(0.85).cgColor : nil
