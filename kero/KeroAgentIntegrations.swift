@@ -127,7 +127,7 @@ enum KeroAgentIntegrations {
     /// provider configuration in the user's home directory.
     static func preflightInstallAvailable(
         bundle: Bundle = .main,
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeURL: URL = LysHome.url,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
         for kind in Kind.allCases {
@@ -147,9 +147,27 @@ enum KeroAgentIntegrations {
         }
     }
 
+    /// The integration file Lys would link for each agent whose config folder
+    /// exists here, and whether it is linked already.
+    static func availableDestinations(
+        bundle: Bundle = .main,
+        homeURL: URL = LysHome.url,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [(kind: Kind, url: URL, installed: Bool)] {
+        Kind.allCases.compactMap { kind in
+            let root = kind.installationRoot(homeURL: homeURL, environment: environment)
+            guard isDirectory(root) else { return nil }
+            let url = kind.destinationURL(homeURL: homeURL, environment: environment)
+            let installed = (try? source(for: kind, bundle: bundle)).map {
+                isCurrentLink(url, sourceURL: $0.url)
+            } ?? false
+            return (kind, url, installed)
+        }
+    }
+
     static func installAvailable(
         bundle: Bundle = .main,
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeURL: URL = LysHome.url,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
         try preflightInstallAvailable(
@@ -180,7 +198,7 @@ enum KeroAgentIntegrations {
     }
 
     static func preflightUninstallManaged(
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeURL: URL = LysHome.url,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
         for kind in Kind.allCases {
@@ -198,7 +216,7 @@ enum KeroAgentIntegrations {
     }
 
     static func uninstallManaged(
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeURL: URL = LysHome.url,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
         try preflightUninstallManaged(homeURL: homeURL, environment: environment)
@@ -219,7 +237,7 @@ enum KeroAgentIntegrations {
     /// bundles counts: upstream Kero writes the same file names, and those
     /// (and any copied or edited file) are left alone.
     static func removeLegacyLinks(
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeURL: URL = LysHome.url,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         for kind in Kind.allCases {

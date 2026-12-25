@@ -70,6 +70,11 @@ struct SidebarMachine: Hashable {
         )
     }
 
+    /// A made-up remote for drawings, such as the welcome window's sidebar.
+    static func illustration(label: String) -> SidebarMachine {
+        SidebarMachine(key: "\(label):22", label: label, sshArguments: nil)
+    }
+
     fileprivate init(key: String?, label: String, sshArguments: [String]?) {
         self.key = key
         self.label = label
