@@ -14,6 +14,14 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.3.0]
+
+- Agent dots in the sidebar show four states: blue working, amber waiting for you, red stopped on an API error, grey idle. Run Set Up tmux in Settings > Hosts on each host to turn on amber and red
+- Clicking an agent or tmux session on a remote host opens it in a new tab, connected over ssh and attached to tmux
+- Dragging an agent or tmux session shows a line where it will land, and you can drop it between any two rows
+- The Welcome to Lys window lists the hosts found in your ssh config, fills in a host's name from its address, and tests a host before adding it
+- After a restart, Claude panes set up by Set Up tmux resume the right conversation, and `claude agents` panes come back as they were
+
 ## [1.2.0]
 
 - A Welcome to Lys window on first launch shows how the sidebar lists hosts, tmux sessions and agents, offers to install the agent skill, and lets you add an ssh host. Open it again any time from Help > Welcome to Lys…
