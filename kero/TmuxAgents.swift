@@ -745,7 +745,7 @@ extension TmuxScan {
             && TmuxAgent.linkedSessionName(for: "board-kero-aed4-kero-ffc4").count == "board-kero-0000".count, "no nested names")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
-        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t/w\t\nP\tSupport\t7\t%8\tclaude\t1\t/w\t")
+        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t/w\t\t\nP\tSupport\t7\t%8\tclaude\t1\t/w\t\t")
         let untitled = restarted
         precondition(restarted?.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
         var kept = TmuxAgentScanner.carryNames(&restarted, remembered: ["%9": "ap #1035", "%5": "gone"])
