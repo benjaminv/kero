@@ -14,6 +14,14 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [0.1.48-remote.13]
+
+- Manage tmux from the sidebar: right-click a machine for "New tmux Session…" and "Reopen Closed Agent…"; a session for "New Claude Agent…", "Hide Session" and "Kill Session…"; an agent for "Move to Session" and "Close Window…"
+- Drag an agent onto another session to move its tmux window there
+- "Reopen Closed Agent…" brings back a Claude conversation closed in the last 30 days, in its folder, even if its session was killed
+- Claude sessions now come back in the right window after a restart even when tmux renumbers windows after one closes (run "Set Up tmux…" on each host to pick this up)
+- Clicking an agent in the sidebar switches to it straight away
+
 ## [0.1.48-remote.12]
 
 - In the sidebar, right-click a tmux session to rename it, or a Claude agent to rename its session (Kero types /rename while its prompt is empty)

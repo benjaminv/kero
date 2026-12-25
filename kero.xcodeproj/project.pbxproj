@@ -411,7 +411,7 @@ chmod 755 \"$dst/kero-tmux-setup\" \"$dst\"/bin/*
 				CODE_SIGN_ENTITLEMENTS = kero/kero.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 65;
+				CURRENT_PROJECT_VERSION = 66;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -433,7 +433,7 @@ chmod 755 \"$dst/kero-tmux-setup\" \"$dst\"/bin/*
 					"$(BUILT_PRODUCTS_DIR)/alacritty-bridge",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
-				MARKETING_VERSION = 0.1.48-remote.12;
+				MARKETING_VERSION = 0.1.48-remote.13;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lkero_alacritty",
@@ -460,7 +460,7 @@ chmod 755 \"$dst/kero-tmux-setup\" \"$dst\"/bin/*
 				CODE_SIGN_ENTITLEMENTS = kero/kero.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 65;
+				CURRENT_PROJECT_VERSION = 66;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -482,7 +482,7 @@ chmod 755 \"$dst/kero-tmux-setup\" \"$dst\"/bin/*
 					"$(BUILT_PRODUCTS_DIR)/alacritty-bridge",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
-				MARKETING_VERSION = 0.1.48-remote.12;
+				MARKETING_VERSION = 0.1.48-remote.13;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lkero_alacritty",
