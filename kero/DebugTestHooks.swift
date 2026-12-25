@@ -289,7 +289,7 @@ enum DebugTestHooks {
             try png.write(to: URL(fileURLWithPath: path))
             return path
 
-        case "welcome.capture", "welcome.press":
+        case "welcome.capture", "welcome.press", "welcome.type":
             LysWelcome.show()
             // The frame view, so the capture includes the window background.
             guard let window = NSApp.windows.first(where: { $0.title == String(localized: "Welcome to Lys") }),
@@ -297,6 +297,18 @@ enum DebugTestHooks {
             else { throw Failure(description: "no welcome window") }
             func buttons(in view: NSView) -> [NSButton] {
                 (view as? NSButton).map { [$0] } ?? [] + view.subviews.flatMap(buttons)
+            }
+            if method == "welcome.type" {
+                // Sets a field found by its placeholder, as typing would.
+                func fields(in view: NSView) -> [NSTextField] {
+                    (view as? NSTextField).map { [$0] } ?? [] + view.subviews.flatMap(fields)
+                }
+                guard let placeholder = request["placeholder"] as? String,
+                      let field = fields(in: view).first(where: { $0.placeholderString == placeholder })
+                else { throw Failure(description: "no field with that placeholder") }
+                field.stringValue = request["text"] as? String ?? ""
+                field.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+                return field.stringValue
             }
             if method == "welcome.press" {
                 guard let title = request["title"] as? String,
