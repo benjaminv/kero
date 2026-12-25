@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.5.2]
+
+- A remote machine's host tag in the sidebar no longer runs into its agent count
+
 ## [1.5.1]
 
 - The selected project in the sidebar shows as a raised card
