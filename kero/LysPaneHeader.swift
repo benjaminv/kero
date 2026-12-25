@@ -133,9 +133,6 @@ final class LysPaneHeaderView: NSView {
         row.spacing = 8
         row.alignment = .centerY
         row.setCustomSpacing(4, after: handle)
-        // Keep the buttons' room while they fade, so a long title doesn't
-        // re-truncate on every hover.
-        row.detachesHiddenViews = false
         handle.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         handle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addSubview(row)
@@ -208,17 +205,12 @@ final class LysPaneHeaderView: NSView {
         // A single pane shows its buttons on hover; split panes keep them on
         // the focused pane too, as Kero v2 does.
         let show = paneHovered || (multiplePanes && isFocused)
-        if show { buttons.isHidden = false }
-        NSAnimationContext.runAnimationGroup({ context in
+        // Faded rather than hidden, so the buttons keep their room and a long
+        // title doesn't re-truncate on every hover.
+        NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.12
             buttons.animator().alphaValue = show ? 1 : 0
-        }, completionHandler: { [weak self] in
-            // Hidden once faded, so an invisible button never takes a click.
-            MainActor.assumeIsolated {
-                guard let self, self.buttons.alphaValue == 0 else { return }
-                self.buttons.isHidden = true
-            }
-        })
+        }
     }
 
     // MARK: - Foreground program
@@ -376,6 +368,8 @@ final class LysHeaderButton: NSView {
     override func mouseExited(with event: NSEvent) { hovered = false }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
+        // The header fades the whole row of buttons; a faded one takes no click.
+        guard (superview?.alphaValue ?? 1) > 0.5 else { return }
         if bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
     }
     override func accessibilityPerformPress() -> Bool { action(); return true }
