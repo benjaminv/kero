@@ -2256,8 +2256,6 @@ extension SidebarProjectListView {
         return true
     }
 
-    /// Runs what a click on the `index`th row of `kind` titled `title` runs.
-    /// `action` picks a header's chevron ("toggle") or + ("new").
     /// Drags the agent or session `title` to a point in the row `target`
     /// (`fraction` 0 top, 1 bottom); drops only when `drop` is true.
     func debugDrag(kind: String, title: String, target: String, fraction: Double, drop: Bool) -> Bool {
@@ -2281,6 +2279,8 @@ extension SidebarProjectListView {
         return true
     }
 
+    /// Runs what a click on the `index`th row of `kind` titled `title` runs.
+    /// `action` picks a header's chevron ("toggle") or + ("new").
     func debugPress(kind: String?, title: String, index: Int, action: String?) -> Bool {
         var matches: [NSView] = []
         for view in stack.arrangedSubviews {

@@ -215,10 +215,27 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         updateFooter()
     }
 
-    /// ssh's own errors end without a full stop.
-    private static func sentence(_ text: String) -> String {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.hasSuffix(".") ? text : text + "."
+    /// One plain sentence per outcome, never ssh's own wording.
+    private static func testResult(_ outcome: (succeeded: Bool, message: String), address: String) -> String {
+        let host = address.split(separator: "@", maxSplits: 1).last.map(String.init) ?? address
+        if outcome.succeeded { return String(localized: "Connected to \(host).") }
+        let text = outcome.message
+        if text.contains("Could not resolve hostname") {
+            return String(localized: "Lys can't find \(host). Check the address.")
+        }
+        if text.contains("timed out") || text.contains("Connection refused") || text.contains("No route to host") {
+            return String(localized: "\(host) didn't answer. It may be offline.")
+        }
+        if text.contains("doesn't know this host's key") {
+            return String(localized: "\(host) is new to ssh. Connect once in Terminal to accept its key.")
+        }
+        if text.contains("key has changed") {
+            return String(localized: "\(host)'s key has changed. Check it in Terminal first.")
+        }
+        if text.contains("couldn't log in with your keys") {
+            return String(localized: "\(host) didn't accept your ssh keys.")
+        }
+        return String(localized: "Lys couldn't connect to \(host).")
     }
 
     private var trimmedAddress: String {
@@ -381,7 +398,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         hostMessage.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         var body = String(localized: "Add a machine you reach over ssh. Lys uses your ssh keys and never asks for a password.")
-        let configured = SSHConfigAliases.shared.configuredHosts().map(\.alias)
+        var configured = SSHConfigAliases.shared.configuredHosts().map(\.alias)
+        #if DEBUG
+        // Screenshots of a long ssh config, without touching the real one.
+        if let test = UserDefaults.standard.stringArray(forKey: "LysWelcomeTestHosts") { configured = test }
+        #endif
         var list: NSView?
         if !configured.isEmpty {
             body += " " + String(localized: "Hosts in your ssh config are added automatically.")
@@ -426,15 +447,13 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         updateFooter()
         showHostMessage(String(localized: "Testing \(address)…"), isProblem: false)
         Task { @MainActor [weak self] in
-            let outcome = await HostConnectionTest.run(arguments: arguments, label: address)
+            let outcome = await HostConnectionTest.run(arguments: arguments, label: "")
             guard let self else { return }
             self.isWorking = false
             // The address changed while testing: that result is not for it.
             guard self.trimmedAddress == address else { return self.updateFooter() }
             self.hostTested = true
-            self.showHostMessage(
-                outcome.succeeded ? outcome.message : Self.sentence(outcome.message) + " " + String(localized: "You can still add it."),
-                isProblem: !outcome.succeeded)
+            self.showHostMessage(Self.testResult(outcome, address: address), isProblem: !outcome.succeeded)
             self.updateFooter()
         }
     }
@@ -739,7 +758,8 @@ private final class WelcomeHostList: NSView {
         scroll.documentView = document
         scroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scroll)
-        let height = min(CGFloat(names.count) * Self.rowHeight + 8, 4 * Self.rowHeight + 8)
+        // Past four, half a fifth row shows, so the list reads as scrollable.
+        let height = names.count > 4 ? 4.5 * Self.rowHeight + 4 : CGFloat(names.count) * Self.rowHeight + 8
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: height),
             scroll.topAnchor.constraint(equalTo: topAnchor),
