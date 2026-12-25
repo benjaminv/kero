@@ -245,16 +245,22 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         hostNameField = field(placeholder: String(localized: "devbox"))
         hostAddressField.target = self
         hostAddressField.action = #selector(primary)
-        let grid = NSGridView(views: [
-            [label(String(localized: "Address")), hostAddressField],
-            [label(String(localized: "Name")), hostNameField],
+        // Both fields on one row, each with its label above.
+        func column(_ title: String, _ field: NSTextField, width: CGFloat) -> NSStackView {
+            field.widthAnchor.constraint(equalToConstant: width).isActive = true
+            let stack = NSStackView(views: [label(title), field])
+            stack.orientation = .vertical
+            stack.alignment = .leading
+            stack.spacing = 5
+            return stack
+        }
+        let grid = NSStackView(views: [
+            column(String(localized: "Address"), hostAddressField, width: 240),
+            column(String(localized: "Name (optional)"), hostNameField, width: 160),
         ])
-        grid.rowSpacing = 10
-        grid.columnSpacing = 12
-        grid.column(at: 0).xPlacement = .trailing
-        grid.rowAlignment = .firstBaseline
-        grid.column(at: 1).width = 300
-        grid.setContentHuggingPriority(.required, for: .horizontal)
+        grid.orientation = .horizontal
+        grid.alignment = .top
+        grid.spacing = 12
 
         hostMessage = NSTextField(wrappingLabelWithString: "")
         hostMessage.font = .systemFont(ofSize: 12)
@@ -568,10 +574,11 @@ private final class WelcomeSidebarIllustration: NSView {
         rows.spacing = 1
         rows.translatesAutoresizingMaskIntoConstraints = false
 
-        func machine(_ machine: SidebarMachine, _ state: SidebarMachineHeaderView.State, agents: Int) {
+        func machine(_ machine: SidebarMachine, _ state: SidebarMachineHeaderView.State,
+                     agents: Int, collapsed: Bool = false) {
             let view = SidebarMachineHeaderView()
             view.configure(machine: machine, state: state, isFocused: false,
-                           agentCount: agents, isCollapsed: false, fontSize: fontSize)
+                           agentCount: agents, isCollapsed: collapsed, fontSize: fontSize)
             add(view)
         }
         func session(_ name: String) {
@@ -599,7 +606,7 @@ private final class WelcomeSidebarIllustration: NSView {
         session("api")
         agent("api", 1, String(localized: "review pull request"), working: false)
         agent("api", 2, String(localized: "update docs"), working: true)
-        machine(.illustration(label: "pi"), .disconnected, agents: 0)
+        machine(.illustration(label: "buildbox"), .connected, agents: 3, collapsed: true)
 
         addSubview(rows)
         NSLayoutConstraint.activate([
