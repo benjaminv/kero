@@ -271,6 +271,25 @@ final class HostStore: ObservableObject {
 
     // MARK: - Changes
 
+    /// Validates, resolves the ssh identity and saves: the one path for the
+    /// Hosts settings editor and the welcome window. Returns the problem to
+    /// show, or nil once saved.
+    func validateAndSave(_ host: HostDefinition, replacing: UUID?, folder: String?) async -> String? {
+        if let problem = validationProblem(host, replacing: replacing) { return problem }
+        var saved = host
+        if saved.identity == nil {
+            saved.identity = await HostStore.resolveIdentity(destination: saved.destination, port: saved.port)
+        }
+        // Again with the identity ssh resolved: two typed addresses can be one machine.
+        if let problem = validationProblem(saved, replacing: replacing) { return problem }
+        if let alias = configAlias(sameAs: saved) {
+            return String(
+                localized: "This is the same host as \"\(alias)\" in ~/.ssh/config. Use that host, or set its default folder there.")
+        }
+        save(saved, folder: folder)
+        return nil
+    }
+
     func save(_ host: HostDefinition, folder: String?) {
         var updated = contents
         if let index = updated.hosts.firstIndex(where: { $0.id == host.id }) {

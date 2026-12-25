@@ -853,20 +853,9 @@ private final class HostEditorController: NSObject {
         // `ssh -G` can take a few seconds; a second Save meanwhile would add the host twice.
         saveButton?.isEnabled = false
         Task { @MainActor [weak self] in
-            var saved = finalHost
-            if saved.identity == nil {
-                saved.identity = await HostStore.resolveIdentity(destination: saved.destination, port: saved.port)
-            }
+            let problem = await HostStore.shared.validateAndSave(finalHost, replacing: replacing, folder: folder)
             guard let self else { return }
-            // Again with the identity ssh resolved: two typed addresses can be one machine.
-            if let problem = HostStore.shared.validationProblem(saved, replacing: replacing) {
-                return self.show(problem)
-            }
-            if let alias = HostStore.shared.configAlias(sameAs: saved) {
-                return self.show(String(
-                    localized: "This is the same host as \"\(alias)\" in ~/.ssh/config. Use that host, or set its default folder there."))
-            }
-            HostStore.shared.save(saved, folder: folder)
+            if let problem { return self.show(problem) }
             self.sheet.sheetParent?.endSheet(self.sheet, returnCode: .OK)
         }
     }

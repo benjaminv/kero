@@ -289,6 +289,38 @@ enum DebugTestHooks {
             try png.write(to: URL(fileURLWithPath: path))
             return path
 
+        case "welcome.capture", "welcome.press":
+            LysWelcome.show()
+            // The frame view, so the capture includes the window background.
+            guard let window = NSApp.windows.first(where: { $0.title == String(localized: "Welcome to Lys") }),
+                  let view = window.contentView?.superview ?? window.contentView
+            else { throw Failure(description: "no welcome window") }
+            func buttons(in view: NSView) -> [NSButton] {
+                (view as? NSButton).map { [$0] } ?? [] + view.subviews.flatMap(buttons)
+            }
+            if method == "welcome.press" {
+                guard let title = request["title"] as? String,
+                      let button = buttons(in: view).first(where: { $0.title == title && !$0.isHidden })
+                else { throw Failure(description: "no visible button with that title") }
+                button.performClick(nil)
+                try await Task.sleep(for: .milliseconds(300))
+                return title
+            }
+            guard let path = request["path"] as? String else { throw Failure(description: "path required") }
+            let previous = NSApp.appearance
+            if let name = request["appearance"] as? String {
+                NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            defer { NSApp.appearance = previous }
+            view.layoutSubtreeIfNeeded()
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                throw Failure(description: "no bitmap")
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            return path
+
         case "state":
             let manager = try manager()
             return manager.projects.enumerated().map { index, project in

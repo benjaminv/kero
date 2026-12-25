@@ -130,7 +130,7 @@ enum KeroAutomationSkill {
 
     static func status(
         destinations: [Destination],
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        homeURL: URL = LysHome.url
     ) throws -> [Snapshot] {
         let source = try source()
         return try unique(destinations).map {
@@ -141,7 +141,7 @@ enum KeroAutomationSkill {
     static func install(
         destinations: [Destination],
         force: Bool,
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        homeURL: URL = LysHome.url
     ) throws -> [MutationResult] {
         let source = try source()
         let existing = try unique(destinations).map {
@@ -173,7 +173,7 @@ enum KeroAutomationSkill {
     static func uninstall(
         destinations: [Destination],
         force: Bool,
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        homeURL: URL = LysHome.url
     ) throws -> [MutationResult] {
         let source = try source()
         let existing = try unique(destinations).map {
@@ -210,7 +210,7 @@ enum KeroAutomationSkill {
     /// edited one) is left alone.
     static func removeLegacy(
         destinations: [Destination],
-        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        homeURL: URL = LysHome.url
     ) {
         for destination in unique(destinations) {
             let url = homeURL.appendingPathComponent(

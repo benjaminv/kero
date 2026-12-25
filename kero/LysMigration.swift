@@ -13,12 +13,23 @@ enum LysMigration {
 
     /// Runs before anything reads UserDefaults, so the copied values are the
     /// ones the app starts with.
+    /// True when nothing of an earlier install was found at launch: no saved
+    /// settings under this id or the previous one, and no config.toml. Only
+    /// then does the welcome window open by itself.
+    private(set) static var isFreshInstall = false
+
     static func run() {
-        guard
-            let current = Bundle.main.bundleIdentifier,
-            let previous = previousIdentifiers[current]
-        else { return }
         let defaults = UserDefaults.standard
+        let current = Bundle.main.bundleIdentifier ?? ""
+        let previous = previousIdentifiers[current]
+        let ownEmpty = defaults.persistentDomain(forName: current)?.isEmpty ?? true
+        let previousEmpty = previous.map {
+            defaults.persistentDomain(forName: $0)?.isEmpty ?? true
+        } ?? true
+        isFreshInstall = ownEmpty && previousEmpty
+            && !FileManager.default.fileExists(atPath: AppSettings.configURL.path)
+
+        guard let previous else { return }
         guard defaults.string(forKey: doneKey) == nil else { return }
 
         if let old = defaults.persistentDomain(forName: previous), !old.isEmpty {
@@ -59,5 +70,19 @@ enum LysBundles {
         let own = Bundle.main.bundleURL.standardizedFileURL.path + "/Contents/Resources/"
         if path.hasPrefix(own) { return true }
         return names.contains { path.contains("/\($0)/Contents/Resources/") }
+    }
+}
+
+/// The home folder the skill and agent integrations install into. A Debug
+/// build honours LYS_TEST_HOME so trying the installer never touches the
+/// real ~/.claude or ~/.agents.
+enum LysHome {
+    static var url: URL {
+        #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["LYS_TEST_HOME"], !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        #endif
+        return FileManager.default.homeDirectoryForCurrentUser
     }
 }

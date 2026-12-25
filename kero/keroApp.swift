@@ -173,6 +173,12 @@ private struct KeroCommands: Commands {
         // Frees ⌘P from the default Print item for the command palette.
         CommandGroup(replacing: .printItem) {}
 
+        // The menu bar is SwiftUI's while the app runs on its lifecycle, and
+        // it rebuilds the Help menu, dropping items AppKit inserts.
+        CommandGroup(before: .help) {
+            Button("Welcome to Lys…") { LysWelcome.show() }
+        }
+
         CommandGroup(after: .sidebar) {
             Button("Command Palette…") {
                 manager?.toggleCommandPalette()
