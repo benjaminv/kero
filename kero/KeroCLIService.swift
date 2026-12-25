@@ -118,13 +118,18 @@ final class KeroCLIService {
             "KERO_CLI_STATE": stateURL.path,
             "KERO_CLI_TOKEN": secret,
             "KERO_AUTOMATION": "1",
-            "KERO_AUTOMATION_HELP": "kero +agent explain",
+            "KERO_AUTOMATION_HELP": "lys +agent explain",
             "KERO_AUTOMATION_SOCKET": automationSocketPath,
             "KERO_AUTOMATION_TOKEN": capability,
             "KERO_TERMINAL_ID": sessionID.uuidString,
+            // The Lys names are what the skill reads; the KERO_ ones stay for
+            // the CLI and integrations, which read them in every shell.
+            "LYS_AUTOMATION": "1",
+            "LYS_AUTOMATION_HELP": "lys +agent explain",
         ]
         if let skillURL = try? KeroAutomationSkill.bundledSkillURL() {
             environment["KERO_AUTOMATION_SKILL"] = skillURL.path
+            environment["LYS_AUTOMATION_SKILL"] = skillURL.path
         }
         if let executableURL = Bundle.main.executableURL {
             let bin = executableURL.deletingLastPathComponent().path

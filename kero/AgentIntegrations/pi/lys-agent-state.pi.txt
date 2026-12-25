@@ -1,5 +1,5 @@
 // Managed by Kero. Re-enabling AI replaces this integration.
-// KERO_INTEGRATION_ID=pi
+// LYS_INTEGRATION_ID=pi
 // KERO_INTEGRATION_VERSION=1
 // @ts-nocheck
 

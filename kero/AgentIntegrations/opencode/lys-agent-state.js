@@ -1,5 +1,5 @@
 // Managed by Kero. Re-enabling AI replaces this integration.
-// KERO_INTEGRATION_ID=opencode
+// LYS_INTEGRATION_ID=opencode
 // KERO_INTEGRATION_VERSION=1
 
 import net from "node:net";

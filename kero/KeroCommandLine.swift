@@ -84,7 +84,7 @@ final class AppConnection {
               !token.isEmpty
         else {
             throw CLIError.message(
-                String(localized: "`kero` must be run inside a Lys terminal.")
+                String(localized: "`lys` must be run inside a Lys terminal.")
             )
         }
         stateURL = URL(fileURLWithPath: statePath)
@@ -116,7 +116,7 @@ final class AppConnection {
             let state = try JSONDecoder().decode(ThemeState.self, from: data)
             guard state.version == 1 else {
                 throw CLIError.message(
-                    String(localized: "This kero CLI does not understand theme catalog version \(state.version).")
+                    String(localized: "This lys CLI does not understand theme catalog version \(state.version).")
                 )
             }
             return state
@@ -246,7 +246,7 @@ private final class ThemeBrowser {
     func run() throws -> (theme: String, appearance: Appearance)? {
         guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1 else {
             throw CLIError.message(
-                String(localized: "`kero +themes` needs an interactive terminal. Use `kero +themes --list` to print theme names.")
+                String(localized: "`lys +themes` needs an interactive terminal. Use `lys +themes --list` to print theme names.")
             )
         }
         guard !themes(for: appearance).isEmpty else {
@@ -384,7 +384,7 @@ private final class ThemeBrowser {
         let visible = filtered.dropFirst(start).prefix(height)
 
         var output = "\u{1B}[2J\u{1B}[H"
-        output += "  \u{1B}[1mkero +themes\u{1B}[0m"
+        output += "  \u{1B}[1mlys +themes\u{1B}[0m"
         output += "  \u{1B}[2m"
             + String(localized: "\(appearance.title) palette · Tab switches appearance")
             + "\u{1B}[0m\r\n"
@@ -569,18 +569,18 @@ private func printHelp() {
     print(
         String(localized: """
         Usage:
-          kero
-          kero <command> [arguments...]
-          kero +themes [--dark | --light]
-          kero +themes --list [--dark | --light]
-          kero +pane <command> [options]
-          kero +agent <command> [options]
-          kero +help
+          lys
+          lys <command> [arguments...]
+          lys +themes [--dark | --light]
+          lys +themes --list [--dark | --light]
+          lys +pane <command> [options]
+          lys +agent <command> [options]
+          lys +help
 
-        With no arguments, kero creates a project with a normal login shell.
+        With no arguments, lys creates a project with a normal login shell.
         An argv creates a project whose first terminal runs it directly.
 
-        +themes browses Kero's themes in the terminal. Moving through the list
+        +themes browses Lys's themes in the terminal. Moving through the list
         previews the theme across the whole app; Return saves it and Esc
         restores the previous theme.
 
@@ -609,7 +609,7 @@ private func run() throws {
     if arguments.first != "+themes" {
         if let command = arguments.first, command.hasPrefix("+") {
             throw CLIError.message(
-                String(localized: "Unknown kero command “\(command)”. Run `kero +help`.")
+                String(localized: "Unknown lys command “\(command)”. Run `lys +help`.")
             )
         }
         let connection = try AppConnection()
@@ -638,7 +638,7 @@ private func run() throws {
             return
         default:
             throw CLIError.message(
-                String(localized: "Unknown option “\(argument)”. Run `kero +themes --help`.")
+                String(localized: "Unknown option “\(argument)”. Run `lys +themes --help`.")
             )
         }
     }
@@ -686,7 +686,7 @@ enum KeroCommandLine {
             try run()
             exit(0)
         } catch {
-            fputs("kero: \(error)\n", stderr)
+            fputs("lys: \(error)\n", stderr)
             exit(1)
         }
     }
