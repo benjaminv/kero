@@ -89,6 +89,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         // AppKit closes every window on quit; quitting halfway is not finishing,
         // so the pending flag stays and the window comes back next launch.
         guard !isTerminating else { return }
+        terminateObserver.map(NotificationCenter.default.removeObserver)
         LysWelcome.finished()
     }
 
