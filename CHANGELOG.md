@@ -14,6 +14,10 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.2.0]
+
+- A Welcome to Lys window on first launch shows how the sidebar lists hosts, tmux sessions and agents, offers to install the agent skill, and lets you add an ssh host. Open it again any time from Help > Welcome to Lys…
+
 ## [1.1.0]
 
 - Type `lys` in a Lys terminal to drive panes and agents; `kero` still works
