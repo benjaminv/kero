@@ -261,12 +261,14 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         hostAddressField.stringValue.trimmingCharacters(in: .whitespaces)
     }
 
-    /// The whole host part of user@host, so two hosts on different domains
-    /// never share a name. Nil without a user.
+    /// devbox from me@devbox.example.com; an IP address is kept whole.
+    /// Nil without a user.
     static func suggestedName(for address: String) -> String? {
         let parts = address.split(separator: "@", maxSplits: 1)
         guard parts.count == 2, !parts[1].isEmpty else { return nil }
-        return String(parts[1])
+        let host = String(parts[1])
+        let isAddress = host.contains(":") || host.allSatisfy { $0.isNumber || $0 == "." }
+        return isAddress ? host : host.split(separator: ".").first.map(String.init) ?? host
     }
 
     // MARK: Pages
@@ -377,11 +379,19 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         }
         for integration in KeroAgentIntegrations.availableDestinations() {
             rows.append((
-                String(localized: "\(integration.kind.rawValue.capitalized) status updates"),
+                String(localized: "\(Self.brandName(integration.kind)) status updates"),
                 abbreviate(integration.url.path),
                 integration.installed ? String(localized: "Installed") : ""))
         }
         card.setRows(rows)
+    }
+
+    private static func brandName(_ kind: KeroAgentIntegrations.Kind) -> String {
+        switch kind {
+        case .pi: "Pi"
+        case .opencode: "OpenCode"
+        case .grok: "Grok"
+        }
     }
 
     private func label(for state: KeroAutomationSkill.InstallationState) -> String {
@@ -466,8 +476,13 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
                     above: list, card: card, note: notes)
     }
 
+    /// Settings is a SwiftUI scene that ignores showSettingsWindow:, so this
+    /// runs the app menu's Settings item, as Command-comma does.
     @objc private func openSettings() {
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        guard let menu = NSApp.mainMenu?.items.first?.submenu,
+              let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," })
+        else { return }
+        menu.performActionForItem(at: index)
     }
 
     // MARK: Actions
@@ -561,6 +576,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     /// A problem gets a warning sign and plain text, never red alone.
     private func showHostMessage(_ text: String, kind: ResultKind) {
         hostMessage.stringValue = text
+        // One line; the whole text on hover when it is cut off.
+        hostMessage.toolTip = text.isEmpty ? nil : text
         hostMessage.textColor = kind == .progress ? .secondaryLabelColor : .labelColor
         let symbol: (String, NSColor)? = switch kind {
         case .progress: nil
