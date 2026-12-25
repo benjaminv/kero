@@ -32,16 +32,19 @@ struct keroApp: App {
         .windowBackgroundDragBehavior(.disabled)
         .defaultSize(width: 900, height: 600)
         .commands {
+            // Settings is an AppKit window; this keeps its menu item and ⌘,.
+            CommandGroup(replacing: .appSettings) {
+                Button(String(localized: "Settings…")) {
+                    LysSettingsWindowController.shared.show()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(after: .appInfo) {
                 if updater.isAvailable {
                     CheckForUpdatesView(updater: updater)
                 }
             }
             KeroCommands()
-        }
-
-        Settings {
-            SettingsView()
         }
     }
 }
