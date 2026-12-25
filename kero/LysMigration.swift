@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Lys was released as Kero Remote under another bundle id. On the first launch
 /// under the new id, copy the old app's settings (projects, hosts, tunnels,
@@ -32,7 +32,11 @@ enum LysMigration {
     }
 
     /// The pid file lets the app end ssh forwards a previous run left behind.
+    /// While the old app runs, those forwards are its live ones: copying them
+    /// would make Lys end them at startup and fight it for the ports.
     private static func copyTunnelPIDs(from previous: String, to current: String) {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: previous).isEmpty
+        else { return }
         let fm = FileManager.default
         guard let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else { return }

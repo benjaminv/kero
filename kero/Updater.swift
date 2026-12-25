@@ -14,7 +14,7 @@ import SwiftUI
 /// the `KERO_UPDATE_FEED_URL` and `KERO_UPDATE_PUBLIC_KEY` build settings. See
 /// RELEASING.md for generating the signing keys and publishing updates.
 ///
-/// A build with an empty feed URL (Kero Remote, see scripts/release-remote.sh)
+/// A build with an empty feed URL (Lys, see scripts/release-remote.sh)
 /// has nowhere to check, so the updater never starts and `isAvailable` lets the
 /// menu item and the Settings section stay out of the way instead of offering
 /// upstream's releases over a differently branded app.
