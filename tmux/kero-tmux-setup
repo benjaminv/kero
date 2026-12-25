@@ -61,7 +61,7 @@ SOURCE_LINE='source-file ~/.config/kero/tmux.conf'
 LOCAL_LINE='source-file -q ~/.tmux.local.conf'
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 BIN="$HOME/.local/bin"
-SCRIPTS="claude-pane-record claude-pane-resume claude-pane-rekey tmux-resurrect-save"
+SCRIPTS="claude-pane-record claude-pane-resume claude-pane-rekey claude-agent-state tmux-resurrect-save"
 os=$(uname -s)
 stamp=$(date +%Y%m%d-%H%M%S)
 
@@ -176,10 +176,16 @@ status_scripts() {
   done
 }
 
-# The same test as align-setup's check.sh: a SessionStart command, not any mention.
+# Every hook in claude-hook.json, each found by its script's name under its
+# own event; a SessionStart command, not any mention. Older setups had only
+# claude-pane-record, so they show as missing until the rest are merged in.
+HOOKS_JQ='[$k[0].hooks | to_entries[] | .key as $ev | .value[]
+  | {ev: $ev, name: (.hooks[0].command | capture("bin/(?<n>[a-z-]+)").n), entry: .}]'
 hook_present() {
   [ -f "$CLAUDE_SETTINGS" ] &&
-    jq -e '[.hooks.SessionStart[]?.hooks[]?.command] | any(test("claude-pane-record"))' "$CLAUDE_SETTINGS" >/dev/null 2>&1
+    jq -e --slurpfile k "$here/claude-hook.json" "$HOOKS_JQ"' as $want
+      | . as $s | $want | all(. as $w | [$s.hooks[$w.ev][]?.hooks[]?.command // ""] | any(test($w.name)))' \
+      "$CLAUDE_SETTINGS" >/dev/null 2>&1
 }
 
 status_hook() {
@@ -366,16 +372,17 @@ migrate_tmux_conf() {
 add_hook() {
   hook_present && return 0
   mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
-  local entry tmp="$CLAUDE_SETTINGS.kero-tmp.$$" before=
-  entry=$(jq -c '.hooks.SessionStart[0]' "$here/claude-hook.json")
+  local tmp="$CLAUDE_SETTINGS.kero-tmp.$$" before= base='{}'
+  [ -f "$CLAUDE_SETTINGS" ] && { before=$(cksum < "$CLAUDE_SETTINGS"); base=$(cat "$CLAUDE_SETTINGS"); }
+  # Adds only the entries missing from their event; the user's own hooks stay.
+  printf '%s' "$base" | jq --slurpfile k "$here/claude-hook.json" "$HOOKS_JQ"' as $want
+    | reduce $want[] as $w (.;
+        if ([.hooks[$w.ev][]?.hooks[]?.command // ""] | any(test($w.name))) then .
+        else .hooks[$w.ev] = ((.hooks[$w.ev] // []) + [$w.entry]) end)' > "$tmp" || { rm -f "$tmp"; return 1; }
   if [ -f "$CLAUDE_SETTINGS" ]; then
-    before=$(cksum < "$CLAUDE_SETTINGS")
-    jq --argjson e "$entry" '.hooks.SessionStart = ((.hooks.SessionStart // []) + [$e])' "$CLAUDE_SETTINGS" > "$tmp" || { rm -f "$tmp"; return 1; }
     # Claude Code may have written meanwhile: never overwrite that.
     if [ "$(cksum < "$CLAUDE_SETTINGS")" != "$before" ]; then rm -f "$tmp"; say hook error "settings.json changed while writing; try again"; return 1; fi
     backup "$CLAUDE_SETTINGS"
-  else
-    jq -n --argjson e "$entry" '{hooks: {SessionStart: [$e]}}' > "$tmp" || { rm -f "$tmp"; return 1; }
   fi
   mv -f "$tmp" "$CLAUDE_SETTINGS" && say hook added
 }

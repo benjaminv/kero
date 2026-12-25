@@ -18,10 +18,22 @@ struct TmuxAgent: Hashable {
     /// False when the pane has no title and `name` is its session's name:
     /// `claude attach`, which Claude's own restart runs, never sets one.
     let isTitled: Bool
+    /// What the agent is doing. Waiting and error come from the Claude Code
+    /// hooks Set Up tmux installs, which mark the pane's `@lys_agent_state`.
+    let state: State
     /// Claude Code redraws its spinner many times a second while it works and
     /// prints nothing while it waits. Its title keeps `✳` either way in
     /// current releases; older ones put the spinner in the title.
-    let isWorking: Bool
+    var isWorking: Bool { state == .working }
+
+    enum State: Hashable {
+        case idle
+        case working
+        /// Claude asked for permission or asked the user a question.
+        case waiting
+        /// The last turn ended on an API error (rate limit, server error).
+        case error
+    }
     /// The pane's current folder.
     var folder: String = ""
 
@@ -33,7 +45,8 @@ struct TmuxAgent: Hashable {
     /// or Claude's titles, unlike spaces and colons.
     static let listFormat = [
         "#{session_name}", "#{window_index}", "#{pane_id}",
-        "#{pane_current_command}", "#{window_activity}", "#{pane_current_path}", "#{pane_title}",
+        "#{pane_current_command}", "#{window_activity}", "#{pane_current_path}",
+        "#{@lys_agent_state}", "#{pane_title}",
     ].joined(separator: "\t")
 
     /// `now` is the machine's own clock, as window_activity uses it.
@@ -45,12 +58,13 @@ struct TmuxAgent: Hashable {
         let ordered = lines.filter { !isKeroSession(String($0.prefix { $0 != "\t" })) }
             + lines.filter { isKeroSession(String($0.prefix { $0 != "\t" })) }
         return ordered.compactMap { line -> TmuxAgent? in
-            let fields = line.split(separator: "\t", maxSplits: 6, omittingEmptySubsequences: false)
-            guard fields.count == 7, let window = Int(fields[1]),
+            // The title is last: it is the one field that may hold anything.
+            let fields = line.split(separator: "\t", maxSplits: 7, omittingEmptySubsequences: false)
+            guard fields.count == 8, let window = Int(fields[1]),
                   isClaude(command: String(fields[3]))
             else { return nil }
             guard seen.insert(String(fields[2])).inserted else { return nil }
-            let title = String(fields[6])
+            let title = String(fields[7])
             let titleName = displayName(title: title, fallback: "")
             let lastOutput = TimeInterval(fields[4]) ?? 0
             let spinner = title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
@@ -60,9 +74,19 @@ struct TmuxAgent: Hashable {
                 paneID: String(fields[2]),
                 name: titleName.isEmpty ? String(fields[0]) : titleName,
                 isTitled: !titleName.isEmpty,
-                isWorking: spinner || now - lastOutput <= workingWindow,
+                state: state(mark: String(fields[6]),
+                             working: spinner || now - lastOutput <= workingWindow),
                 folder: String(fields[5])
             )
+        }
+    }
+
+    /// An error or a question outranks working: the user has to act on it.
+    static func state(mark: String, working: Bool) -> TmuxAgent.State {
+        switch mark {
+        case "error": .error
+        case "waiting": .waiting
+        default: working ? .working : .idle
         }
     }
 
@@ -430,8 +454,7 @@ final class TmuxAgentScanner: ObservableObject {
     /// Shows `agent` in a Kero terminal attached to its tmux server, the one
     /// in the selected project first, and focuses that terminal. On this Mac
     /// with no Kero terminal attached, a new tab named after the agent
-    /// attaches; on a remote, Kero beeps rather than switch a client it does
-    /// not own.
+    /// attaches; on a remote, the new tab connects over ssh first.
     func activate(_ agent: TmuxAgent, on machine: SidebarMachine) {
         Task { [weak self] in
             guard let self else { return }
@@ -456,7 +479,13 @@ final class TmuxAgentScanner: ObservableObject {
             let chosen = clients.first { $0.project.id == self.manager.selectedProjectID }
                 ?? clients.first
             guard let chosen else {
-                if machine.isLocal { self.attachInNewTab(agent) } else { NSSound.beep() }
+                if machine.isLocal {
+                    self.attachInNewTab(agent)
+                } else if let tab = self.manager.newTab(on: machine, named: agent.name, typing: Self.attachCommand(agent)) {
+                    self.agentTabNames[tab] = agent.name
+                } else {
+                    NSSound.beep()
+                }
                 return
             }
             let arguments = Self.showCommands(agent, in: chosen.client, removing: scan?.staleKeroSessions ?? [])
@@ -534,15 +563,19 @@ final class TmuxAgentScanner: ObservableObject {
             tab.customName = agent.name
             agentTabNames[tab.id] = agent.name
         }
+        TerminalManager.sendWhenShellReady(session, command: Self.attachCommand(agent) + "\r", attemptsLeft: 50) { _ in }
+    }
+
+    /// A new client on a session linked to the agent's, showing its pane.
+    nonisolated static func attachCommand(_ agent: TmuxAgent) -> String {
         let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
-        let command = [
+        return [
             "tmux", "new-session", "-t", "=\(agent.sessionName)", "-s", linked, ";",
             "select-window", "-t", "=\(linked):\(agent.windowIndex)", ";",
             "select-pane", "-t", agent.paneID, ";",
             // Last, since tmux before 3.4 rejects keep-group and stops here.
             "set-option", "-t", "=\(linked):", "destroy-unattached", "keep-group",
         ].map(RemoteCommands.quote).joined(separator: " ")
-        TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
     }
 
     // MARK: Editing
@@ -677,12 +710,12 @@ extension TmuxScan {
     static func runSelfCheck() {
         let sample = [
             "T\t1000",
-            "P\tcto-kero-ab12\t1\t%0\t2.1.329\t900\t/w\t✳ cto-m3",
-            "P\tcto\t1\t%0\t2.1.329\t900\t/w\t✳ cto-m3",
-            "P\tcto\t2\t%1\tclaude\t900\t/w\t⠂ contextman-builder",
-            "P\tcto\t3\t%3\tclaude\t998\t/w\t✳ kero-builder",
-            "P\tdc\t1\t%2\tzsh\t1000\t/w\tbenhu@pi:~",
-            "P\tgrouped\t1\t%1\tclaude\t900\t/w\t⠂ contextman-builder",
+            "P\tcto-kero-ab12\t1\t%0\t2.1.329\t900\t/w\t\t✳ cto-m3",
+            "P\tcto\t1\t%0\t2.1.329\t900\t/w\t\t✳ cto-m3",
+            "P\tcto\t2\t%1\tclaude\t900\t/w\t\t⠂ contextman-builder",
+            "P\tcto\t3\t%3\tclaude\t998\t/w\t\t✳ kero-builder",
+            "P\tdc\t1\t%2\tzsh\t1000\t/w\t\tbenhu@pi:~",
+            "P\tgrouped\t1\t%1\tclaude\t900\t/w\t\t⠂ contextman-builder",
             "C\t812\t-\t/dev/ttys004\t%1\t2\tcto",
             "C\t900\t899\t/dev/pts/3\t%0\t1\tcto-kero-ab12",
             "K\t1\tcto\tcto-kero-ab12",
@@ -697,6 +730,9 @@ extension TmuxScan {
         let scan = parse(sample)
         precondition(scan.agents.map(\.name) == ["cto-m3", "contextman-builder", "kero-builder"], "agents")
         precondition(scan.agents.map(\.isWorking) == [false, true, true], "working")
+        precondition(TmuxAgent.parse("s\t1\t%9\tclaude\t0\t/w\twaiting\t⠂ a", now: 1)[0].state == .waiting, "waiting outranks working")
+        precondition(TmuxAgent.parse("s\t1\t%9\tclaude\t0\t/w\terror\t✳ a", now: 1000)[0].state == .error, "error")
+        precondition(TmuxAgent.parse("s\t1\t%9\tclaude\t0\t/w\t\t✳ a\twith tab", now: 1000)[0].name == "a\twith tab", "title keeps tabs")
         precondition(scan.clients.count == 2 && scan.clients[1].parentPid == 899, "clients")
         precondition(scan.agents[0].sessionName == "cto", "linked sessions hidden")
         precondition(scan.staleKeroSessions == ["dc-kero-0f0f"], "stale sessions")
@@ -718,7 +754,7 @@ extension TmuxScan {
             && TmuxAgent.linkedSessionName(for: "board-kero-aed4-kero-ffc4").count == "board-kero-0000".count, "no nested names")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
-        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t/w\t\nP\tSupport\t7\t%8\tclaude\t1\t/w\t")
+        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t/w\t\t\nP\tSupport\t7\t%8\tclaude\t1\t/w\t\t")
         let untitled = restarted
         precondition(restarted?.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
         var kept = TmuxAgentScanner.carryNames(&restarted, remembered: ["%9": "ap #1035", "%5": "gone"])

@@ -60,6 +60,9 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     private var hostNameField = NSTextField()
     private var hostMessage = NSTextField(wrappingLabelWithString: "")
     private var hostAdded = false
+    private var hostTested = false
+    private var nameEdited = false
+    private var hostTestButton = NSButton()
     private var isWorking = false
 
     init() {
@@ -158,13 +161,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             page.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: content.trailingAnchor),
         ]
-        // The drawing sits centred; text steps start at the same top edge.
-        constraints.append(step == .sidebar
-            ? page.centerYAnchor.constraint(equalTo: content.centerYAnchor)
-            : page.topAnchor.constraint(equalTo: content.topAnchor))
+        // Every step starts at the same top edge.
+        constraints.append(page.topAnchor.constraint(equalTo: content.topAnchor))
         NSLayoutConstraint.activate(constraints)
         updateFooter()
-        if step == .host { window?.makeFirstResponder(hostAddressField) }
+        if step == .host, !hostAdded { window?.makeFirstResponder(hostAddressField) }
     }
 
     private func updateFooter() {
@@ -184,22 +185,69 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             secondaryButton.title = String(localized: "Not Now")
             primaryButton.title = installed ? String(localized: "Continue") : String(localized: "Install")
         case .host:
-            let hasAddress = !hostAddressField.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
-            secondaryButton.isHidden = hostAdded
-            secondaryButton.title = String(localized: "Add Host")
-            secondaryButton.isEnabled = hasAddress && !isWorking
-            primaryButton.title = String(localized: "Done")
-            // Return adds the host once there is an address to add.
+            // One way out: Not Now until a host is added, then Done.
+            secondaryButton.isHidden = true
+            primaryButton.title = hostAdded ? String(localized: "Done") : String(localized: "Not Now")
+            let hasAddress = !trimmedAddress.isEmpty
+            hostTestButton.title = hostTested ? String(localized: "Add") : String(localized: "Test")
+            hostTestButton.isEnabled = hasAddress && !isWorking && !hostAdded
+            // Return tests or adds while there is an address, never closes.
             if hasAddress && !hostAdded {
                 primaryButton.keyEquivalent = ""
-                secondaryButton.keyEquivalent = "\r"
+                hostTestButton.keyEquivalent = "\r"
+            } else {
+                hostTestButton.keyEquivalent = ""
             }
         }
         primaryButton.isEnabled = !isWorking
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        if step == .host { updateFooter() }
+        guard step == .host else { return }
+        if obj.object as? NSTextField === hostNameField {
+            // Once the user types a name, the address never replaces it.
+            nameEdited = !hostNameField.stringValue.isEmpty
+        } else {
+            // A changed address has not been tested.
+            hostTested = false
+            if !nameEdited { hostNameField.stringValue = Self.suggestedName(for: trimmedAddress) ?? "" }
+        }
+        updateFooter()
+    }
+
+    /// One plain sentence per outcome, never ssh's own wording.
+    private static func testResult(_ outcome: (succeeded: Bool, message: String), address: String) -> String {
+        let host = address.split(separator: "@", maxSplits: 1).last.map(String.init) ?? address
+        if outcome.succeeded { return String(localized: "Connected to \(host).") }
+        let text = outcome.message
+        if text.contains("Could not resolve hostname") {
+            return String(localized: "Lys can't find \(host). Check the address.")
+        }
+        if text.contains("timed out") || text.contains("Connection refused") || text.contains("No route to host") {
+            return String(localized: "\(host) didn't answer. It may be offline.")
+        }
+        if text.contains("doesn't know this host's key") {
+            return String(localized: "\(host) is new to ssh. Connect once in Terminal to accept its key.")
+        }
+        if text.contains("key has changed") {
+            return String(localized: "\(host)'s key has changed. Check it in Terminal first.")
+        }
+        if text.contains("couldn't log in with your keys") {
+            return String(localized: "\(host) didn't accept your ssh keys.")
+        }
+        return String(localized: "Lys couldn't connect to \(host).")
+    }
+
+    private var trimmedAddress: String {
+        hostAddressField.stringValue.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The whole host part of user@host, so two hosts on different domains
+    /// never share a name. Nil without a user.
+    static func suggestedName(for address: String) -> String? {
+        let parts = address.split(separator: "@", maxSplits: 1)
+        guard parts.count == 2, !parts[1].isEmpty else { return nil }
+        return String(parts[1])
     }
 
     // MARK: Pages
@@ -213,7 +261,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             ("server.rack", String(localized: "Hosts and tmux sessions"),
              String(localized: "This Mac, and each ssh host once a terminal is open on it.")),
             ("terminal", String(localized: "Agents under their session"),
-             String(localized: "A blue dot means the agent is working.")),
+             String(localized: "Each Claude Code agent, with a dot that shows what it is doing.")),
             ("arrow.clockwise", String(localized: "Sessions outlive Lys"),
              String(localized: "They keep running when Lys closes, and after a restart.")),
         ]
@@ -248,9 +296,30 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         text.spacing = 14
         text.setCustomSpacing(18, after: title)
         text.widthAnchor.constraint(equalToConstant: 220).isActive = true
-        let row = NSStackView(views: [mock, text])
+        // The key to the dots, under the drawing that shows them.
+        let key = NSStackView(views: [
+            (TmuxAgent.State.working, String(localized: "Working")),
+            (.waiting, String(localized: "Waiting for you")),
+            (.error, String(localized: "Error")),
+            (.idle, String(localized: "Idle")),
+        ].map { state, name in
+            let dot = WelcomeStateDot(state: state)
+            let label = NSTextField(labelWithString: name)
+            label.font = .systemFont(ofSize: 11)
+            label.textColor = .secondaryLabelColor
+            let item = NSStackView(views: [dot, label])
+            item.spacing = 5
+            item.alignment = .centerY
+            return item
+        })
+        key.spacing = 14
+        let drawing = NSStackView(views: [mock, key])
+        drawing.orientation = .vertical
+        drawing.alignment = .centerX
+        drawing.spacing = 12
+        let row = NSStackView(views: [drawing, text])
         row.orientation = .horizontal
-        row.alignment = .centerY
+        row.alignment = .top
         row.spacing = 24
         return row
     }
@@ -301,33 +370,47 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     }
 
     private func hostPage() -> NSView {
-        hostAddressField = field(placeholder: "user@host", width: 220)
-        hostNameField = field(placeholder: String(localized: "Optional"), width: 130)
+        hostAddressField = field(placeholder: "user@host", width: 180)
+        hostNameField = field(placeholder: String(localized: "Optional"), width: 100)
         hostAddressField.delegate = self
+        hostNameField.delegate = self
         hostAddressField.isEnabled = !hostAdded
         hostNameField.isEnabled = !hostAdded
-        // The Add Host sheet's "Name:" style, both fields on one row.
+        hostTestButton = NSButton(title: "", target: self, action: #selector(testOrAdd))
+        hostTestButton.bezelStyle = .push
+        hostTestButton.controlSize = .regular
+        // The Add Host sheet's "Name:" style, both fields and the button on one row.
         let row = NSStackView(views: [
             fieldLabel(String(localized: "Address:")), hostAddressField,
-            fieldLabel(String(localized: "Name:")), hostNameField,
+            fieldLabel(String(localized: "Name:")), hostNameField, hostTestButton,
         ])
         row.orientation = .horizontal
         row.alignment = .firstBaseline
         row.spacing = 8
-        row.setCustomSpacing(20, after: hostAddressField)
+        row.setCustomSpacing(16, after: hostAddressField)
+        row.setCustomSpacing(12, after: hostNameField)
         let card = WelcomeCard()
         card.setContent(row)
 
-        // Three lines kept for the result, so adding never moves anything.
+        // Two lines kept for the result, so testing never moves anything.
         hostMessage = note(String(localized: "Port, jump host and default folder are in Settings > Hosts."))
-        hostMessage.maximumNumberOfLines = 3
-        hostMessage.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        hostMessage.maximumNumberOfLines = 2
+        hostMessage.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         var body = String(localized: "Add a machine you reach over ssh. Lys uses your ssh keys and never asks for a password.")
-        if !SSHConfigAliases.shared.configuredHosts().isEmpty {
-            body += " " + String(localized: "Hosts in your ssh config are already offered when you press + to open a project.")
+        var configured = SSHConfigAliases.shared.configuredHosts().map(\.alias)
+        #if DEBUG
+        // Screenshots of a long ssh config, without touching the real one.
+        if let test = UserDefaults.standard.stringArray(forKey: "LysWelcomeTestHosts") { configured = test }
+        #endif
+        var list: NSView?
+        if !configured.isEmpty {
+            body += " " + String(localized: "Hosts in your ssh config are added automatically.")
+            list = WelcomeHostList(names: configured)
         }
-        return page(heading: String(localized: "Add a Host"), body: body, group: nil, card: card, note: hostMessage)
+        return page(heading: String(localized: "Add a Host"), body: body,
+                    group: list == nil ? nil : String(localized: "Added automatically"),
+                    above: list, card: card, note: hostMessage)
     }
 
     // MARK: Actions
@@ -353,11 +436,33 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         }
     }
 
+    /// Test first; after any result, the same button adds the host, since a
+    /// host can be offline now or need its key accepted on first connect.
+    @objc private func testOrAdd() {
+        guard !isWorking, !trimmedAddress.isEmpty else { return }
+        if hostTested { return addHost() }
+        let address = trimmedAddress
+        guard let arguments = SidebarMachine.temporary(destination: address, port: 22).sshArguments else { return }
+        isWorking = true
+        updateFooter()
+        showHostMessage(String(localized: "Testing \(address)…"), isProblem: false)
+        Task { @MainActor [weak self] in
+            let outcome = await HostConnectionTest.run(arguments: arguments, label: "")
+            guard let self else { return }
+            self.isWorking = false
+            // The address changed while testing: that result is not for it.
+            guard self.trimmedAddress == address else { return self.updateFooter() }
+            self.hostTested = true
+            self.showHostMessage(Self.testResult(outcome, address: address), isProblem: !outcome.succeeded)
+            self.updateFooter()
+        }
+    }
+
     @objc private func secondary() {
         switch step {
         case .sidebar: break
         case .skill: show(.host)
-        case .host: addHost()
+        case .host: break
         }
     }
 
@@ -370,16 +475,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         let destination = hostAddressField.stringValue.trimmingCharacters(in: .whitespaces)
         guard !destination.isEmpty else { return }
         var name = hostNameField.stringValue.trimmingCharacters(in: .whitespaces)
-        if name.isEmpty {
-            // devbox from me@devbox.example.com; an IP address is kept whole.
-            let host = destination.split(separator: "@").last.map(String.init) ?? destination
-            let isAddress = host.contains(":") || host.allSatisfy { $0.isNumber || $0 == "." }
-            name = isAddress ? host : host.split(separator: ".").first.map(String.init) ?? host
-        }
+        if name.isEmpty { name = Self.suggestedName(for: destination) ?? destination }
         let host = HostDefinition(name: name, destination: destination)
         isWorking = true
         updateFooter()
-        showHostMessage(String(localized: "Checking \(destination)…"), isProblem: false)
+        showHostMessage(String(localized: "Adding \(destination)…"), isProblem: false)
         Task { @MainActor [weak self] in
             let problem = await HostStore.shared.validateAndSave(host, replacing: nil, folder: nil)
             guard let self else { return }
@@ -406,8 +506,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     // MARK: Building blocks
 
     /// Heading, body, an optional group header, a card and a note below it.
-    private func page(heading text: String, body: String, group: String?, card: WelcomeCard,
-                      note: NSTextField) -> NSView {
+    private func page(heading text: String, body: String, group: String?, above: NSView? = nil,
+                      card: WelcomeCard, note: NSTextField) -> NSView {
         let title = heading(text)
         let bodyLabel = NSTextField(wrappingLabelWithString: body)
         bodyLabel.font = .systemFont(ofSize: 13)
@@ -420,6 +520,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             groupLabel = label
             views.append(label)
         }
+        if let above { views.append(above) }
         views += [card, note]
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
@@ -428,7 +529,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         stack.setCustomSpacing(6, after: title)
         stack.setCustomSpacing(16, after: bodyLabel)
         if let groupLabel { stack.setCustomSpacing(6, after: groupLabel) }
-        for view in [bodyLabel, card, note] {
+        if let above { stack.setCustomSpacing(12, after: above) }
+        for view in [bodyLabel, card, note] + [above].compactMap({ $0 }) {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         return stack
@@ -484,6 +586,28 @@ private final class WelcomeDot: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = (isCurrent ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor).cgColor
+    }
+}
+
+/// A sidebar agent dot, in the sidebar's colour for `state`.
+private final class WelcomeStateDot: NSView {
+    private let state: TmuxAgent.State
+    override var wantsUpdateLayer: Bool { true }
+
+    init(state: TmuxAgent.State) {
+        self.state = state
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 3.5
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: 7).isActive = true
+        heightAnchor.constraint(equalToConstant: 7).isActive = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func updateLayer() {
+        layer?.backgroundColor = SidebarAgentRowView.dotColor(state).cgColor
     }
 }
 
@@ -591,6 +715,88 @@ private final class WelcomeCard: NSView {
             line.trailingAnchor.constraint(equalTo: line.superview!.trailingAnchor).isActive = true
         }
         updateColours()
+    }
+}
+
+// MARK: - Host list
+
+/// The hosts found in ~/.ssh/config, in a short scrolling card so a long
+/// config never pushes the form out of the fixed-size window.
+@MainActor
+private final class WelcomeHostList: NSView {
+    private static let rowHeight: CGFloat = 22
+
+    init(names: [String]) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        let rows = NSStackView(views: names.map { name in
+            let icon = NSImageView(image: NSImage(systemSymbolName: "server.rack", accessibilityDescription: nil) ?? NSImage())
+            icon.symbolConfiguration = .init(pointSize: 11, weight: .regular)
+            icon.contentTintColor = .secondaryLabelColor
+            let label = NSTextField(labelWithString: name)
+            label.font = .systemFont(ofSize: 12)
+            label.lineBreakMode = .byTruncatingTail
+            let row = NSStackView(views: [icon, label])
+            row.spacing = 6
+            row.heightAnchor.constraint(equalToConstant: Self.rowHeight).isActive = true
+            return row
+        })
+        rows.orientation = .vertical
+        rows.alignment = .leading
+        rows.spacing = 0
+        rows.edgeInsets = NSEdgeInsets(top: 4, left: 16, bottom: 4, right: 16)
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        let document = FlippedView()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(rows)
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.documentView = document
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scroll)
+        // Past four, half a fifth row shows, so the list reads as scrollable.
+        let height = names.count > 4 ? 4.5 * Self.rowHeight + 4 : CGFloat(names.count) * Self.rowHeight + 8
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: height),
+            scroll.topAnchor.constraint(equalTo: topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            rows.topAnchor.constraint(equalTo: document.topAnchor),
+            rows.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            rows.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            rows.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColours()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateColours()
+    }
+
+    private func updateColours() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        layer?.backgroundColor = (dark
+            ? NSColor.white.withAlphaComponent(0.05)
+            : NSColor.black.withAlphaComponent(0.04)).cgColor
+    }
+
+    private final class FlippedView: NSView {
+        override var isFlipped: Bool { true }
     }
 }
 
@@ -725,25 +931,25 @@ private final class WelcomeAppMock: NSView {
             view.configure(name: name, fontSize: fontSize)
             add(view)
         }
-        func agent(_ session: String, _ index: Int, _ name: String, working: Bool, shown: Bool = false) {
+        func agent(_ session: String, _ index: Int, _ name: String, _ state: TmuxAgent.State, shown: Bool = false) {
             let view = SidebarAgentRowView()
             view.configure(
                 agent: TmuxAgent(sessionName: session, windowIndex: index, paneID: "%\(index)",
-                                 name: name, isTitled: true, isWorking: working),
+                                 name: name, isTitled: true, state: state),
                 isShown: shown, isFocused: false, fontSize: fontSize)
             add(view)
         }
         let heading = SidebarSectionHeadingView(title: String(localized: "Machines"))
         heading.configure(fontSize: fontSize)
         add(heading)
-        machine(.local, agents: 1)
+        machine(.local, agents: 2)
         session("main")
-        agent("main", 1, String(localized: "fix login tests"), working: true, shown: true)
+        agent("main", 1, String(localized: "fix login tests"), .working, shown: true)
+        agent("main", 2, String(localized: "deploy"), .waiting)
         machine(.illustration(label: "devbox"), agents: 2)
         session("api")
-        agent("api", 1, String(localized: "review PR"), working: false)
-        agent("api", 2, String(localized: "update docs"), working: true)
-        machine(.illustration(label: "buildbox"), agents: 3, collapsed: true)
+        agent("api", 1, String(localized: "review PR"), .idle)
+        agent("api", 2, String(localized: "update docs"), .error)
         return rows
     }
 

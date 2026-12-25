@@ -10,6 +10,9 @@ for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bi
   [ -n "$claude_bin" ] && break; [ -x "$c" ] && claude_bin=$c
 done
 [ -n "$claude_bin" ] || { echo "claude-pane-resume: claude not found on PATH" >&2; exec "${SHELL:-bash}"; }
+# `claude agents` comes back as it was. Anything else, such as a prompt the
+# pane started with, gives way to the record below rather than run again.
+[ "$1" = agents ] && exec "$claude_bin" agents
 settings="$HOME/.config/kero/tmux-settings"
 rc=--remote-control
 if [ -f "$settings" ] && ! grep -qx 'remote_control=on' "$settings"; then rc=; fi

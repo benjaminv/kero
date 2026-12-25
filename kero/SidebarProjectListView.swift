@@ -65,6 +65,8 @@ final class SidebarProjectListView: NSScrollView {
     private var connectionObservations: [ObjectIdentifier: AnyCancellable] = [:]
     private var isReloadScheduled = false
     private var draggedProjectID: UUID?
+    /// Where a dragged agent or session will land: a line in the gap.
+    private let dropLine = NSView()
     /// tmux has no order for sessions, so Kero keeps one per machine key
     /// ("" for this Mac). Sessions not in it follow, in tmux's order.
     private var tmuxSessionOrder = UserDefaults.standard.dictionary(forKey: "SidebarTmuxSessionOrder")
@@ -92,6 +94,10 @@ final class SidebarProjectListView: NSScrollView {
         stack.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
         stack.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(stack)
+        dropLine.wantsLayer = true
+        dropLine.layer?.cornerRadius = 1
+        dropLine.isHidden = true
+        document.addSubview(dropLine)
         documentView = document
         NSLayoutConstraint.activate([
             document.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -326,6 +332,9 @@ final class SidebarProjectListView: NSScrollView {
             self?.agentScanner.activate(agent, on: machine)
         }
         row.menuProvider = { [weak self] agent in self?.agentMenu(agent, on: machine) }
+        row.onDragMove = { [weak self] agent, location in
+            self?.showDropLine(self?.agentDrop(agent, on: machine, at: location)?.line)
+        }
         row.onDrop = { [weak self] agent, location in self?.dropAgent(agent, on: machine, at: location) }
         return row
     }
@@ -336,9 +345,21 @@ final class SidebarProjectListView: NSScrollView {
             guard let heading else { return nil }
             return self?.sessionMenu(heading.label.stringValue, on: heading.machine)
         }
+        heading.onDragMove = { [weak self, weak heading] location in
+            guard let self, let heading else { return }
+            self.showDropLine(self.sessionDrop(heading.label.stringValue, on: heading.machine, at: location)?.line)
+        }
         heading.onDrop = { [weak self, weak heading] location in
             guard let heading else { return }
             self?.dropSession(heading.label.stringValue, on: heading.machine, at: location)
+        }
+        heading.onSelect = { [weak self, weak heading] in
+            guard let self, let heading else { return }
+            let session = heading.label.stringValue
+            guard let agent = self.agentScanner.scans[heading.machine.key]?.agents.first(where: {
+                TmuxAgent.userSessionName($0.sessionName) == session
+            }) else { return }
+            self.agentScanner.activate(agent, on: heading.machine)
         }
         return heading
     }
@@ -439,38 +460,167 @@ final class SidebarProjectListView: NSScrollView {
         }
     }
 
-    /// Dropping an agent on another in its session moves its tmux window to
-    /// that place; windows without an agent keep theirs.
-    private func dropAgent(_ agent: TmuxAgent, on machine: SidebarMachine, at windowLocation: NSPoint) {
-        let machineKey = machine.key ?? ""
-        let session = TmuxAgent.userSessionName(agent.sessionName)
-        let target = agentRows.values.first { row in
-            row.machineKey == machineKey && row.convert(row.bounds, to: nil).contains(windowLocation)
-        }?.agent
-        if let target {
-            let targetSession = TmuxAgent.userSessionName(target.sessionName)
-            if targetSession == session {
-                moveAgent(agent, to: target, on: machine)
-            } else {
-                moveAgent(agent, toSession: targetSession, on: machine)
+    /// A session's heading and agent rows, as the sidebar shows them.
+    private struct SessionBlock {
+        let name: String
+        let heading: SidebarTmuxSessionHeadingView
+        var rows: [SidebarAgentRowView]
+        var bottom: NSView { rows.last ?? heading }
+    }
+
+    private func sessionBlocks(on machine: SidebarMachine) -> [SessionBlock] {
+        var blocks: [SessionBlock] = []
+        var inMachine = false
+        for view in stack.arrangedSubviews {
+            switch view {
+            case let header as SidebarMachineHeaderView:
+                if inMachine { return blocks }
+                inMachine = header.machine == machine
+            case let heading as SidebarTmuxSessionHeadingView where inMachine:
+                blocks.append(SessionBlock(name: heading.label.stringValue, heading: heading, rows: []))
+            case let row as SidebarAgentRowView where inMachine && !blocks.isEmpty:
+                blocks[blocks.count - 1].rows.append(row)
+            default:
+                continue
             }
+        }
+        return blocks
+    }
+
+    /// The line for a gap: `y` in the document, indented like the rows.
+    private struct DropLine { let y: CGFloat; let x: CGFloat; let width: CGFloat }
+
+    /// A view's frame in the document, which is flipped like the list.
+    private func rect(_ view: NSView) -> NSRect {
+        documentView?.convert(view.bounds, from: view) ?? view.frame
+    }
+
+    private func line(above view: NSView?, below other: NSView?) -> DropLine? {
+        guard let reference = view ?? other else { return nil }
+        let frame = rect(reference)
+        let y: CGFloat
+        if let view, let other {
+            y = (rect(other).maxY + rect(view).minY) / 2
+        } else if let view {
+            y = rect(view).minY - stack.spacing / 2
+        } else {
+            y = frame.maxY + stack.spacing / 2
+        }
+        let x = frame.minX + SidebarRowMetrics.horizontalPadding + SidebarRowMetrics.rowIndent
+        return DropLine(y: y, x: x, width: frame.maxX - SidebarRowMetrics.horizontalPadding - x)
+    }
+
+    private func showDropLine(_ line: DropLine?) {
+        guard let line else {
+            dropLine.isHidden = true
             return
         }
-        // Onto another session's heading: the window joins that session.
-        let heading = tmuxSessionHeadings.values.first { heading in
-            heading.machine == machine && heading.convert(heading.bounds, to: nil).contains(windowLocation)
-        }?.label.stringValue
-        if let heading, heading != session { moveAgent(agent, toSession: heading, on: machine) }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            dropLine.layer?.backgroundColor = Theme.accent.cgColor
+        }
+        dropLine.frame = NSRect(x: line.x, y: line.y - 1, width: line.width, height: 2)
+        dropLine.isHidden = false
+    }
+
+    /// Where a dragged agent lands: in its own session, the gap nearest the
+    /// pointer; over another session, that session's end, since a window
+    /// that joins a session goes last. Nil when the drop changes nothing.
+    private func agentDrop(_ agent: TmuxAgent, on machine: SidebarMachine, at windowLocation: NSPoint)
+        -> (line: DropLine?, perform: () -> Void)? {
+        guard let document = documentView else { return nil }
+        let y = document.convert(windowLocation, from: nil).y
+        let blocks = sessionBlocks(on: machine)
+        guard let first = blocks.first, let last = blocks.last,
+              y >= rect(first.heading).minY - 8, y <= rect(last.bottom).maxY + 12
+        else { return nil }
+        let own = TmuxAgent.userSessionName(agent.sessionName)
+        // The block under the pointer, or the last one above it.
+        guard let block = blocks.last(where: { self.rect($0.heading).minY <= y }) ?? blocks.first else { return nil }
+        if block.name != own {
+            let name = block.name
+            return (line(above: nil, below: block.bottom), { [weak self] in
+                self?.moveAgent(agent, toSession: name, on: machine)
+            })
+        }
+        // Gaps run between rows; the pointer picks the nearest one.
+        let rows = block.rows
+        guard !rows.isEmpty else { return nil }
+        var gap = rows.count
+        for (index, row) in rows.enumerated() where y < rect(row).midY {
+            gap = index
+            break
+        }
+        var windows: [Int] = []
+        for row in rows {
+            if let window = row.agent?.windowIndex, !windows.contains(window) { windows.append(window) }
+        }
+        guard let from = windows.firstIndex(of: agent.windowIndex) else { return nil }
+        // The gap in window terms: before the window of the row below it.
+        var slot = gap < rows.count
+            ? windows.firstIndex(of: rows[gap].agent?.windowIndex ?? -1) ?? windows.count
+            : windows.count
+        if slot > from { slot -= 1 }
+        guard slot != from else { return nil }
+        let target = windows[slot]
+        let above = gap < rows.count ? rows[gap] : nil
+        let below = gap > 0 ? rows[gap - 1] : block.heading
+        return (line(above: above, below: below), { [weak self] in
+            self?.moveAgent(agent, toWindow: target, on: machine)
+        })
+    }
+
+    private func dropAgent(_ agent: TmuxAgent, on machine: SidebarMachine, at windowLocation: NSPoint) {
+        showDropLine(nil)
+        agentDrop(agent, on: machine, at: windowLocation)?.perform()
+    }
+
+    /// Where a dragged session lands: before or after the session block
+    /// under the pointer, by which half of it the pointer is in.
+    private func sessionDrop(_ name: String, on machine: SidebarMachine, at windowLocation: NSPoint)
+        -> (line: DropLine?, perform: () -> Void)? {
+        guard let document = documentView else { return nil }
+        let y = document.convert(windowLocation, from: nil).y
+        let blocks = sessionBlocks(on: machine)
+        guard let first = blocks.first, let last = blocks.last,
+              y >= rect(first.heading).minY - 8, y <= rect(last.bottom).maxY + 12,
+              let from = blocks.firstIndex(where: { $0.name == name })
+        else { return nil }
+        let index = blocks.lastIndex(where: { self.rect($0.heading).minY <= y }) ?? 0
+        let block = blocks[index]
+        let after = y > (rect(block.heading).minY + rect(block.bottom).maxY) / 2
+        var slot = index + (after ? 1 : 0)
+        if slot > from { slot -= 1 }
+        guard slot != from else { return nil }
+        let line = after
+            ? line(above: blocks.indices.contains(index + 1) ? blocks[index + 1].heading : nil, below: block.bottom)
+            : line(above: block.heading, below: index > 0 ? blocks[index - 1].bottom : nil)
+        let names = blocks.map(\.name)
+        return (line, { [weak self] in
+            var order = names
+            order.remove(at: from)
+            order.insert(name, at: slot)
+            self?.storeSessionOrder(order, machineKey: machine.key ?? "")
+        })
+    }
+
+    private func dropSession(_ name: String, on machine: SidebarMachine, at windowLocation: NSPoint) {
+        showDropLine(nil)
+        sessionDrop(name, on: machine, at: windowLocation)?.perform()
     }
 
     func moveAgent(_ agent: TmuxAgent, to target: TmuxAgent, on machine: SidebarMachine) {
+        moveAgent(agent, toWindow: target.windowIndex, on: machine)
+    }
+
+    /// Puts the agent's window where window `target` is in its session.
+    func moveAgent(_ agent: TmuxAgent, toWindow target: Int, on machine: SidebarMachine) {
         let session = TmuxAgent.userSessionName(agent.sessionName)
         var windows: [Int] = []
         for other in agentScanner.scans[machine.key]?.agents ?? []
         where TmuxAgent.userSessionName(other.sessionName) == session && !windows.contains(other.windowIndex) {
             windows.append(other.windowIndex)
         }
-        guard let move = TmuxEdit.move(agent.windowIndex, to: target.windowIndex, among: windows.sorted()) else { return }
+        guard let move = TmuxEdit.move(agent.windowIndex, to: target, among: windows.sorted()) else { return }
         Task { [weak self] in
             guard let self else { return }
             if let problem = await self.agentScanner.runEdit(
@@ -481,14 +631,6 @@ final class SidebarProjectListView: NSScrollView {
                 self.showProblem(problem)
             }
         }
-    }
-
-    private func dropSession(_ name: String, on machine: SidebarMachine, at windowLocation: NSPoint) {
-        let target = tmuxSessionHeadings.values.first { heading in
-            heading.machine == machine && heading.convert(heading.bounds, to: nil).contains(windowLocation)
-        }?.label.stringValue
-        guard let target else { return }
-        moveSession(name, to: target, on: machine)
     }
 
     func moveSession(_ name: String, to target: String, on machine: SidebarMachine) {
@@ -1621,6 +1763,10 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 final class SidebarTmuxSessionHeadingView: NSView {
     var menuProvider: (() -> NSMenu?)?
     var onDrop: ((NSPoint) -> Void)?
+    /// A click without a drag: shows the session's first agent.
+    var onSelect: (() -> Void)?
+    /// Each move while dragging, for the drop line.
+    var onDragMove: ((NSPoint) -> Void)?
     var machine: SidebarMachine = .local
     fileprivate let label = NSTextField(labelWithString: "")
     private var fontSize: Double = 0
@@ -1682,11 +1828,15 @@ final class SidebarTmuxSessionHeadingView: NSView {
         didDrag = true
         alphaValue = 0.5
         NSCursor.closedHand.set()
+        onDragMove?(location)
     }
 
     override func mouseUp(with event: NSEvent) {
         defer { mouseDownLocation = nil }
-        guard didDrag else { return }
+        guard didDrag else {
+            if mouseDownLocation != nil { onSelect?() }
+            return
+        }
         alphaValue = 1
         NSCursor.arrow.set()
         onDrop?(event.locationInWindow)
@@ -1697,10 +1847,22 @@ final class SidebarTmuxSessionHeadingView: NSView {
 /// session name. Highlighted while a Kero terminal is showing it. Clicking
 /// shows it in the Kero terminal attached to that tmux server.
 final class SidebarAgentRowView: NSView {
+    /// Blue working, amber waiting for the user, red error, grey idle.
+    static func dotColor(_ state: TmuxAgent.State) -> NSColor {
+        switch state {
+        case .working: Theme.accent
+        case .waiting: .systemOrange
+        case .error: .systemRed
+        case .idle: .tertiaryLabelColor
+        }
+    }
+
     var onSelect: ((TmuxAgent) -> Void)?
     var menuProvider: ((TmuxAgent) -> NSMenu?)?
     /// Dropped where the pointer was released, in window coordinates.
     var onDrop: ((TmuxAgent, NSPoint) -> Void)?
+    /// Each move while dragging, for the drop line.
+    var onDragMove: ((TmuxAgent, NSPoint) -> Void)?
     var machineKey = ""
     private var mouseDownLocation: NSPoint?
     private var didDrag = false
@@ -1763,9 +1925,16 @@ final class SidebarAgentRowView: NSView {
         }
         nameLabel.stringValue = agent.name
         nameLabel.textColor = isShown ? .labelColor : .secondaryLabelColor
-        toolTip = agent.isWorking
-            ? String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
-            : agent.name
+        switch agent.state {
+        case .working:
+            toolTip = String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
+        case .waiting:
+            toolTip = String(localized: "\(agent.name) is waiting for you", comment: "Tooltip on a sidebar tmux agent row whose Claude asked for permission or asked a question.")
+        case .error:
+            toolTip = String(localized: "\(agent.name) stopped on an error", comment: "Tooltip on a sidebar tmux agent row whose last turn ended on an API error.")
+        case .idle:
+            toolTip = agent.name
+        }
         setAccessibilityLabel(agent.name)
         updateColors()
     }
@@ -1776,10 +1945,9 @@ final class SidebarAgentRowView: NSView {
     }
 
     private func updateColors() {
-        let working = agent?.isWorking ?? false
         let alpha: CGFloat = isFocused ? 0.09 : isShown ? 0.05 : (isHovering ? 0.04 : 0)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            dot.layer?.backgroundColor = (working ? Theme.accent : NSColor.tertiaryLabelColor).cgColor
+            dot.layer?.backgroundColor = Self.dotColor(agent?.state ?? .idle).cgColor
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
             // The focused pane's ring, as on the selected project row.
             layer?.borderColor = isFocused ? Theme.accent.withAlphaComponent(0.85).cgColor : nil
@@ -1822,6 +1990,7 @@ final class SidebarAgentRowView: NSView {
         didDrag = true
         alphaValue = 0.5
         NSCursor.closedHand.set()
+        if let agent { onDragMove?(agent, location) }
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -2087,6 +2256,29 @@ extension SidebarProjectListView {
         return true
     }
 
+    /// Drags the agent or session `title` to a point in the row `target`
+    /// (`fraction` 0 top, 1 bottom); drops only when `drop` is true.
+    func debugDrag(kind: String, title: String, target: String, fraction: Double, drop: Bool) -> Bool {
+        let views = stack.arrangedSubviews
+        func titleOf(_ view: NSView) -> String? {
+            (view as? SidebarAgentRowView)?.nameLabel.stringValue
+                ?? (view as? SidebarTmuxSessionHeadingView)?.label.stringValue
+        }
+        guard let targetView = views.first(where: { titleOf($0) == target }) else { return false }
+        let frame = targetView.convert(targetView.bounds, to: nil)
+        let point = NSPoint(x: frame.midX, y: frame.maxY - frame.height * fraction)
+        if kind == "session" {
+            guard let heading = views.compactMap({ $0 as? SidebarTmuxSessionHeadingView })
+                .first(where: { $0.label.stringValue == title }) else { return false }
+            drop ? heading.onDrop?(point) : heading.onDragMove?(point)
+        } else {
+            guard let row = views.compactMap({ $0 as? SidebarAgentRowView })
+                .first(where: { $0.nameLabel.stringValue == title }), let agent = row.agent else { return false }
+            drop ? row.onDrop?(agent, point) : row.onDragMove?(agent, point)
+        }
+        return true
+    }
+
     /// Runs what a click on the `index`th row of `kind` titled `title` runs.
     /// `action` picks a header's chevron ("toggle") or + ("new").
     func debugPress(kind: String?, title: String, index: Int, action: String?) -> Bool {
@@ -2099,6 +2291,8 @@ extension SidebarProjectListView {
                 if header.label.stringValue == title { matches.append(header) }
             case let row as SidebarAgentRowView where kind == nil || kind == "agent":
                 if row.nameLabel.stringValue == title { matches.append(row) }
+            case let heading as SidebarTmuxSessionHeadingView where kind == nil || kind == "session":
+                if heading.label.stringValue == title { matches.append(heading) }
             default:
                 continue
             }
@@ -2120,6 +2314,8 @@ extension SidebarProjectListView {
         case let row as SidebarAgentRowView:
             guard let agent = row.agent else { return false }
             row.onSelect?(agent)
+        case let heading as SidebarTmuxSessionHeadingView:
+            heading.onSelect?()
         default:
             return false
         }

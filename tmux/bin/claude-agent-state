@@ -1,0 +1,40 @@
+#!/bin/sh
+# Claude Code hook: mark this tmux pane's agent as waiting for the user or
+# stopped on an error, for Lys's sidebar dots (@lys_agent_state). Every other
+# event clears the mark, so a stale one never outlives the moment.
+[ -n "$TMUX_PANE" ] || exit 0
+# Background agents (claude --bg) inherit TMUX_PANE from the pane that started
+# them but run on their own pty; only the pane's own Claude may mark it.
+# Hooks run through a shell with no terminal, so the tty is the nearest
+# ancestor's that has one: the pane's Claude, or none for a background agent.
+pane_tty=$(tmux display -p -t "$TMUX_PANE" '#{pane_tty}' 2>/dev/null) || exit 0
+own_tty= pid=$PPID n=0
+while [ -n "$pid" ] && [ "$pid" -gt 1 ] && [ $n -lt 8 ]; do
+  t=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+  case "$t" in ""|"?"|"??") pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' '); n=$((n + 1)) ;; *) own_tty=$t; break ;; esac
+done
+[ -n "$own_tty" ] || exit 0
+case "$pane_tty" in */"$own_tty") ;; *) exit 0 ;; esac
+input=$(cat)
+event=$(printf '%s' "$input" | jq -r '.hook_event_name // empty' 2>/dev/null)
+state=
+case "$event" in
+  PermissionRequest) state=waiting ;;
+  PreToolUse)
+    # Questions and plan approval wait on the user like a permission prompt.
+    case "$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" in
+      AskUserQuestion|ExitPlanMode) state=waiting ;;
+    esac ;;
+  Notification)
+    case "$(printf '%s' "$input" | jq -r '.notification_type // empty' 2>/dev/null)" in
+      permission_prompt|elicitation_dialog) state=waiting ;;
+      *) exit 0 ;;
+    esac ;;
+  StopFailure) state=error ;;
+esac
+if [ -n "$state" ]; then
+  tmux set -p -t "$TMUX_PANE" @lys_agent_state "$state" 2>/dev/null
+else
+  tmux set -pu -t "$TMUX_PANE" @lys_agent_state 2>/dev/null
+fi
+exit 0
