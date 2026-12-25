@@ -22,6 +22,8 @@ struct TmuxAgent: Hashable {
     /// prints nothing while it waits. Its title keeps `✳` either way in
     /// current releases; older ones put the spinner in the title.
     let isWorking: Bool
+    /// The pane's current folder.
+    var folder: String = ""
 
     /// How recent the window's last output must be for its agent to count as
     /// working. Typing into an idle agent also counts, briefly.
@@ -31,7 +33,7 @@ struct TmuxAgent: Hashable {
     /// or Claude's titles, unlike spaces and colons.
     static let listFormat = [
         "#{session_name}", "#{window_index}", "#{pane_id}",
-        "#{pane_current_command}", "#{window_activity}", "#{pane_title}",
+        "#{pane_current_command}", "#{window_activity}", "#{pane_current_path}", "#{pane_title}",
     ].joined(separator: "\t")
 
     /// `now` is the machine's own clock, as window_activity uses it.
@@ -43,12 +45,12 @@ struct TmuxAgent: Hashable {
         let ordered = lines.filter { !isKeroSession(String($0.prefix { $0 != "\t" })) }
             + lines.filter { isKeroSession(String($0.prefix { $0 != "\t" })) }
         return ordered.compactMap { line -> TmuxAgent? in
-            let fields = line.split(separator: "\t", maxSplits: 5, omittingEmptySubsequences: false)
-            guard fields.count == 6, let window = Int(fields[1]),
+            let fields = line.split(separator: "\t", maxSplits: 6, omittingEmptySubsequences: false)
+            guard fields.count == 7, let window = Int(fields[1]),
                   isClaude(command: String(fields[3]))
             else { return nil }
             guard seen.insert(String(fields[2])).inserted else { return nil }
-            let title = String(fields[5])
+            let title = String(fields[6])
             let titleName = displayName(title: title, fallback: "")
             let lastOutput = TimeInterval(fields[4]) ?? 0
             let spinner = title.unicodeScalars.first.map { (0x2800...0x28FF).contains($0.value) } ?? false
@@ -58,7 +60,8 @@ struct TmuxAgent: Hashable {
                 paneID: String(fields[2]),
                 name: titleName.isEmpty ? String(fields[0]) : titleName,
                 isTitled: !titleName.isEmpty,
-                isWorking: spinner || now - lastOutput <= workingWindow
+                isWorking: spinner || now - lastOutput <= workingWindow,
+                folder: String(fields[5])
             )
         }
     }
@@ -224,6 +227,11 @@ final class TmuxAgentScanner: ObservableObject {
     /// Each pane's last titled name, by machine key and pane id, kept while
     /// the pane lives so a restarted agent keeps its name.
     private var lastNames: [String?: [String: String]] = [:]
+    /// Counts finished edits by machine key. A scan that started before an
+    /// edit ended is dropped, since it may show tmux from before the edit.
+    private var editGenerations: [String?: Int] = [:]
+    /// The edit generation each stored scan started in.
+    private var scanGenerations: [String?: Int] = [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -267,11 +275,17 @@ final class TmuxAgentScanner: ObservableObject {
         let machines = tick % 2 == 1 ? [SidebarMachine.local] + remotes : [.local]
         for machine in machines where !Self.pausedMachineKeys.contains(machine.key) {
             guard inFlight.insert(machine.key).inserted else { continue }
+            let generation = editGenerations[machine.key, default: 0]
             Task { [weak self] in
                 guard let self else { return }
                 let scan = await self.scan(machine)
                 self.inFlight.remove(machine.key)
+                guard generation == self.editGenerations[machine.key, default: 0] else {
+                    self.refresh()
+                    return
+                }
                 self.store(scan, for: machine)
+                self.scanGenerations[machine.key] = generation
             }
         }
     }
@@ -421,8 +435,23 @@ final class TmuxAgentScanner: ObservableObject {
     func activate(_ agent: TmuxAgent, on machine: SidebarMachine) {
         Task { [weak self] in
             guard let self else { return }
-            let scan = await self.scan(machine)
-            self.store(scan, for: machine)
+            // The last scan answers at once; a new one, a remote round trip,
+            // only when it lacks the pane or a Kero terminal to show it in.
+            // A scan from before an edit has the old window indices.
+            let generation = self.editGenerations[machine.key, default: 0]
+            var scan = self.scans[machine.key]
+            if self.scanGenerations[machine.key] != generation
+                || scan?.agents.contains(where: { $0.paneID == agent.paneID }) != true
+                || self.keroClients(on: machine, in: scan).isEmpty {
+                scan = await self.scan(machine)
+                self.store(scan, for: machine)
+                self.scanGenerations[machine.key] = generation
+            }
+            // The row may be older than the scan: the window may have moved.
+            guard let agent = scan?.agents.first(where: { $0.paneID == agent.paneID }) else {
+                NSSound.beep()
+                return
+            }
             let clients = self.keroClients(on: machine, in: scan)
             let chosen = clients.first { $0.project.id == self.manager.selectedProjectID }
                 ?? clients.first
@@ -448,17 +477,19 @@ final class TmuxAgentScanner: ObservableObject {
     nonisolated static func showCommands(
         _ agent: TmuxAgent, in client: TmuxScan.Client, removing stale: [String]
     ) -> [String] {
-        var commands: [[String]]
+        // tmux stops at a failed command. Without this, new-session -t on a
+        // session killed since the scan makes a new, empty group of that name.
+        var commands: [[String]] = [["has-session", "-t", "=\(agent.sessionName)"]]
         if client.sessionAttached == 1,
            TmuxAgent.isKeroSession(client.sessionName, linkedTo: agent.sessionName) {
-            commands = [["select-window", "-t", "=\(client.sessionName):\(agent.windowIndex)"]]
+            commands.append(["select-window", "-t", "=\(client.sessionName):\(agent.windowIndex)"])
         } else {
             let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
             // destroy-unattached deletes a session no client shows at once,
             // so it is set only after the client has moved over. keep-group
             // (tmux 3.4) keeps it while it is the last session holding the
             // windows; older tmux rejects it after the switch has happened.
-            commands = [
+            commands += [
                 ["new-session", "-d", "-t", "=\(agent.sessionName)", "-s", linked],
                 ["select-window", "-t", "=\(linked):\(agent.windowIndex)"],
                 ["switch-client", "-c", client.tty, "-t", "=\(linked)"],
@@ -516,12 +547,27 @@ final class TmuxAgentScanner: ObservableObject {
 
     // MARK: Editing
 
+    struct EditResult {
+        let succeeded: Bool
+        /// What went wrong, or what to know.
+        let message: String?
+        /// The script's exit status; nil when it never ran.
+        var status: Int32? = nil
+        /// Lines the script printed besides `ok`.
+        var lines: [String] = []
+
+        /// The value of a `key=value` line.
+        func value(_ key: String) -> String? {
+            lines.first { $0.hasPrefix(key + "=") }.map { String($0.dropFirst(key.count + 1)) }
+        }
+    }
+
     /// Runs one of `TmuxEdit`'s scripts on `machine`, with its scan paused,
-    /// then rescans. `message` says what went wrong, or what to know.
-    func runEdit(_ script: String, _ arguments: [String], on machine: SidebarMachine) async
-        -> (succeeded: Bool, message: String?) {
+    /// then rescans.
+    /// `isEdit` false: a read that changes nothing, so the scan runs on.
+    func runEdit(_ script: String, _ arguments: [String], on machine: SidebarMachine, isEdit: Bool = true) async -> EditResult {
         let command = TmuxEdit.command(script, arguments)
-        Self.pause(machine.key)
+        if isEdit { Self.pause(machine.key) }
         let result: (status: Int32, stdout: Data, stderr: Data)?
         var failure: String?
         if machine.isLocal {
@@ -536,19 +582,31 @@ final class TmuxAgentScanner: ObservableObject {
         } else {
             result = nil
         }
-        Self.resume(machine.key)
-        refresh()
+        if isEdit {
+            Self.resume(machine.key)
+            editGenerations[machine.key, default: 0] += 1
+            refresh()
+        }
         guard let result else {
-            return (false, failure ?? String(localized: "Kero is not connected to \(machine.label)."))
+            return EditResult(succeeded: false, message: failure ?? String(localized: "Kero is not connected to \(machine.label)."))
         }
         let stdout = String(data: result.stdout, encoding: .utf8) ?? ""
-        if result.status == 0, stdout.split(whereSeparator: \.isNewline).contains("ok") {
-            return (true, stdout.contains("saved=failed")
-                ? String(localized: "Done, but tmux-resurrect could not save. The next automatic save picks up the change.")
-                : nil)
+        let lines = stdout.split(whereSeparator: \.isNewline).map(String.init)
+        if result.status == 0, lines.contains("ok") {
+            return EditResult(
+                succeeded: true,
+                message: lines.contains("saved=failed")
+                    ? String(localized: "Done, but tmux-resurrect could not save. The next automatic save picks up the change.")
+                    : nil,
+                status: 0, lines: lines.filter { $0 != "ok" }
+            )
         }
         let stderr = (String(data: result.stderr, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (false, stderr.isEmpty ? String(localized: "tmux did not make the change (exit \(result.status)).") : stderr)
+        return EditResult(
+            succeeded: false,
+            message: stderr.isEmpty ? String(localized: "tmux did not make the change (exit \(result.status)).") : stderr,
+            status: result.status, lines: lines
+        )
     }
 
     nonisolated private static func runLocalShell(_ command: String) -> (status: Int32, stdout: Data, stderr: Data)? {
@@ -619,12 +677,12 @@ extension TmuxScan {
     static func runSelfCheck() {
         let sample = [
             "T\t1000",
-            "P\tcto-kero-ab12\t1\t%0\t2.1.329\t900\t✳ cto-m3",
-            "P\tcto\t1\t%0\t2.1.329\t900\t✳ cto-m3",
-            "P\tcto\t2\t%1\tclaude\t900\t⠂ contextman-builder",
-            "P\tcto\t3\t%3\tclaude\t998\t✳ kero-builder",
-            "P\tdc\t1\t%2\tzsh\t1000\tbenhu@pi:~",
-            "P\tgrouped\t1\t%1\tclaude\t900\t⠂ contextman-builder",
+            "P\tcto-kero-ab12\t1\t%0\t2.1.329\t900\t/w\t✳ cto-m3",
+            "P\tcto\t1\t%0\t2.1.329\t900\t/w\t✳ cto-m3",
+            "P\tcto\t2\t%1\tclaude\t900\t/w\t⠂ contextman-builder",
+            "P\tcto\t3\t%3\tclaude\t998\t/w\t✳ kero-builder",
+            "P\tdc\t1\t%2\tzsh\t1000\t/w\tbenhu@pi:~",
+            "P\tgrouped\t1\t%1\tclaude\t900\t/w\t⠂ contextman-builder",
             "C\t812\t-\t/dev/ttys004\t%1\t2\tcto",
             "C\t900\t899\t/dev/pts/3\t%0\t1\tcto-kero-ab12",
             "K\t1\tcto\tcto-kero-ab12",
@@ -645,12 +703,12 @@ extension TmuxScan {
         let agent = scan.agents[2]
         precondition(
             TmuxAgentScanner.showCommands(agent, in: scan.clients[1], removing: [])
-                == ["select-window", "-t", "=cto-kero-ab12:3", ";", "select-pane", "-t", "%3"],
+                == ["has-session", "-t", "=cto", ";", "select-window", "-t", "=cto-kero-ab12:3", ";", "select-pane", "-t", "%3"],
             "switch inside own linked session"
         )
         let moved = TmuxAgentScanner.showCommands(agent, in: scan.clients[0], removing: ["dc-kero-0f0f"])
         precondition(
-            moved.first == "new-session" && moved.contains("/dev/ttys004")
+            moved.first == "has-session" && moved[4] == "new-session" && moved.contains("/dev/ttys004")
                 && !moved.contains("=cto:3") && moved.suffix(3) == ["kill-session", "-t", "=dc-kero-0f0f"],
             "shared session moves to a new linked one"
         )
@@ -660,7 +718,7 @@ extension TmuxScan {
             && TmuxAgent.linkedSessionName(for: "board-kero-aed4-kero-ffc4").count == "board-kero-0000".count, "no nested names")
         precondition(scan.shellTTYs[899] == "/dev/pts/3", "shells")
         precondition(TmuxAgent.displayName(title: "", fallback: "cto") == "cto", "fallback")
-        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t\nP\tSupport\t7\t%8\tclaude\t1\t")
+        var restarted: TmuxScan? = parse("P\tSupport\t6\t%9\tclaude\t1\t/w\t\nP\tSupport\t7\t%8\tclaude\t1\t/w\t")
         let untitled = restarted
         precondition(restarted?.agents.map(\.name) == ["Support", "Support"], "untitled falls back")
         var kept = TmuxAgentScanner.carryNames(&restarted, remembered: ["%9": "ap #1035", "%5": "gone"])

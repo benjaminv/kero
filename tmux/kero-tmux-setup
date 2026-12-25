@@ -61,7 +61,7 @@ SOURCE_LINE='source-file ~/.config/kero/tmux.conf'
 LOCAL_LINE='source-file -q ~/.tmux.local.conf'
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 BIN="$HOME/.local/bin"
-SCRIPTS="claude-pane-record claude-pane-resume tmux-resurrect-save"
+SCRIPTS="claude-pane-record claude-pane-resume claude-pane-rekey tmux-resurrect-save"
 os=$(uname -s)
 stamp=$(date +%Y%m%d-%H%M%S)
 
