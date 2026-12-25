@@ -40,8 +40,12 @@ enum LysWelcome {
 // MARK: - Window
 
 @MainActor
-private final class LysWelcomeWindowController: NSWindowController, NSWindowDelegate {
+private final class LysWelcomeWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
     private enum Step: Int, CaseIterable { case sidebar, skill, host }
+
+    /// Every step shares one size, so the footer never moves.
+    private static let contentSize = NSSize(width: 720, height: 380)
+    private static let inset: CGFloat = 32
 
     private var step: Step = .sidebar
     private let content = NSView()
@@ -49,9 +53,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     private let backButton = NSButton()
     private let secondaryButton = NSButton()
     private let primaryButton = NSButton()
-    private let skipButton = NSButton()
 
-    private var skillPanel: WelcomePanel?
+    private var skillCard: WelcomeCard?
     private var skillMessage = NSTextField(wrappingLabelWithString: "")
     private var hostAddressField = NSTextField()
     private var hostNameField = NSTextField()
@@ -61,15 +64,12 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            contentRect: NSRect(origin: .zero, size: Self.contentSize),
+            styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false)
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
         window.title = String(localized: "Welcome to Lys")
         window.isReleasedWhenClosed = false
-        window.isMovableByWindowBackground = true
         window.standardWindowButton(.miniaturizeButton)?.isHidden = true
         window.standardWindowButton(.zoomButton)?.isHidden = true
         super.init(window: window)
@@ -94,42 +94,37 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         for _ in Step.allCases {
             let dot = WelcomeDot()
             dot.translatesAutoresizingMaskIntoConstraints = false
-            dot.widthAnchor.constraint(equalToConstant: 7).isActive = true
-            dot.heightAnchor.constraint(equalToConstant: 7).isActive = true
+            dot.widthAnchor.constraint(equalToConstant: 6).isActive = true
+            dot.heightAnchor.constraint(equalToConstant: 6).isActive = true
             dots.addArrangedSubview(dot)
         }
 
-        configure(skipButton, title: String(localized: "Skip setup"), action: #selector(skip))
-        skipButton.isBordered = false
-        skipButton.contentTintColor = .secondaryLabelColor
         configure(backButton, title: String(localized: "Back"), action: #selector(back))
         configure(secondaryButton, title: "", action: #selector(secondary))
         configure(primaryButton, title: "", action: #selector(primary))
-        primaryButton.keyEquivalent = "\r"
 
-        let footer = NSStackView(views: [dots, skipButton, NSView(), backButton, secondaryButton, primaryButton])
+        let footer = NSStackView(views: [dots, NSView(), backButton, secondaryButton, primaryButton])
         footer.orientation = .horizontal
-        footer.spacing = 10
+        footer.spacing = 8
         footer.alignment = .centerY
-        footer.setCustomSpacing(18, after: dots)
         footer.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(footer)
 
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: root.topAnchor, constant: 44),
-            content.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 40),
-            content.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -40),
-            content.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -20),
-            footer.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
-            footer.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
-            footer.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -18),
+            content.topAnchor.constraint(equalTo: root.topAnchor, constant: 24),
+            content.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: Self.inset),
+            content.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -Self.inset),
+            content.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -52),
+            footer.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: Self.inset),
+            footer.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -Self.inset + 12),
+            footer.centerYAnchor.constraint(equalTo: root.bottomAnchor, constant: -28),
         ])
     }
 
     private func configure(_ button: NSButton, title: String, action: Selector) {
         button.title = title
-        button.bezelStyle = .rounded
-        button.controlSize = .large
+        button.bezelStyle = .push
+        button.controlSize = .regular
         button.target = self
         button.action = action
     }
@@ -147,15 +142,17 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         }
         page.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(page)
-        NSLayoutConstraint.activate([
-            page.topAnchor.constraint(equalTo: content.topAnchor),
+        var constraints = [
             page.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            page.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor),
-        ])
-        // Rows laid out before the page joined the window miss their padding.
-        if step == .skill { refreshSkillRows() }
+        ]
+        // The drawing sits centred; text steps start at the same top edge.
+        constraints.append(step == .sidebar
+            ? page.centerYAnchor.constraint(equalTo: content.centerYAnchor)
+            : page.topAnchor.constraint(equalTo: content.topAnchor))
+        NSLayoutConstraint.activate(constraints)
         updateFooter()
+        if step == .host { window?.makeFirstResponder(hostAddressField) }
     }
 
     private func updateFooter() {
@@ -163,7 +160,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             (dot as? WelcomeDot)?.isCurrent = index == step.rawValue
         }
         backButton.isHidden = step == .sidebar
-        skipButton.isHidden = step == .host && hostAdded
+        secondaryButton.keyEquivalent = ""
+        primaryButton.keyEquivalent = "\r"
         switch step {
         case .sidebar:
             secondaryButton.isHidden = true
@@ -171,54 +169,94 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         case .skill:
             let installed = AppSettings.shared.aiEnabled
             secondaryButton.isHidden = installed
-            secondaryButton.title = String(localized: "Not now")
+            secondaryButton.title = String(localized: "Not Now")
             primaryButton.title = installed ? String(localized: "Continue") : String(localized: "Install")
         case .host:
+            let hasAddress = !hostAddressField.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
             secondaryButton.isHidden = hostAdded
-            secondaryButton.title = String(localized: "Skip for now")
-            primaryButton.title = hostAdded
-                ? String(localized: "Start using Lys") : String(localized: "Add host")
+            secondaryButton.title = String(localized: "Add Host")
+            secondaryButton.isEnabled = hasAddress && !isWorking
+            primaryButton.title = String(localized: "Done")
+            // Return adds the host once there is an address to add.
+            if hasAddress && !hostAdded {
+                primaryButton.keyEquivalent = ""
+                secondaryButton.keyEquivalent = "\r"
+            }
         }
         primaryButton.isEnabled = !isWorking
     }
 
+    func controlTextDidChange(_ obj: Notification) {
+        if step == .host { updateFooter() }
+    }
+
+    // MARK: Pages
+
     private func sidebarPage() -> NSView {
-        // Drawing on the left, text on the right.
-        let illustration = WelcomeSidebarIllustration()
-        illustration.widthAnchor.constraint(equalToConstant: 250).isActive = true
-        let text = page(
-            heading: String(localized: "Every host in one sidebar"),
-            body: [
-                String(localized: "Lys lists this Mac and each host you reach over ssh. Under each host are its tmux sessions, and the Claude agents running in them. A blue dot means an agent is working."),
-                String(localized: "Sessions keep running when you close Lys, and come back after a restart. Right-click a host, session or agent for New Claude Agent, Move to Session, Close Window and more."),
-            ],
-            textWidth: 282)
-        // The column must be as wide as the labels wrap to, or lines are cut.
-        text.widthAnchor.constraint(equalToConstant: 282).isActive = true
-        let row = NSStackView(views: [illustration, text])
+        let mock = WelcomeAppMock()
+        let title = heading(String(localized: "All your hosts in one sidebar"))
+        title.preferredMaxLayoutWidth = 268
+        title.maximumNumberOfLines = 2
+        let points: [(String, String, String)] = [
+            ("server.rack", String(localized: "Every host, with its tmux sessions"),
+             String(localized: "This Mac, and each ssh host once a terminal is open on it.")),
+            ("terminal", String(localized: "Agents under their session"),
+             String(localized: "A blue dot means the agent is working.")),
+            ("arrow.clockwise", String(localized: "Sessions outlive Lys"),
+             String(localized: "They keep running when Lys closes, and after a restart.")),
+        ]
+        var views: [NSView] = [title]
+        for (symbol, line, detail) in points {
+            let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+            icon.symbolConfiguration = .init(pointSize: 16, weight: .regular)
+            icon.contentTintColor = .secondaryLabelColor
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
+            let main = NSTextField(labelWithString: line)
+            main.font = .systemFont(ofSize: 13, weight: .medium)
+            let sub = NSTextField(wrappingLabelWithString: detail)
+            sub.font = .systemFont(ofSize: 11)
+            sub.textColor = .secondaryLabelColor
+            sub.preferredMaxLayoutWidth = 234
+            let text = NSStackView(views: [main, sub])
+            text.orientation = .vertical
+            text.alignment = .leading
+            text.spacing = 2
+            let row = NSStackView(views: [icon, text])
+            row.orientation = .horizontal
+            row.alignment = .top
+            row.spacing = 10
+            views.append(row)
+        }
+        let text = NSStackView(views: views)
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 14
+        text.setCustomSpacing(18, after: title)
+        text.widthAnchor.constraint(equalToConstant: 268).isActive = true
+        let row = NSStackView(views: [mock, text])
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 28
-        row.edgeInsets = NSEdgeInsets(top: 36, left: 0, bottom: 0, right: 0)
         return row
     }
 
     private func skillPage() -> NSView {
-        let panel = WelcomePanel(title: String(localized: "Lys adds"))
-        skillPanel = panel
+        let card = WelcomeCard()
+        skillCard = card
         refreshSkillRows()
-        skillMessage = NSTextField(wrappingLabelWithString: String(
+        skillMessage = note(String(
             localized: "Nothing else changes. Turn it off any time with the AI setting in Settings."))
-        skillMessage.font = .systemFont(ofSize: 12)
-        skillMessage.textColor = .secondaryLabelColor
         return page(
             heading: String(localized: "Let your agents use Lys"),
-            body: [String(localized: "The Lys skill teaches coding agents such as Claude Code and Codex to open panes, start other agents, wait for them and read their results.")],
-            bottom: [panel, skillMessage])
+            body: String(localized: "The Lys skill teaches coding agents such as Claude Code and Codex to open panes, start other agents, wait for them and read their results."),
+            group: String(localized: "Lys adds"),
+            card: card,
+            note: skillMessage)
     }
 
     private func refreshSkillRows() {
-        guard let panel = skillPanel else { return }
+        guard let card = skillCard else { return }
         var rows: [(String, String, String)] = []
         let names: [KeroAutomationSkill.Destination: String] = [
             .claude: "Claude Code",
@@ -235,7 +273,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
                 String(localized: "\(integration.kind.rawValue) status updates"),
                 integration.installed ? String(localized: "Installed") : String(localized: "Not installed")))
         }
-        panel.setRows(rows)
+        card.setRows(rows)
     }
 
     private func label(for state: KeroAutomationSkill.InstallationState) -> String {
@@ -249,40 +287,33 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     }
 
     private func hostPage() -> NSView {
-        hostAddressField = field(placeholder: "me@devbox")
-        hostNameField = field(placeholder: String(localized: "devbox"))
-        hostAddressField.target = self
-        hostAddressField.action = #selector(primary)
-        // Both fields on one row, each with its label above.
-        func column(_ title: String, _ field: NSTextField, width: CGFloat) -> NSStackView {
-            field.widthAnchor.constraint(equalToConstant: width).isActive = true
-            let stack = NSStackView(views: [label(title), field])
-            stack.orientation = .vertical
-            stack.alignment = .leading
-            stack.spacing = 5
-            return stack
-        }
-        let grid = NSStackView(views: [
-            column(String(localized: "Address"), hostAddressField, width: 240),
-            column(String(localized: "Name (optional)"), hostNameField, width: 160),
+        hostAddressField = field(placeholder: "user@host", width: 280)
+        hostNameField = field(placeholder: String(localized: "Optional"), width: 160)
+        hostAddressField.delegate = self
+        hostAddressField.isEnabled = !hostAdded
+        hostNameField.isEnabled = !hostAdded
+        // The Add Host sheet's "Name:" style, both fields on one row.
+        let row = NSStackView(views: [
+            fieldLabel(String(localized: "Address:")), hostAddressField,
+            fieldLabel(String(localized: "Name:")), hostNameField,
         ])
-        grid.orientation = .horizontal
-        grid.alignment = .top
-        grid.spacing = 12
+        row.orientation = .horizontal
+        row.alignment = .firstBaseline
+        row.spacing = 8
+        row.setCustomSpacing(20, after: hostAddressField)
+        let card = WelcomeCard()
+        card.setContent(row)
 
-        hostMessage = NSTextField(wrappingLabelWithString: "")
-        hostMessage.font = .systemFont(ofSize: 12)
-        hostMessage.textColor = .secondaryLabelColor
-        hostMessage.isHidden = true
+        // Three lines kept for the result, so adding never moves anything.
+        hostMessage = note(String(localized: "Port, jump host and default folder are in Settings > Hosts."))
+        hostMessage.maximumNumberOfLines = 3
+        hostMessage.heightAnchor.constraint(equalToConstant: 42).isActive = true
 
-        var body = [String(localized: "Add a machine you reach over ssh. Lys uses your ssh keys and ~/.ssh/config, and never asks for a password.")]
+        var body = String(localized: "Add a machine you reach over ssh. Lys uses your ssh keys and never asks for a password.")
         if !SSHConfigAliases.shared.configuredHosts().isEmpty {
-            body.append(String(localized: "Hosts in your ~/.ssh/config are in the sidebar already, so you only need this for others."))
+            body += " " + String(localized: "Hosts in your ssh config are already offered when you press + to open a project.")
         }
-        return page(
-            heading: String(localized: "Add a host"),
-            body: body,
-            bottom: [grid, hostMessage])
+        return page(heading: String(localized: "Add a Host"), body: body, group: nil, card: card, note: hostMessage)
     }
 
     // MARK: Actions
@@ -304,8 +335,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
                 skillMessage.textColor = .systemRed
             }
         case .host:
-            if hostAdded { return close() }
-            addHost()
+            close()
         }
     }
 
@@ -313,7 +343,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         switch step {
         case .sidebar: break
         case .skill: show(.host)
-        case .host: close()
+        case .host: addHost()
         }
     }
 
@@ -321,13 +351,10 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         if let previous = Step(rawValue: step.rawValue - 1) { show(previous) }
     }
 
-    @objc private func skip() { close() }
-
     private func addHost() {
+        guard !isWorking else { return }
         let destination = hostAddressField.stringValue.trimmingCharacters(in: .whitespaces)
-        if destination.isEmpty {
-            return showHostMessage(String(localized: "Enter the address, such as user@host."), isProblem: true)
-        }
+        guard !destination.isEmpty else { return }
         var name = hostNameField.stringValue.trimmingCharacters(in: .whitespaces)
         if name.isEmpty {
             // devbox from me@devbox.example.com
@@ -359,66 +386,64 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     private func showHostMessage(_ text: String, isProblem: Bool) {
         hostMessage.stringValue = text
         hostMessage.textColor = isProblem ? .systemRed : .secondaryLabelColor
-        hostMessage.isHidden = false
     }
 
     // MARK: Building blocks
 
-    private func page(heading: String, body: [String], top: NSView? = nil, bottom: [NSView] = [],
-                      textWidth: CGFloat = 560) -> NSView {
-        let title = NSTextField(labelWithString: heading)
-        title.font = .systemFont(ofSize: 22, weight: .semibold)
-        var views: [NSView] = []
-        if let top {
-            // Centred across the page.
-            let holder = NSView()
-            holder.translatesAutoresizingMaskIntoConstraints = false
-            holder.addSubview(top)
-            NSLayoutConstraint.activate([
-                top.topAnchor.constraint(equalTo: holder.topAnchor),
-                top.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
-                top.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
-            ])
-            views.append(holder)
+    /// Heading, body, an optional group header, a card and a note below it.
+    private func page(heading text: String, body: String, group: String?, card: WelcomeCard,
+                      note: NSTextField) -> NSView {
+        let title = heading(text)
+        let bodyLabel = NSTextField(wrappingLabelWithString: body)
+        bodyLabel.font = .systemFont(ofSize: 13)
+        bodyLabel.preferredMaxLayoutWidth = Self.contentSize.width - 2 * Self.inset
+        var views: [NSView] = [title, bodyLabel]
+        var groupLabel: NSTextField?
+        if let group {
+            let label = NSTextField(labelWithString: group)
+            label.font = .systemFont(ofSize: 13, weight: .semibold)
+            groupLabel = label
+            views.append(label)
         }
-        views.append(title)
-        for paragraph in body {
-            let text = NSTextField(wrappingLabelWithString: paragraph)
-            text.font = .systemFont(ofSize: 13)
-            text.textColor = .secondaryLabelColor
-            text.preferredMaxLayoutWidth = textWidth
-            views.append(text)
-        }
-        views.append(contentsOf: bottom)
+        views += [card, note]
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 10
-        if top != nil, let holder = views.first {
-            stack.setCustomSpacing(22, after: holder)
-            holder.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        }
-        if let last = views.dropLast(bottom.count).last, !bottom.isEmpty {
-            stack.setCustomSpacing(18, after: last)
-        }
-        for view in views where view is NSTextField || view is WelcomePanel {
+        stack.spacing = 8
+        stack.setCustomSpacing(6, after: title)
+        stack.setCustomSpacing(16, after: bodyLabel)
+        if let groupLabel { stack.setCustomSpacing(6, after: groupLabel) }
+        for view in [bodyLabel, card, note] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         return stack
     }
 
-    private func field(placeholder: String) -> NSTextField {
+    private func heading(_ text: String) -> NSTextField {
+        let title = NSTextField(wrappingLabelWithString: text)
+        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        title.isSelectable = false
+        return title
+    }
+
+    private func note(_ text: String) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = .systemFont(ofSize: 11)
+        label.textColor = .secondaryLabelColor
+        label.isSelectable = false
+        return label
+    }
+
+    private func field(placeholder: String, width: CGFloat) -> NSTextField {
         let field = NSTextField()
         field.placeholderString = placeholder
-        field.controlSize = .large
-        field.font = .systemFont(ofSize: 13)
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.widthAnchor.constraint(equalToConstant: width).isActive = true
         return field
     }
 
-    private func label(_ text: String) -> NSTextField {
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 13)
-        return label
+    private func fieldLabel(_ text: String) -> NSTextField {
+        NSTextField(labelWithString: text)
     }
 
     private func abbreviate(_ path: String) -> String {
@@ -437,7 +462,7 @@ private final class WelcomeDot: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 3.5
+        layer?.cornerRadius = 3
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -447,48 +472,30 @@ private final class WelcomeDot: NSView {
     }
 }
 
-// MARK: - Panel
+// MARK: - Card
 
-/// A titled group of rows with dividers, as Kero 2's Settings draws them.
+/// A rounded group like the cards in Settings: rows with inset hairlines,
+/// or one row of controls.
 @MainActor
-private final class WelcomePanel: NSView {
+private final class WelcomeCard: NSView {
     private let rowsStack = NSStackView()
 
-    init(title: String) {
+    init() {
         super.init(frame: .zero)
-        let heading = NSTextField(labelWithString: title)
-        heading.font = .systemFont(ofSize: 12, weight: .semibold)
-        heading.textColor = .secondaryLabelColor
-        let box = NSView()
-        box.wantsLayer = true
-        box.layer?.cornerRadius = 12
+        wantsLayer = true
+        layer?.cornerRadius = 10
         rowsStack.orientation = .vertical
         rowsStack.alignment = .leading
         rowsStack.spacing = 0
         rowsStack.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(rowsStack)
-        box.translatesAutoresizingMaskIntoConstraints = false
-        let outer = NSStackView(views: [heading, box])
-        outer.orientation = .vertical
-        outer.alignment = .leading
-        outer.spacing = 6
-        outer.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(outer)
+        addSubview(rowsStack)
         NSLayoutConstraint.activate([
-            outer.topAnchor.constraint(equalTo: topAnchor),
-            outer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            outer.trailingAnchor.constraint(equalTo: trailingAnchor),
-            outer.bottomAnchor.constraint(equalTo: bottomAnchor),
-            box.widthAnchor.constraint(equalTo: outer.widthAnchor),
-            rowsStack.topAnchor.constraint(equalTo: box.topAnchor, constant: 4),
-            rowsStack.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -4),
-            rowsStack.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
-            rowsStack.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
+            rowsStack.topAnchor.constraint(equalTo: topAnchor),
+            rowsStack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rowsStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            rowsStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
         ])
-        self.box = box
     }
-
-    private weak var box: NSView?
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -505,13 +512,33 @@ private final class WelcomePanel: NSView {
     private func updateColours() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            box?.layer?.backgroundColor = (dark
-                ? NSColor.white.withAlphaComponent(0.07)
-                : NSColor.black.withAlphaComponent(0.045)).cgColor
+            layer?.backgroundColor = (dark
+                ? NSColor.white.withAlphaComponent(0.05)
+                : NSColor.black.withAlphaComponent(0.04)).cgColor
             for divider in rowsStack.arrangedSubviews where divider.identifier?.rawValue == "divider" {
-                divider.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
+                divider.layer?.backgroundColor = NSColor.separatorColor.cgColor
             }
         }
+    }
+
+    private func addRow(_ view: NSView, height: CGFloat) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        let cell = NSView()
+        cell.translatesAutoresizingMaskIntoConstraints = false
+        cell.addSubview(view)
+        NSLayoutConstraint.activate([
+            cell.heightAnchor.constraint(equalToConstant: height),
+            view.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            view.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            view.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor),
+        ])
+        rowsStack.addArrangedSubview(cell)
+        cell.widthAnchor.constraint(equalTo: rowsStack.widthAnchor).isActive = true
+    }
+
+    func setContent(_ view: NSView) {
+        rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        addRow(view, height: 48)
     }
 
     /// Each row: path, what it is for, and its state on the right.
@@ -523,7 +550,7 @@ private final class WelcomePanel: NSView {
                 divider.identifier = NSUserInterfaceItemIdentifier("divider")
                 divider.wantsLayer = true
                 divider.translatesAutoresizingMaskIntoConstraints = false
-                divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+                divider.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
                 rowsStack.addArrangedSubview(divider)
                 divider.widthAnchor.constraint(equalTo: rowsStack.widthAnchor).isActive = true
             }
@@ -532,58 +559,149 @@ private final class WelcomePanel: NSView {
             path.lineBreakMode = .byTruncatingMiddle
             path.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             let detail = NSTextField(labelWithString: row.detail)
-            detail.font = .systemFont(ofSize: 12)
+            detail.font = .systemFont(ofSize: 11)
             detail.textColor = .secondaryLabelColor
             let left = NSStackView(views: [path, detail])
             left.orientation = .vertical
             left.alignment = .leading
-            left.spacing = 2
+            left.spacing = 1
             let state = NSTextField(labelWithString: row.state)
-            state.font = .systemFont(ofSize: 12, weight: .medium)
+            state.font = .systemFont(ofSize: 11)
             state.textColor = row.state == String(localized: "Installed") ? .systemGreen : .secondaryLabelColor
             state.setContentHuggingPriority(.required, for: .horizontal)
             let line = NSStackView(views: [left, NSView(), state])
             line.orientation = .horizontal
             line.alignment = .centerY
-            line.translatesAutoresizingMaskIntoConstraints = false
-            let cell = NSView()
-            cell.translatesAutoresizingMaskIntoConstraints = false
-            cell.addSubview(line)
-            NSLayoutConstraint.activate([
-                line.topAnchor.constraint(equalTo: cell.topAnchor, constant: 9),
-                line.bottomAnchor.constraint(equalTo: cell.bottomAnchor, constant: -9),
-                line.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
-                line.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
-            ])
-            rowsStack.addArrangedSubview(cell)
-            cell.widthAnchor.constraint(equalTo: rowsStack.widthAnchor).isActive = true
+            addRow(line, height: 44)
+            line.trailingAnchor.constraint(equalTo: line.superview!.trailingAnchor).isActive = true
         }
         updateColours()
     }
 }
 
-// MARK: - Sidebar drawing
+// MARK: - App drawing
 
-/// The real sidebar row views with made-up hosts, sessions and agents, so the
-/// drawing always matches the app. It takes no clicks and shows no hover.
+/// A small Lys window at real scale: the real sidebar row views with made-up
+/// hosts, sessions and agents, beside a tab and a terminal pane in the
+/// user's terminal theme. Built from live views so it always matches the
+/// app. It takes no clicks.
 @MainActor
-private final class WelcomeSidebarIllustration: NSView {
+private final class WelcomeAppMock: NSView {
+    private let sidebar = NSView()
+    private let main = NSView()
+    private let tabStrip = NSView()
+    private let tabHairline = NSView()
+    private let selectedTab = NSView()
+    private let divider = NSView()
+    private var lineColours: [(NSTextField, Int?)] = []
+
     init() {
         super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.cornerRadius = 10
-        layer?.borderWidth = 0.5
+        layer?.borderWidth = 1
+        layer?.masksToBounds = true
+
+        for view in [sidebar, main, divider, tabStrip, tabHairline] {
+            view.wantsLayer = true
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+
+        // Window buttons at their real size and spacing.
+        let lights = NSStackView(views: [NSColor.systemRed, .systemYellow, .systemGreen].map { colour in
+            let dot = NSView()
+            dot.wantsLayer = true
+            dot.layer?.cornerRadius = 6
+            dot.layer?.backgroundColor = colour.cgColor
+            dot.translatesAutoresizingMaskIntoConstraints = false
+            dot.widthAnchor.constraint(equalToConstant: 12).isActive = true
+            dot.heightAnchor.constraint(equalToConstant: 12).isActive = true
+            return dot
+        })
+        lights.spacing = 8
+        lights.translatesAutoresizingMaskIntoConstraints = false
+        sidebar.addSubview(lights)
+
+        let rows = sidebarRows()
+        sidebar.addSubview(rows)
+
+        let tab = tabContent()
+        selectedTab.wantsLayer = true
+        selectedTab.layer?.cornerRadius = 6
+        selectedTab.translatesAutoresizingMaskIntoConstraints = false
+        selectedTab.addSubview(tab)
+        tabStrip.addSubview(selectedTab)
+        let plus = NSImageView(image: NSImage(systemSymbolName: "plus", accessibilityDescription: nil) ?? NSImage())
+        plus.symbolConfiguration = .init(pointSize: 11, weight: .regular)
+        plus.contentTintColor = .secondaryLabelColor
+        plus.translatesAutoresizingMaskIntoConstraints = false
+        tabStrip.addSubview(plus)
+
+        let lines = terminalLines()
+        main.addSubview(lines)
+
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 360),
+            heightAnchor.constraint(equalToConstant: 280),
+            sidebar.topAnchor.constraint(equalTo: topAnchor),
+            sidebar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            sidebar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            sidebar.widthAnchor.constraint(equalToConstant: 180),
+            divider.topAnchor.constraint(equalTo: topAnchor),
+            divider.bottomAnchor.constraint(equalTo: bottomAnchor),
+            divider.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 1),
+            lights.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12),
+            lights.centerYAnchor.constraint(equalTo: sidebar.topAnchor, constant: 16),
+            rows.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 30),
+            rows.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 6),
+            rows.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -6),
+
+            tabStrip.topAnchor.constraint(equalTo: topAnchor),
+            tabStrip.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            tabStrip.trailingAnchor.constraint(equalTo: trailingAnchor),
+            tabStrip.heightAnchor.constraint(equalToConstant: 32),
+            tabHairline.topAnchor.constraint(equalTo: tabStrip.bottomAnchor),
+            tabHairline.leadingAnchor.constraint(equalTo: tabStrip.leadingAnchor),
+            tabHairline.trailingAnchor.constraint(equalTo: tabStrip.trailingAnchor),
+            tabHairline.heightAnchor.constraint(equalToConstant: 1),
+            selectedTab.leadingAnchor.constraint(equalTo: tabStrip.leadingAnchor, constant: 8),
+            selectedTab.centerYAnchor.constraint(equalTo: tabStrip.centerYAnchor),
+            selectedTab.heightAnchor.constraint(equalToConstant: 22),
+            tab.leadingAnchor.constraint(equalTo: selectedTab.leadingAnchor, constant: 8),
+            tab.trailingAnchor.constraint(equalTo: selectedTab.trailingAnchor, constant: -10),
+            tab.centerYAnchor.constraint(equalTo: selectedTab.centerYAnchor),
+            plus.leadingAnchor.constraint(equalTo: selectedTab.trailingAnchor, constant: 10),
+            plus.centerYAnchor.constraint(equalTo: tabStrip.centerYAnchor),
+
+            main.topAnchor.constraint(equalTo: tabHairline.bottomAnchor),
+            main.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            main.trailingAnchor.constraint(equalTo: trailingAnchor),
+            main.bottomAnchor.constraint(equalTo: bottomAnchor),
+            lines.topAnchor.constraint(equalTo: main.topAnchor, constant: 10),
+            lines.leadingAnchor.constraint(equalTo: main.leadingAnchor, constant: 10),
+            lines.trailingAnchor.constraint(lessThanOrEqualTo: main.trailingAnchor, constant: -6),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func sidebarRows() -> NSStackView {
         let fontSize = 13.0
         let rows = NSStackView()
         rows.orientation = .vertical
         rows.alignment = .leading
-        rows.spacing = 1
+        rows.spacing = 0
         rows.translatesAutoresizingMaskIntoConstraints = false
-
-        func machine(_ machine: SidebarMachine, _ state: SidebarMachineHeaderView.State,
-                     agents: Int, collapsed: Bool = false) {
+        func add(_ view: NSView) {
+            rows.addArrangedSubview(view)
+            view.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
+        }
+        func machine(_ machine: SidebarMachine, agents: Int, collapsed: Bool = false) {
             let view = SidebarMachineHeaderView()
-            view.configure(machine: machine, state: state, isFocused: false,
+            view.configure(machine: machine, state: .connected, isFocused: false,
                            agentCount: agents, isCollapsed: collapsed, fontSize: fontSize)
             add(view)
         }
@@ -600,31 +718,55 @@ private final class WelcomeSidebarIllustration: NSView {
                 isShown: shown, isFocused: false, fontSize: fontSize)
             add(view)
         }
-        func add(_ view: NSView) {
-            rows.addArrangedSubview(view)
-            view.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
-        }
-
-        machine(.local, .connected, agents: 1)
+        let heading = SidebarSectionHeadingView(title: String(localized: "Machines"))
+        heading.configure(fontSize: fontSize)
+        add(heading)
+        machine(.local, agents: 1)
         session("main")
         agent("main", 1, String(localized: "fix login tests"), working: true, shown: true)
-        machine(.illustration(label: "devbox"), .connected, agents: 2)
+        machine(.illustration(label: "devbox"), agents: 2)
         session("api")
         agent("api", 1, String(localized: "review pull request"), working: false)
         agent("api", 2, String(localized: "update docs"), working: true)
-        machine(.illustration(label: "buildbox"), .connected, agents: 3, collapsed: true)
-
-        addSubview(rows)
-        NSLayoutConstraint.activate([
-            rows.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            rows.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            rows.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            rows.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-        ])
-        translatesAutoresizingMaskIntoConstraints = false
+        machine(.illustration(label: "buildbox"), agents: 3, collapsed: true)
+        return rows
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    private func tabContent() -> NSStackView {
+        let icon = NSImageView(image: NSImage(systemSymbolName: "terminal", accessibilityDescription: nil) ?? NSImage())
+        icon.symbolConfiguration = .init(pointSize: 10, weight: .regular)
+        icon.contentTintColor = .controlAccentColor
+        let title = NSTextField(labelWithString: String(localized: "fix login tests"))
+        title.font = .systemFont(ofSize: 12)
+        let stack = NSStackView(views: [icon, title])
+        stack.spacing = 5
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        return stack
+    }
+
+    private func terminalLines() -> NSStackView {
+        let mono = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        // Text colour of the user's terminal theme, plus its green ANSI slot.
+        let lines: [(String, Int?)] = [
+            ("> fix the login tests", nil),
+            (" ", nil),
+            ("⏺ Read auth/session.ts", nil),
+            ("⏺ Ran npm test", nil),
+            ("  42 passed, 1 failed", 2),
+            ("⏺ Fixing the token check", nil),
+        ]
+        let stack = NSStackView(views: lines.map { text, slot in
+            let label = NSTextField(labelWithString: text)
+            label.font = mono
+            lineColours.append((label, slot))
+            return label
+        })
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 3
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        return stack
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -650,8 +792,19 @@ private final class WelcomeSidebarIllustration: NSView {
 
     private func updateColours() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = Theme.sidebar.cgColor
+            let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let theme = Theme.terminal(dark: dark)
+            layer?.backgroundColor = Theme.background.cgColor
             layer?.borderColor = NSColor.separatorColor.cgColor
+            sidebar.layer?.backgroundColor = Theme.sidebar.cgColor
+            divider.layer?.backgroundColor = Theme.divider.cgColor
+            tabStrip.layer?.backgroundColor = Theme.background.cgColor
+            tabHairline.layer?.backgroundColor = Theme.divider.cgColor
+            selectedTab.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+            main.layer?.backgroundColor = theme.backgroundNSColor.cgColor
+            for (label, slot) in lineColours {
+                label.textColor = slot.flatMap(theme.paletteNSColor) ?? theme.foregroundNSColor
+            }
         }
     }
 }

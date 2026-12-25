@@ -280,6 +280,9 @@ nonisolated extension GhosttyThemeDefinition {
     var backgroundNSColor: NSColor { Self.nsColor(background) }
     var foregroundNSColor: NSColor { Self.nsColor(foreground) }
 
+    /// One of the theme's 16 ANSI colours, if it defines it.
+    func paletteNSColor(_ index: Int) -> NSColor? { palette[index].map(Self.nsColor) }
+
     var cursorNSColor: NSColor {
         cursorColor.map(Self.nsColor) ?? accentNSColor
     }
