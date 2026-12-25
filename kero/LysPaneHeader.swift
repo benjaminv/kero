@@ -133,6 +133,9 @@ final class LysPaneHeaderView: NSView {
         row.spacing = 8
         row.alignment = .centerY
         row.setCustomSpacing(4, after: handle)
+        // Keep the buttons' room while they fade, so a long title doesn't
+        // re-truncate on every hover.
+        row.detachesHiddenViews = false
         handle.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         handle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addSubview(row)
