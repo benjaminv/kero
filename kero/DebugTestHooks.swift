@@ -263,6 +263,13 @@ enum DebugTestHooks {
             else { throw Failure(description: "no row \(kind ?? "*") \(title)") }
             return "pressed"
 
+        case "sidebar.drag":
+            guard let list, let title = request["title"] as? String, let target = request["target"] as? String,
+                  list.debugDrag(kind: request["kind"] as? String ?? "agent", title: title, target: target,
+                                 fraction: request["fraction"] as? Double ?? 0.5, drop: request["drop"] as? Bool ?? false)
+            else { throw Failure(description: "no such rows") }
+            return "dragged"
+
         case "sidebar.tmux":
             guard let list, list.debugTmux(request) else { throw Failure(description: "bad sidebar.tmux request") }
             return "started"
