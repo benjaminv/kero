@@ -183,16 +183,24 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     }
 
     private func sidebarPage() -> NSView {
+        // Drawing on the left, text on the right.
         let illustration = WelcomeSidebarIllustration()
-        let stack = page(
+        illustration.widthAnchor.constraint(equalToConstant: 250).isActive = true
+        let text = page(
             heading: String(localized: "Every host in one sidebar"),
             body: [
                 String(localized: "Lys lists this Mac and each host you reach over ssh. Under each host are its tmux sessions, and the Claude agents running in them. A blue dot means an agent is working."),
                 String(localized: "Sessions keep running when you close Lys, and come back after a restart. Right-click a host, session or agent for New Claude Agent, Move to Session, Close Window and more."),
             ],
-            top: illustration)
-        illustration.widthAnchor.constraint(equalToConstant: 280).isActive = true
-        return stack
+            textWidth: 282)
+        // The column must be as wide as the labels wrap to, or lines are cut.
+        text.widthAnchor.constraint(equalToConstant: 282).isActive = true
+        let row = NSStackView(views: [illustration, text])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 28
+        row.edgeInsets = NSEdgeInsets(top: 36, left: 0, bottom: 0, right: 0)
+        return row
     }
 
     private func skillPage() -> NSView {
@@ -268,11 +276,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         hostMessage.isHidden = true
 
         var body = [String(localized: "Add a machine you reach over ssh. Lys uses your ssh keys and ~/.ssh/config, and never asks for a password.")]
-        let aliases = SSHConfigAliases.shared.configuredHosts().map(\.alias)
-        if !aliases.isEmpty {
-            let shown = aliases.prefix(4).joined(separator: ", ")
-            let more = aliases.count > 4 ? String(localized: " and \(aliases.count - 4) more") : ""
-            body.append(String(localized: "Hosts in ~/.ssh/config are listed already: \(shown)\(more). You only need this for others."))
+        if !SSHConfigAliases.shared.configuredHosts().isEmpty {
+            body.append(String(localized: "Hosts in your ~/.ssh/config are in the sidebar already, so you only need this for others."))
         }
         return page(
             heading: String(localized: "Add a host"),
@@ -359,7 +364,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
 
     // MARK: Building blocks
 
-    private func page(heading: String, body: [String], top: NSView? = nil, bottom: [NSView] = []) -> NSView {
+    private func page(heading: String, body: [String], top: NSView? = nil, bottom: [NSView] = [],
+                      textWidth: CGFloat = 560) -> NSView {
         let title = NSTextField(labelWithString: heading)
         title.font = .systemFont(ofSize: 22, weight: .semibold)
         var views: [NSView] = []
@@ -380,7 +386,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             let text = NSTextField(wrappingLabelWithString: paragraph)
             text.font = .systemFont(ofSize: 13)
             text.textColor = .secondaryLabelColor
-            text.preferredMaxLayoutWidth = 560
+            text.preferredMaxLayoutWidth = textWidth
             views.append(text)
         }
         views.append(contentsOf: bottom)
