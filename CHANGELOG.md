@@ -14,6 +14,11 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.5.1]
+
+- The selected project in the sidebar shows as a raised card
+- Remote machines in the sidebar are tagged with their host colour, matching their pane headers
+
 ## [1.5.0]
 
 - Settings has a new layout: pages listed on the left with a search field, settings in rounded groups with the control at the end of each row, and a link to open the config file
