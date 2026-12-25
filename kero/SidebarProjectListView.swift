@@ -1153,6 +1153,13 @@ final class SidebarMachineHeaderView: NSView {
     private let addButton = NSButton()
     private let dot = NSView()
     fileprivate var machine: SidebarMachine = .local
+
+    /// For drawings of the sidebar: no + button or connection dot that
+    /// would look clickable or need explaining.
+    func hideControlsForIllustration() {
+        addButton.isHidden = true
+        dot.isHidden = true
+    }
     fileprivate var state: State = .connected
     fileprivate var isFocused = false
     private var isHovering = false
