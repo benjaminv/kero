@@ -74,6 +74,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         window.standardWindowButton(.zoomButton)?.isHidden = true
         super.init(window: window)
         window.delegate = self
+        terminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isTerminating = true }
+        }
         build()
         show(.sidebar)
     }
@@ -81,8 +86,14 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func windowWillClose(_ notification: Notification) {
+        // AppKit closes every window on quit; quitting halfway is not finishing,
+        // so the pending flag stays and the window comes back next launch.
+        guard !isTerminating else { return }
         LysWelcome.finished()
     }
+
+    private var isTerminating = false
+    private var terminateObserver: NSObjectProtocol?
 
     private func build() {
         guard let root = window?.contentView else { return }
@@ -359,9 +370,10 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         guard !destination.isEmpty else { return }
         var name = hostNameField.stringValue.trimmingCharacters(in: .whitespaces)
         if name.isEmpty {
-            // devbox from me@devbox.example.com
+            // devbox from me@devbox.example.com; an IP address is kept whole.
             let host = destination.split(separator: "@").last.map(String.init) ?? destination
-            name = host.split(separator: ".").first.map(String.init) ?? host
+            let isAddress = host.contains(":") || host.allSatisfy { $0.isNumber || $0 == "." }
+            name = isAddress ? host : host.split(separator: ".").first.map(String.init) ?? host
         }
         let host = HostDefinition(name: name, destination: destination)
         isWorking = true

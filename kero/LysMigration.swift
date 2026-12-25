@@ -11,13 +11,13 @@ enum LysMigration {
     ]
     private static let doneKey = "LysMigratedFromBundleIdentifier"
 
-    /// Runs before anything reads UserDefaults, so the copied values are the
-    /// ones the app starts with.
     /// True when nothing of an earlier install was found at launch: no saved
     /// settings under this id or the previous one, and no config.toml. Only
     /// then does the welcome window open by itself.
     private(set) static var isFreshInstall = false
 
+    /// Runs before anything reads UserDefaults, so the copied values are the
+    /// ones the app starts with.
     static func run() {
         let defaults = UserDefaults.standard
         let current = Bundle.main.bundleIdentifier ?? ""
