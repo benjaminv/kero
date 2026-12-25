@@ -34,6 +34,7 @@ final class LysPaneHeaderView: NSView {
     var onMoveEnded: () -> Void = {}
 
     private let handle = LysPaneDragHandle()
+    private let icon = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let hostLabel = NSTextField(labelWithString: "")
     private let pathLabel = NSTextField(labelWithString: "")
@@ -91,9 +92,12 @@ final class LysPaneHeaderView: NSView {
 
         let location = NSStackView(views: [hostLabel, pathLabel])
         location.spacing = 0
-        let titleRow = NSStackView(views: [titleLabel, dirtyDot, location])
+        icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
+        icon.contentTintColor = .tertiaryLabelColor
+        let titleRow = NSStackView(views: [icon, titleLabel, dirtyDot, location])
         titleRow.spacing = 8
-        titleRow.alignment = .firstBaseline
+        titleRow.alignment = .centerY
+        titleRow.setCustomSpacing(6, after: icon)
         handle.addSubview(titleRow)
         titleRow.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -165,6 +169,9 @@ final class LysPaneHeaderView: NSView {
 
     private func applyAll() {
         titleLabel.stringValue = model.title
+        // With several panes each header leads with what kind of pane it is.
+        icon.image = NSImage(systemSymbolName: model.systemImage, accessibilityDescription: nil)
+        icon.isHidden = !multiplePanes
         titleLabel.font = .systemFont(ofSize: multiplePanes ? 13.5 : 14, weight: .semibold)
         titleLabel.textColor = isFocused || !multiplePanes ? .labelColor : .secondaryLabelColor
         handle.toolTip = model.tooltip
@@ -198,10 +205,17 @@ final class LysPaneHeaderView: NSView {
         // A single pane shows its buttons on hover; split panes keep them on
         // the focused pane too, as Kero v2 does.
         let show = paneHovered || (multiplePanes && isFocused)
-        NSAnimationContext.runAnimationGroup { context in
+        if show { buttons.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.12
             buttons.animator().alphaValue = show ? 1 : 0
-        }
+        }, completionHandler: { [weak self] in
+            // Hidden once faded, so an invisible button never takes a click.
+            MainActor.assumeIsolated {
+                guard let self, self.buttons.alphaValue == 0 else { return }
+                self.buttons.isHidden = true
+            }
+        })
     }
 
     // MARK: - Foreground program
@@ -289,11 +303,21 @@ private final class LysPaneDragHandle: NSView {
         }
     }
 
-    /// SwiftUI's global space has its origin at the top left of the window's
-    /// content view; AppKit's window space at the bottom left.
+    /// SwiftUI's global space is the outermost hosting view's, top-left
+    /// origin, which need not be the window's content view.
     private func globalPoint(_ point: NSPoint) -> CGPoint {
-        let height = window?.contentView?.bounds.height ?? 0
-        return CGPoint(x: point.x, y: height - point.y)
+        var root: NSView?
+        var view = superview
+        while let current = view {
+            if String(describing: type(of: current)).contains("NSHostingView") { root = current }
+            view = current.superview
+        }
+        guard let root else {
+            let height = window?.contentView?.bounds.height ?? 0
+            return CGPoint(x: point.x, y: height - point.y)
+        }
+        let local = root.convert(point, from: nil)
+        return CGPoint(x: local.x, y: root.isFlipped ? local.y : root.bounds.height - local.y)
     }
 }
 
@@ -349,7 +373,7 @@ final class LysHeaderButton: NSView {
     override func mouseExited(with event: NSEvent) { hovered = false }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)), alphaValue > 0.01 { action() }
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
     }
     override func accessibilityPerformPress() -> Bool { action(); return true }
 
@@ -474,15 +498,18 @@ enum LysForegroundProgram {
 @MainActor
 final class LysTmuxClients {
     static let shared = LysTmuxClients()
-    private var byMachine: [String?: [UUID: String]] = [:]
+    private var byMachine: [String?: (sessions: [UUID: String], at: Date)] = [:]
 
     func update(machine: String?, sessions: [UUID: String]) {
-        byMachine[machine] = sessions
+        byMachine[machine] = (sessions, Date())
     }
 
+    /// Scans run every few seconds; one this old means the machine stopped
+    /// being scanned (disconnected, sidebar hidden), so its answer has lapsed.
     func sessionName(for terminal: UUID) -> String? {
-        for sessions in byMachine.values {
-            if let name = sessions[terminal] { return name }
+        let fresh = Date().addingTimeInterval(-30)
+        for entry in byMachine.values where entry.at > fresh {
+            if let name = entry.sessions[terminal] { return name }
         }
         return nil
     }
