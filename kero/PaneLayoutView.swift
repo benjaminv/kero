@@ -22,11 +22,13 @@ struct PaneLayoutView: View {
     /// terminal menus.
     var onNewFileTab: (String) -> Void = { _ in }
     var onNewFilePane: (String) -> Void = { _ in }
+    /// Closes the focused pane, as Command-W does.
+    var onClosePane: () -> Void = {}
 
     /// Gap between tiles, which doubles as the divider hit area. The same
     /// value insets the whole grid from the parent, so the spacing around the
     /// panes matches the spacing between them.
-    private let gap: CGFloat = 10
+    private let gap: CGFloat = 8
     /// Smallest share any single tile may be shrunk to.
     private let minFraction: CGFloat = 0.1
     /// Bounding box the drag thumbnail is scaled to fit within, preserving the
@@ -82,16 +84,16 @@ struct PaneLayoutView: View {
                     onNewBrowserTab: onNewBrowserTab,
                     onNewBrowserPane: onNewBrowserPane,
                     onNewFileTab: onNewFileTab,
-                    onNewFilePane: onNewFilePane
+                    onNewFilePane: onNewFilePane,
+                    onClosePane: onClosePane
                 )
             } else {
                 grid
             }
         }
-        // Inset the whole grid from the parent by the same gap used between
-        // tiles, so a split tab has even breathing room on every side. A
-        // single-pane tab stays full-bleed, exactly as before splits existed.
-        .padding(tab.hasMultiplePanes ? gap : 0)
+        // Inset the whole grid by the same gap used between tiles, so every
+        // pane, a lone one too, is a card with even room on every side.
+        .padding(tab.hasMultiplePanes || tab.allPanes.first?.content.isDiff != true ? gap : 0)
         .onPreferenceChange(PaneFramePreferenceKey.self) { frames in
             paneFrames = frames
             tabSplitDrag.updatePaneFrames(frames, for: tab.id)
@@ -122,7 +124,8 @@ struct PaneLayoutView: View {
                     PaneView(
                         tab: tab,
                         pane: placement.pane,
-                        showFocusRing: tab.hasMultiplePanes,
+                        // A lone diff draws behind the layout, full-bleed.
+                        showFocusRing: tab.hasMultiplePanes || !placement.pane.content.isDiff,
                         allowsMove: true,
                         isMoveSource: paneDrag?.sourceID == placement.pane.id,
                         dropEdge: dropEdge(for: placement.pane.id),
@@ -136,7 +139,8 @@ struct PaneLayoutView: View {
                         onNewBrowserTab: onNewBrowserTab,
                         onNewBrowserPane: onNewBrowserPane,
                         onNewFileTab: onNewFileTab,
-                        onNewFilePane: onNewFilePane
+                        onNewFilePane: onNewFilePane,
+                        onClosePane: onClosePane
                     )
                     .frame(
                         width: placement.frame.width,
@@ -435,6 +439,9 @@ private struct PaneView: View {
     let onNewBrowserPane: (String?) -> Void
     let onNewFileTab: (String) -> Void
     let onNewFilePane: (String) -> Void
+    let onClosePane: () -> Void
+
+    @State private var isHovered = false
 
     private var isFocused: Bool { tab.focusedPaneID == pane.id }
 
@@ -454,12 +461,21 @@ private struct PaneView: View {
                 VStack(spacing: 0) {
                     PaneHeaderView(
                         content: pane.content,
-                        isFocused: isFocused,
-                        allowsMove: allowsMove,
-                        focus: focus,
-                        onMove: onMove,
-                        onMoveEnded: onMoveEnded,
-                        onSplit: splitFromMenu
+                        state: LysPaneHeaderState(
+                            isFocused: isFocused,
+                            multiplePanes: tab.hasMultiplePanes,
+                            isZoomed: tab.isZoomed,
+                            allowsMove: allowsMove,
+                            paneHovered: isHovered
+                        ),
+                        actions: LysPaneHeaderActions(
+                            focus: focus,
+                            split: splitFromMenu,
+                            toggleZoom: { tab.toggleZoom() },
+                            closePane: { focus(); onClosePane() },
+                            onMove: onMove,
+                            onMoveEnded: onMoveEnded
+                        )
                     )
                     // The tooltip hangs into the terminal below. Keep the header
                     // above that AppKit-backed sibling so its material and text
@@ -468,11 +484,12 @@ private struct PaneView: View {
                     content
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .overlay { unfocusedVeil }
                 // Deliberately no clip: masking an AppKit view forces an
                 // offscreen recomposite that flickers on live resize. The
-                // content background matches the surrounding gaps, so square
-                // content corners blend in and only the rounded stroke reads.
+                // focus ring paints the corners in the gap colour instead.
                 .overlay { focusRing }
+                .onHover { isHovered = $0 }
             } else {
                 content
             }
@@ -553,22 +570,46 @@ private struct PaneView: View {
         }
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Kero v2's pane edge in place of an accent ring: a hairline in light,
+    /// a lit 1px edge in dark. Unfocused panes dim instead (below).
     private var focusRing: some View {
         ZStack {
             // Full-width colour on the content's edge rows, such as tmux's
             // status bar, would show square corners past the round stroke.
             // Paint what lies outside the curve instead of clipping (above).
-            PaneCornerMask(radius: 6)
-                .fill(Color(nsColor: Theme.background), style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(
-                    isFocused
-                        ? Color(nsColor: Theme.accent).opacity(0.85)
-                        : Color.primary.opacity(0.06),
-                    lineWidth: isFocused ? 1.5 : 1
-                )
+            PaneCornerMask(radius: Self.radius)
+                .fill(Color(nsColor: Theme.sidebar), style: FillStyle(eoFill: true))
+            if colorScheme == .dark {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.primary.opacity(0.18), Color.primary.opacity(0.06)],
+                            startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1)
+            } else {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .strokeBorder(Color.black.opacity(0.106), lineWidth: 0.5)
+            }
         }
         .allowsHitTesting(false)
+    }
+
+    static let radius: CGFloat = 14
+
+    /// With several panes, the ones you are not in fade back, as in Kero v2.
+    /// Browser panes keep full colour: a page is read, not typed into.
+    @ViewBuilder
+    private var unfocusedVeil: some View {
+        if tab.hasMultiplePanes, !isFocused, !tab.isZoomed, !pane.content.isBrowser {
+            Rectangle()
+                .fill(colorScheme == .dark
+                    ? Color(.sRGB, red: 14 / 255, green: 13 / 255, blue: 18 / 255, opacity: 0.42)
+                    : Color(.sRGB, red: 250 / 255, green: 248 / 255, blue: 252 / 255, opacity: 0.28))
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
     }
 
     @ViewBuilder
@@ -576,10 +617,10 @@ private struct PaneView: View {
         if let dropEdge {
             GeometryReader { geo in
                 let rect = highlightRect(for: dropEdge, in: geo.size)
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color(nsColor: Theme.accent).opacity(0.18))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(Color(nsColor: Theme.accent), lineWidth: 2)
                     )
                     .frame(width: rect.width, height: rect.height)
@@ -609,229 +650,164 @@ private struct PaneView: View {
     }
 }
 
-/// Compact chrome for a pane in a split tab. The title region is the pane-move
-/// handle; the trailing buttons keep the common split directions within the
-/// pane they act on.
-private struct PaneHeaderView: View {
-    @ObservedObject private var themeChanges = Theme.changes
-    let content: PaneContent
-    let isFocused: Bool
-    let allowsMove: Bool
-    let focus: () -> Void
-    let onMove: (CGPoint) -> Void
-    let onMoveEnded: () -> Void
-    let onSplit: (PaneDropEdge) -> Void
-
-    @State private var isMoveHovered = false
-    @State private var isDragging = false
-
-    var body: some View {
-        HStack(spacing: 4) {
-            moveRegion
-
-            paneAction(
-                systemImage: "rectangle.split.2x1",
-                label: "Split Right",
-                tooltip: "Split Right (⌘D)",
-                edge: .right
-            )
-            paneAction(
-                systemImage: "rectangle.split.1x2",
-                label: "Split Down",
-                tooltip: "Split Down (⇧⌘D)",
-                edge: .bottom
-            )
-        }
-        .padding(.leading, 9)
-        .padding(.trailing, 5)
-        .frame(height: 30)
-        .background(Color(nsColor: Theme.background))
-    }
-
-    @ViewBuilder
-    private var moveRegion: some View {
-        if allowsMove {
-            title
-                .contentShape(Rectangle())
-                .onTapGesture(perform: focus)
-                // Re-assert the hand as the terminal changes the cursor while
-                // the pointer crosses the pane boundary below the header.
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active:
-                        isMoveHovered = true
-                        if !isDragging { NSCursor.openHand.set() }
-                    case .ended:
-                        isMoveHovered = false
-                        if !isDragging { NSCursor.arrow.set() }
-                    }
-                }
-                .gesture(
-                    DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                        .onChanged { value in
-                            isDragging = true
-                            onMove(value.location)
-                        }
-                        .onEnded { _ in
-                            isDragging = false
-                            onMoveEnded()
-                        }
-                )
-        } else {
-            title
-                .contentShape(Rectangle())
-                .onTapGesture(perform: focus)
-        }
-    }
-
-    private var title: some View {
-        PaneHeaderTitle(content: content, isFocused: isFocused)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(isMoveHovered ? 1 : 0.9)
-    }
-
-    private func paneAction(
-        systemImage: String,
-        label: LocalizedStringKey,
-        tooltip: LocalizedStringKey,
-        edge: PaneDropEdge
-    ) -> some View {
-        Button {
-            focus()
-            onSplit(edge)
-        } label: {
-            Image(systemName: systemImage)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 14, height: 14)
-                .padding(4)
-                .contentShape(RoundedRectangle(cornerRadius: 5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .tooltip(tooltip, edge: .below, alignment: .trailing)
-    }
+struct LysPaneHeaderState: Equatable {
+    var isFocused: Bool
+    var multiplePanes: Bool
+    var isZoomed: Bool
+    var allowsMove: Bool
+    var paneHovered: Bool
 }
 
-/// Per-kind wrappers observe the content object itself so live terminal titles,
-/// browser favicons, file renames and dirty state update without rebuilding the
-/// surrounding pane layout.
-private struct PaneHeaderTitle: View {
-    let content: PaneContent
-    let isFocused: Bool
+struct LysPaneHeaderActions {
+    var focus: () -> Void
+    var split: (PaneDropEdge) -> Void
+    var toggleZoom: () -> Void
+    var closePane: () -> Void
+    var onMove: (CGPoint) -> Void
+    var onMoveEnded: () -> Void
+}
 
-    @ViewBuilder
+/// Picks the per-kind wrapper that observes the content, so live titles,
+/// paths and dirty state update without rebuilding the pane layout. The
+/// header itself is AppKit (`LysPaneHeaderView`).
+private struct PaneHeaderView: View {
+    let content: PaneContent
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
+
     var body: some View {
         switch content {
         case .session(let session):
-            SessionPaneHeaderTitle(session: session, isFocused: isFocused)
+            SessionPaneHeader(session: session, state: state, actions: actions)
         case .file(let file):
-            FilePaneHeaderTitle(file: file, isFocused: isFocused)
+            FilePaneHeader(file: file, state: state, actions: actions)
         case .browser(let browser):
-            BrowserPaneHeaderTitle(browser: browser, isFocused: isFocused)
+            BrowserPaneHeader(browser: browser, state: state, actions: actions)
         case .diff(let diff):
-            PaneHeaderLabel(
-                systemImage: "plus.forwardslash.minus",
-                fileIconPath: diff.path,
-                title: diff.title,
-                isFocused: isFocused
-            )
+            LysPaneHeaderHost(
+                model: LysPaneHeaderModel(systemImage: "plus.forwardslash.minus", title: diff.title),
+                session: nil, state: state, actions: actions)
         }
     }
 }
 
-private struct SessionPaneHeaderTitle: View {
+private struct SessionPaneHeader: View {
     @ObservedObject var session: TerminalSession
-    let isFocused: Bool
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
 
     var body: some View {
-        PaneHeaderLabel(
-            systemImage: "terminal",
-            title: session.title,
-            isFocused: isFocused,
-            agentRollup: session.agentRollup
-        )
-    }
-}
-
-private struct FilePaneHeaderTitle: View {
-    @ObservedObject var file: FileTab
-    let isFocused: Bool
-
-    var body: some View {
-        PaneHeaderLabel(
-            systemImage: "doc.text",
-            fileIconPath: file.path,
-            title: file.name,
-            isFocused: isFocused,
-            isDirty: file.isDirty
-        )
-        .help(file.path)
-    }
-}
-
-private struct BrowserPaneHeaderTitle: View {
-    @ObservedObject var browser: BrowserTab
-    let isFocused: Bool
-
-    var body: some View {
-        PaneHeaderLabel(
-            systemImage: "globe",
-            browser: browser,
-            title: browser.title,
-            isFocused: isFocused
-        )
-        .help(browser.urlString)
-    }
-}
-
-private struct PaneHeaderLabel: View {
-    let systemImage: String
-    var browser: BrowserTab? = nil
-    var fileIconPath: String? = nil
-    let title: String
-    let isFocused: Bool
-    var isDirty = false
-    var agentRollup: KeroAgentRollup? = nil
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let browser {
-                BrowserFaviconView(browser: browser, size: 12)
-                    .foregroundStyle(iconStyle)
-            } else if let fileIconPath {
-                MaterialFileIconView(
-                    path: fileIconPath,
-                    size: 13,
-                    opacity: isFocused ? 1 : 0.8
-                )
-            } else {
-                Image(systemName: systemImage)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(iconStyle)
-            }
-            Text(verbatim: title)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(isFocused ? .primary : .secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if let agentRollup {
-                AgentStatusBadgeRepresentable(rollup: agentRollup)
-                    .fixedSize()
-            }
-            if isDirty {
-                Circle()
-                    .fill(.secondary)
-                    .frame(width: 5, height: 5)
-            }
+        if let connection = session.location.remoteConnection {
+            RemoteSessionPaneHeader(
+                session: session, connection: connection, state: state, actions: actions)
+        } else {
+            LysPaneHeaderHost(
+                model: LysPaneHeaderModel(
+                    systemImage: "terminal",
+                    title: session.title,
+                    path: session.workingDirectory.map(abbreviatingHome),
+                    rollup: session.agentRollup),
+                session: session, state: state, actions: actions)
         }
     }
+}
 
-    private var iconStyle: AnyShapeStyle {
-        isFocused
-            ? AnyShapeStyle(Color(nsColor: Theme.accent))
-            : AnyShapeStyle(.tertiary)
+private struct RemoteSessionPaneHeader: View {
+    @ObservedObject var session: TerminalSession
+    @ObservedObject var connection: RemoteConnection
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
+
+    var body: some View {
+        LysPaneHeaderHost(
+            model: LysPaneHeaderModel(
+                systemImage: "terminal",
+                title: session.title,
+                // The sidebar's name for the machine: its ssh config alias.
+                host: SidebarMachine(connection: connection).label,
+                path: connection.workingDirectory.map { remoteHome($0, user: connection.user) } ?? "",
+                rollup: session.agentRollup,
+                tooltip: connection.destination),
+            session: session, state: state, actions: actions)
     }
+}
+
+private struct FilePaneHeader: View {
+    @ObservedObject var file: FileTab
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
+
+    var body: some View {
+        LysPaneHeaderHost(
+            model: LysPaneHeaderModel(
+                systemImage: "doc.text", title: file.name,
+                isDirty: file.isDirty, tooltip: file.path),
+            session: nil, state: state, actions: actions)
+    }
+}
+
+private struct BrowserPaneHeader: View {
+    @ObservedObject var browser: BrowserTab
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
+
+    var body: some View {
+        LysPaneHeaderHost(
+            model: LysPaneHeaderModel(
+                systemImage: "globe", title: browser.title, tooltip: browser.urlString),
+            session: nil, state: state, actions: actions)
+    }
+}
+
+/// Mounts the AppKit header in the SwiftUI pane grid.
+private struct LysPaneHeaderHost: NSViewRepresentable {
+    let model: LysPaneHeaderModel
+    let session: TerminalSession?
+    let state: LysPaneHeaderState
+    let actions: LysPaneHeaderActions
+
+    func makeNSView(context: Context) -> LysPaneHeaderView {
+        let view = LysPaneHeaderView(frame: .zero)
+        updateNSView(view, context: context)
+        return view
+    }
+
+    func updateNSView(_ view: LysPaneHeaderView, context: Context) {
+        view.focus = actions.focus
+        view.split = actions.split
+        view.toggleZoom = actions.toggleZoom
+        view.closePane = actions.closePane
+        view.onMove = actions.onMove
+        view.onMoveEnded = actions.onMoveEnded
+        view.apply(
+            model: model, session: session, isFocused: state.isFocused,
+            multiplePanes: state.multiplePanes, isZoomed: state.isZoomed,
+            allowsMove: state.allowsMove, paneHovered: state.paneHovered)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: LysPaneHeaderView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 400, height: LysPaneHeaderView.height)
+    }
+}
+
+/// The usual home folders on Linux and macOS hosts, shown as ~.
+private func remoteHome(_ path: String, user: String) -> String {
+    guard !user.isEmpty else { return path }
+    for home in ["/home/\(user)", "/Users/\(user)"] + (user == "root" ? ["/root"] : []) {
+        if path == home { return "~" }
+        if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
+    }
+    return path
+}
+
+private func abbreviatingHome(_ path: String) -> String {
+    // The shell reports its directory as a file URL (OSC 7).
+    var path = path
+    if path.hasPrefix("file://"), let url = URL(string: path) { path = url.path }
+    let home = NSHomeDirectory()
+    if path == home { return "~" }
+    if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
+    return path
 }
 
 /// Mounts a session's find bar only while it is open, so a closed bar never

@@ -224,7 +224,8 @@ struct ContentView: View {
                                 },
                                 onNewFilePane: {
                                     manager.openFileToSide($0)
-                                }
+                                },
+                                onClosePane: { manager.closeSelectedTab() }
                             )
                         } else {
                             emptyState
@@ -234,7 +235,8 @@ struct ContentView: View {
                     // Opaque so the pane gaps hide the unselected diffs behind,
                     // except while a diff tab is up — then stay clear so its
                     // web view shows through from the stack below.
-                    .background(paneLayerIsOpaque ? AnyShapeStyle(Color(nsColor: Theme.background)) : AnyShapeStyle(Color.clear))
+                    // The gaps between pane cards share the sidebar's colour.
+                    .background(paneLayerIsOpaque ? AnyShapeStyle(Color(nsColor: Theme.sidebar)) : AnyShapeStyle(Color.clear))
                     .zIndex(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
