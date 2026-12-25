@@ -320,9 +320,13 @@ final class TmuxAgentScanner: ObservableObject {
         let scan = result ?? TmuxScan()
         if scans[machine.key] != scan { scans[machine.key] = scan }
         var shown: [String: UUID] = [:]
+        var clientSessions: [UUID: String] = [:]
         for client in keroClients(on: machine, in: scan) {
             shown[client.client.paneID] = client.session.id
+            clientSessions[client.session.id] = client.client.sessionName
         }
+        // The pane headers' "tmux: client" chip reads this.
+        LysTmuxClients.shared.update(machine: machine.key, sessions: clientSessions)
         if shownPanes[machine.key] != shown { shownPanes[machine.key] = shown }
     }
 

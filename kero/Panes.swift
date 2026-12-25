@@ -34,6 +34,10 @@ enum PaneContent: nonisolated Identifiable {
         if case .file = self { return true }
         return false
     }
+    var isBrowser: Bool {
+        if case .browser = self { return true }
+        return false
+    }
 }
 
 extension PaneContent {
