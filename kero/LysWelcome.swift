@@ -476,13 +476,9 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
                     above: list, card: card, note: notes)
     }
 
-    /// Settings is a SwiftUI scene that ignores showSettingsWindow:, so this
-    /// runs the app menu's Settings item, as Command-comma does.
+    /// Opens Settings on its Hosts page.
     @objc private func openSettings() {
-        guard let menu = NSApp.mainMenu?.items.first?.submenu,
-              let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," })
-        else { return }
-        menu.performActionForItem(at: index)
+        LysSettingsWindowController.shared.show(.hosts)
     }
 
     // MARK: Actions

@@ -340,6 +340,29 @@ enum DebugTestHooks {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             return path
 
+        case "settings.capture":
+            // Opens Settings on a page, optionally searching, and saves a picture.
+            let controller = LysSettingsWindowController.shared
+            controller.show(request["page"].flatMap { ($0 as? String).flatMap(LysSettingsWindowController.Page.init(rawValue:)) })
+            if let query = request["search"] as? String { controller.debugSearch(query) }
+            try await Task.sleep(for: .milliseconds(300))
+            guard let path = request["path"] as? String,
+                  let view = controller.window?.contentView?.superview ?? controller.window?.contentView
+            else { throw Failure(description: "path required") }
+            let previous = NSApp.appearance
+            if let name = request["appearance"] as? String {
+                NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            defer { NSApp.appearance = previous }
+            view.layoutSubtreeIfNeeded()
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                throw Failure(description: "no bitmap")
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            return path
+
         case "state":
             let manager = try manager()
             return manager.projects.enumerated().map { index, project in

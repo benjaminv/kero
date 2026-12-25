@@ -14,7 +14,6 @@ struct SidebarView: View {
     @ObservedObject var manager: TerminalManager
     let bottomBarHeight: CGFloat
     @ObservedObject private var themeChanges = Theme.changes
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("leftSidebarWidth") private var width: Double = 220
 
@@ -58,7 +57,7 @@ struct SidebarView: View {
                     systemImage: "gearshape",
                     tooltip: "Settings (⌘,)",
                     tooltipAlignment: .trailing
-                ) { openSettings() }
+                ) { LysSettingsWindowController.shared.show() }
             }
             .padding(.horizontal, 8)
             .frame(height: bottomBarHeight)
