@@ -14,6 +14,12 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.0.0]
+
+- Kero Remote is now Lys, with a new icon. Your projects, hosts, port forwards and sidebar layout carry over on first launch
+- To switch: quit Kero Remote, extract Lys.app to /Applications, open it once, then delete Kero Remote.app. macOS asks again for notification and other permissions, and Lys needs pinning in the Dock again
+- Terminals already open in tmux keep pointing at Kero Remote until you open a new one: the `kero` command and the ssh helper work again in new terminals
+
 ## [0.1.48-remote.13]
 
 - Manage tmux from the sidebar: right-click a machine for "New tmux Session…" and "Reopen Closed Agent…"; a session for "New Claude Agent…", "Hide Session" and "Kill Session…"; an agent for "Move to Session" and "Close Window…"
