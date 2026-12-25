@@ -326,7 +326,7 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         // The key to the dots, under the drawing that shows them.
         let key = NSStackView(views: [
             (TmuxAgent.State.working, String(localized: "Working")),
-            (.waiting, String(localized: "Waiting for you")),
+            (.waiting, String(localized: "Needs input")),
             (.error, String(localized: "Error")),
             (.idle, String(localized: "Idle")),
         ].map { state, name in

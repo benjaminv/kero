@@ -1936,7 +1936,7 @@ final class SidebarAgentRowView: NSView {
         case .working:
             toolTip = String(localized: "\(agent.name) is working", comment: "Tooltip on a sidebar tmux agent row.")
         case .waiting:
-            toolTip = String(localized: "\(agent.name) is waiting for you", comment: "Tooltip on a sidebar tmux agent row whose Claude asked for permission or asked a question.")
+            toolTip = String(localized: "\(agent.name) needs input", comment: "Tooltip on a sidebar tmux agent row whose Claude asked for permission or asked a question.")
         case .error:
             toolTip = String(localized: "\(agent.name) stopped on an error", comment: "Tooltip on a sidebar tmux agent row whose last turn ended on an API error.")
         case .idle:
