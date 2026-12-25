@@ -427,8 +427,10 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         showHostMessage(String(localized: "Testing \(address)…"), isProblem: false)
         Task { @MainActor [weak self] in
             let outcome = await HostConnectionTest.run(arguments: arguments, label: address)
-            guard let self, self.trimmedAddress == address else { return }
+            guard let self else { return }
             self.isWorking = false
+            // The address changed while testing: that result is not for it.
+            guard self.trimmedAddress == address else { return self.updateFooter() }
             self.hostTested = true
             self.showHostMessage(
                 outcome.succeeded ? outcome.message : Self.sentence(outcome.message) + " " + String(localized: "You can still add it."),

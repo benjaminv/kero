@@ -427,7 +427,9 @@ extension TerminalManager {
     /// login shell, as the user would after typing `ssh`, so Kero's ssh helper
     /// follows the connection. The tab goes in the selected project when it
     /// already works on `machine`, then any project that does, then a new one.
-    /// Returns the tab's id; nil when `machine` has no ssh arguments.
+    /// Returns the tab's id; nil when `machine` has no ssh arguments. Finding
+    /// the remote shell reads /proc, so on a macOS host the tab connects but
+    /// `command` is never typed.
     func newTab(on machine: SidebarMachine, named name: String, typing command: String) -> UUID? {
         guard let arguments = machine.sshArguments else { return nil }
         let onMachine: (Project) -> Bool = { project in
