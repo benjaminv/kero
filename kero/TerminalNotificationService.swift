@@ -119,7 +119,7 @@ final class TerminalNotificationService: NSObject, UNUserNotificationCenterDeleg
 
     private func deliver(_ message: String, sessionID: UUID?) {
         let content = UNMutableNotificationContent()
-        content.title = "Kero"
+        content.title = "Lys"
         content.body = message
         content.sound = .default
         if let sessionID {

@@ -42,7 +42,7 @@ nonisolated enum TmuxSetup {
     static func run(_ arguments: [String], on target: Target) async -> [Item] {
         guard let ssh = target.sshArguments else { return await run(arguments) }
         guard let bundle = scriptURL?.deletingLastPathComponent(), let archive = archive(bundle) else {
-            return [Item(key: "result", state: "error", detail: String(localized: "The setup script is missing from Kero."))]
+            return [Item(key: "result", state: "error", detail: String(localized: "The setup script is missing from Lys."))]
         }
         // The files go up on stdin into a private temporary folder, which is
         // removed whatever the script's outcome. bash, not the login shell,
@@ -91,7 +91,7 @@ nonisolated enum TmuxSetup {
 
     static func run(_ arguments: [String]) async -> [Item] {
         guard let script = scriptURL else {
-            return [Item(key: "result", state: "error", detail: String(localized: "The setup script is missing from Kero."))]
+            return [Item(key: "result", state: "error", detail: String(localized: "The setup script is missing from Lys."))]
         }
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -139,7 +139,7 @@ nonisolated enum TmuxSetup {
     static func title(for key: String) -> String {
         switch key {
         case "tools": String(localized: "Tools (tmux, git, jq)")
-        case "settings": String(localized: "Kero tmux settings")
+        case "settings": String(localized: "Lys tmux settings")
         case "plugin:tmux-resurrect": "tmux-resurrect"
         case "plugin:tmux-continuum": "tmux-continuum"
         case "patch": String(localized: "tmux-resurrect fix")
@@ -165,7 +165,7 @@ nonisolated enum TmuxSetup {
         switch state {
         case "ok": String(localized: "OK")
         case "missing": String(localized: "Missing")
-        case "differs": String(localized: "Differs from Kero's copy")
+        case "differs": String(localized: "Differs from Lys's copy")
         case "needed": String(localized: "Will be set up")
         case "pending": String(localized: "Waiting")
         case "other": String(localized: "Left as it is")
@@ -228,7 +228,7 @@ final class TmuxSetupSheetController: NSObject {
         let heading = NSTextField(labelWithString: String(localized: "tmux on \(target.label)"))
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         let intro = NSTextField(wrappingLabelWithString: String(
-            localized: "Kero sets up tmux-resurrect and tmux-continuum so tmux sessions, and the Claude sessions in them, come back after a restart. It checks everything before changing anything, backs up each file it changes, and never restarts tmux."))
+            localized: "Lys sets up tmux-resurrect and tmux-continuum so tmux sessions, and the Claude sessions in them, come back after a restart. It checks everything before changing anything, backs up each file it changes, and never restarts tmux."))
         intro.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         intro.textColor = .secondaryLabelColor
 

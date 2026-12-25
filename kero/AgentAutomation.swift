@@ -416,7 +416,7 @@ extension TerminalSession {
             kind: kind,
             phase: .working,
             authority: .command,
-            reason: "Kero launched \(kind.displayName)",
+            reason: "Lys launched \(kind.displayName)",
             processID: nil,
             unseen: false
         )

@@ -199,13 +199,13 @@ final class RemotePaneHeaderView: NSView {
             )
         case .unmanaged:
             return String(
-                localized: "Remote tools unavailable - connection not managed by Kero",
-                comment: "Right pane header when an ssh session was started in a way Kero cannot follow."
+                localized: "Remote tools unavailable - connection not managed by Lys",
+                comment: "Right pane header when an ssh session was started in a way Lys cannot follow."
             )
         case .helperBypassed:
             return String(
-                localized: "Remote tools unavailable - Kero's ssh helper was not used",
-                comment: "Right pane header when Kero's shell integration is active but a stock ssh ran anyway, so the integration did not take effect."
+                localized: "Remote tools unavailable - Lys's ssh helper was not used",
+                comment: "Right pane header when Lys's shell integration is active but a stock ssh ran anyway, so the integration did not take effect."
             )
         }
     }

@@ -64,11 +64,11 @@ struct SettingsView: View {
 
                 if settings.languageRequiresRelaunch {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Relaunch Kero to apply the language change.")
+                        Text("Relaunch Lys to apply the language change.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Relaunch Kero") {
+                        Button("Relaunch Lys") {
                             relaunch()
                         }
                     }
@@ -280,7 +280,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 600)
         .alert(
-            "Couldn’t Relaunch Kero",
+            "Couldn’t Relaunch Lys",
             isPresented: $isShowingRelaunchError
         ) {
             Button("OK", role: .cancel) {}

@@ -678,7 +678,7 @@ enum KeroAutomationCommandLine {
         let target = try parseAgentTarget(targetArgs, command: "+agent read")
         let agent = try connection.automationRequest(method: "agent.get", params: target.params)
         guard let paneID = agent.objectValue?["pane_id"]?.stringValue else {
-            throw CLIError.message("Kero returned an agent without a pane ID.")
+            throw CLIError.message("Lys returned an agent without a pane ID.")
         }
         return try connection.automationRequest(method: "pane.read", params: [
             "pane_id": .string(paneID),
@@ -759,12 +759,12 @@ enum KeroAutomationCommandLine {
                     throw error
                 }
                 throw CLIError.message(
-                    "agent_not_running: The launched agent exited before Kero recognized it."
+                    "agent_not_running: The launched agent exited before Lys recognized it."
                 )
             }
             Thread.sleep(forTimeInterval: 0.1)
         } while Date() < deadline
-        throw CLIError.message("Timed out waiting for Kero to recognize the launched agent.")
+        throw CLIError.message("Timed out waiting for Lys to recognize the launched agent.")
     }
 
     // MARK: - Parsing
@@ -930,7 +930,7 @@ enum KeroAutomationCommandLine {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let data = try encoder.encode(value)
         guard let output = String(data: data, encoding: .utf8) else {
-            throw CLIError.message("Could not encode Kero's automation response.")
+            throw CLIError.message("Could not encode Lys's automation response.")
         }
         print(output)
     }

@@ -255,7 +255,7 @@ final class HostStore: ObservableObject {
             do { _ = try Self.jumpChain(for: jump, hosts: probe, seen: [name]) } catch JumpProblem.loop {
                 return String(localized: "These jump hosts go round in a loop.")
             } catch {
-                return String(localized: "Kero follows at most three jump hosts.")
+                return String(localized: "Lys follows at most three jump hosts.")
             }
         }
         return nil

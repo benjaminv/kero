@@ -23,7 +23,7 @@ struct keroApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("kero", id: "main") {
+        WindowGroup("Lys", id: "main") {
             WindowRootView()
         }
         .windowStyle(.hiddenTitleBar)
