@@ -405,34 +405,34 @@
         }
       }
     },
-    "`kero +themes` needs an interactive terminal. Use `kero +themes --list` to print theme names." : {
+    "`lys +themes` needs an interactive terminal. Use `lys +themes --list` to print theme names." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero +themes`には対話型ターミナルが必要です。テーマ名を表示するには`kero +themes --list`を使ってください。"
+            "value" : "`lys +themes`には対話型ターミナルが必要です。テーマ名を表示するには`lys +themes --list`を使ってください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero +themes` 需要交互式终端。请使用 `kero +themes --list` 列出主题名称。"
+            "value" : "`lys +themes` 需要交互式终端。请使用 `lys +themes --list` 列出主题名称。"
           }
         }
       }
     },
-    "`kero` must be run inside a Lys terminal." : {
+    "`lys` must be run inside a Lys terminal." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero`はLysのターミナル内で実行してください。"
+            "value" : "`lys`はLysのターミナル内で実行してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero` 必须在 Lys 终端内运行。"
+            "value" : "`lys` 必须在 Lys 终端内运行。"
           }
         }
       }
@@ -6820,18 +6820,18 @@
         }
       }
     },
-    "This kero CLI does not understand theme catalog version %lld." : {
+    "This lys CLI does not understand theme catalog version %lld." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このkero CLIはテーマカタログのバージョン%lldに対応していません。"
+            "value" : "このlys CLIはテーマカタログのバージョン%lldに対応していません。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此 kero CLI 无法识别主题列表版本 %lld。"
+            "value" : "此 lys CLI 无法识别主题列表版本 %lld。"
           }
         }
       }
@@ -7195,34 +7195,34 @@
         }
       }
     },
-    "Unknown kero command “%@”. Run `kero +help`." : {
+    "Unknown lys command “%@”. Run `lys +help`." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不明なkeroコマンド「%@」です。`kero +help`を実行してください。"
+            "value" : "不明なlysコマンド「%@」です。`lys +help`を実行してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未知的 kero 命令“%@”。请运行 `kero +help`。"
+            "value" : "未知的 lys 命令“%@”。请运行 `lys +help`。"
           }
         }
       }
     },
-    "Unknown option “%@”. Run `kero +themes --help`." : {
+    "Unknown option “%@”. Run `lys +themes --help`." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不明なオプション「%@」です。`kero +themes --help`を実行してください。"
+            "value" : "不明なオプション「%@」です。`lys +themes --help`を実行してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未知选项“%@”。请运行 `kero +themes --help`。"
+            "value" : "未知选项“%@”。请运行 `lys +themes --help`。"
           }
         }
       }
@@ -7387,24 +7387,24 @@
         }
       }
     },
-    "Usage:\n  kero\n  kero <command> [arguments...]\n  kero +themes [--dark | --light]\n  kero +themes --list [--dark | --light]\n  kero +help\n\nWith no arguments, kero creates a project with a normal login shell.\nAn argv creates a project whose first terminal runs it directly.\n\n+themes browses Kero's themes in the terminal. Moving through the list\npreviews the theme across the whole app; Return saves it and Esc\nrestores the previous theme." : {
+    "Usage:\n  lys\n  lys <command> [arguments...]\n  lys +themes [--dark | --light]\n  lys +themes --list [--dark | --light]\n  lys +help\n\nWith no arguments, lys creates a project with a normal login shell.\nAn argv creates a project whose first terminal runs it directly.\n\n+themes browses Lys's themes in the terminal. Moving through the list\npreviews the theme across the whole app; Return saves it and Esc\nrestores the previous theme." : {
       "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使い方:\n  kero\n  kero <コマンド> [引数...]\n  kero +themes [--dark | --light]\n  kero +themes --list [--dark | --light]\n  kero +help\n\n引数なしの場合、keroは通常のログインシェルでプロジェクトを作成します。\n引数を指定すると、最初のターミナルでそのコマンドを直接実行するプロジェクトを作成します。\n\n+themesではターミナル内でKeroのテーマを閲覧できます。リストを移動すると\nアプリ全体でテーマをプレビューし、Returnで保存、Escで以前のテーマに戻します。"
+            "value" : "使い方:\n  lys\n  lys <コマンド> [引数...]\n  lys +themes [--dark | --light]\n  lys +themes --list [--dark | --light]\n  lys +help\n\n引数なしの場合、keroは通常のログインシェルでプロジェクトを作成します。\n引数を指定すると、最初のターミナルでそのコマンドを直接実行するプロジェクトを作成します。\n\n+themesではターミナル内でLysのテーマを閲覧できます。リストを移動すると\nアプリ全体でテーマをプレビューし、Returnで保存、Escで以前のテーマに戻します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用法：\n  kero\n  kero <命令> [参数...]\n  kero +themes [--dark | --light]\n  kero +themes --list [--dark | --light]\n  kero +help\n\n不带参数时，kero 会创建一个使用普通登录 Shell 的项目。\n若提供命令参数，则创建项目并在第一个终端中直接运行该命令。\n\n+themes 可在终端中浏览 Kero 主题。在列表中移动时，\n会在整个应用中预览主题；按 Return 保存，按 Esc 恢复之前的主题。"
+            "value" : "用法：\n  lys\n  lys <命令> [参数...]\n  lys +themes [--dark | --light]\n  lys +themes --list [--dark | --light]\n  lys +help\n\n不带参数时，lys 会创建一个使用普通登录 Shell 的项目。\n若提供命令参数，则创建项目并在第一个终端中直接运行该命令。\n\n+themes 可在终端中浏览 Lys 主题。在列表中移动时，\n会在整个应用中预览主题；按 Return 保存，按 Esc 恢复之前的主题。"
           }
         }
       }
     },
-    "Usage:\n  kero\n  kero <command> [arguments...]\n  kero +themes [--dark | --light]\n  kero +themes --list [--dark | --light]\n  kero +pane <command> [options]\n  kero +agent <command> [options]\n  kero +help\n\nWith no arguments, kero creates a project with a normal login shell.\nAn argv creates a project whose first terminal runs it directly.\n\n+themes browses Kero's themes in the terminal. Moving through the list\npreviews the theme across the whole app; Return saves it and Esc\nrestores the previous theme.\n\n+pane provides project-scoped terminal layout, input, viewport reads,\nand output waits. +agent adds recognized-agent start, guarded prompts,\nlifecycle waits, result reads, and an installable, auto-updating\nskill for compatible coding agents. Run either command with --help for\nits complete contract." : {
+    "Usage:\n  lys\n  lys <command> [arguments...]\n  lys +themes [--dark | --light]\n  lys +themes --list [--dark | --light]\n  lys +pane <command> [options]\n  lys +agent <command> [options]\n  lys +help\n\nWith no arguments, lys creates a project with a normal login shell.\nAn argv creates a project whose first terminal runs it directly.\n\n+themes browses Lys's themes in the terminal. Moving through the list\npreviews the theme across the whole app; Return saves it and Esc\nrestores the previous theme.\n\n+pane provides project-scoped terminal layout, input, viewport reads,\nand output waits. +agent adds recognized-agent start, guarded prompts,\nlifecycle waits, result reads, and an installable, auto-updating\nskill for compatible coding agents. Run either command with --help for\nits complete contract." : {
 
     },
     "Use Automatic Directory" : {

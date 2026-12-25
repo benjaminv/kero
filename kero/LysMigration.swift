@@ -48,3 +48,16 @@ enum LysMigration {
         try? fm.copyItem(at: source, to: target)
     }
 }
+
+/// App bundles this fork has shipped as. Files linked into one of them were
+/// installed by Lys (or Kero Remote before it), not by upstream Kero.
+enum LysBundles {
+    private static let names = ["Lys.app", "Lys Debug.app", "Kero Remote.app"]
+
+    static func owns(_ target: URL) -> Bool {
+        let path = target.standardizedFileURL.path
+        let own = Bundle.main.bundleURL.standardizedFileURL.path + "/Contents/Resources/"
+        if path.hasPrefix(own) { return true }
+        return names.contains { path.contains("/\($0)/Contents/Resources/") }
+    }
+}

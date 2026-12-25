@@ -79,7 +79,7 @@ enum KeroAutomationCommandLine {
             return .object(["help": .bool(true)])
         default:
             throw CLIError.message(
-                "Unknown +pane command \(command). Run `kero +pane --help`."
+                "Unknown +pane command \(command). Run `lys +pane --help`."
             )
         }
     }
@@ -131,7 +131,7 @@ enum KeroAutomationCommandLine {
             index += 1
         }
         guard index < arguments.count, arguments[index] == "--" else {
-            throw CLIError.message("`kero +pane run` requires `-- command [arguments...]`.")
+            throw CLIError.message("`lys +pane run` requires `-- command [arguments...]`.")
         }
         let argv = Array(arguments.dropFirst(index + 1))
         guard !argv.isEmpty else {
@@ -161,7 +161,7 @@ enum KeroAutomationCommandLine {
             index += 1
         }
         guard let text else {
-            throw CLIError.message("`kero +pane send` requires --text.")
+            throw CLIError.message("`lys +pane send` requires --text.")
         }
         var params = targetParams(paneID: paneID)
         params["text"] = .string(text)
@@ -201,7 +201,7 @@ enum KeroAutomationCommandLine {
             index += 1
         }
         guard let needle, !needle.isEmpty else {
-            throw CLIError.message("`kero +pane wait-output` requires --contains.")
+            throw CLIError.message("`lys +pane wait-output` requires --contains.")
         }
         try validateTimeout(timeoutMS)
         let deadline = Date().addingTimeInterval(Double(timeoutMS) / 1_000)
@@ -351,7 +351,7 @@ enum KeroAutomationCommandLine {
 
         default:
             throw CLIError.message(
-                "Unknown +agent skill command \(command). Run `kero +agent skill --help`."
+                "Unknown +agent skill command \(command). Run `lys +agent skill --help`."
             )
         }
     }
@@ -398,7 +398,7 @@ enum KeroAutomationCommandLine {
     private static func printSkillStatus(
         _ snapshots: [KeroAutomationSkill.Snapshot]
     ) {
-        print("Kero automation skill")
+        print("Lys automation skill")
         for snapshot in snapshots {
             print("  \(agentNames(snapshot.destination)): \(skillStateLabel(snapshot.state))")
             print("    \(abbreviatedHomePath(snapshot.url))")
@@ -410,9 +410,9 @@ enum KeroAutomationCommandLine {
         changed: Bool
     ) {
         if changed {
-            print("Installed Kero automation skill.")
+            print("Installed Lys automation skill.")
         } else {
-            print("Kero automation skill is already installed and current.")
+            print("Lys automation skill is already installed and current.")
         }
         for result in results {
             let action = result.previousState == .current ? "Already linked" : "Linked"
@@ -429,9 +429,9 @@ enum KeroAutomationCommandLine {
         changed: Bool
     ) {
         if changed {
-            print("Uninstalled Kero automation skill.")
+            print("Uninstalled Lys automation skill.")
         } else {
-            print("Kero automation skill is not installed.")
+            print("Lys automation skill is not installed.")
         }
         for result in results {
             let action = result.previousState == .missing ? "Not installed" : "Removed"
@@ -467,7 +467,7 @@ enum KeroAutomationCommandLine {
         case .missing: "Not installed"
         case .current: "Installed and current"
         case .updateAvailable: "Needs relinking"
-        case .unmanaged: "Present but not managed by Kero"
+        case .unmanaged: "Present but not managed by Lys"
         case .modified: "Locally modified"
         }
     }
@@ -548,7 +548,7 @@ enum KeroAutomationCommandLine {
             return .object(["help": .bool(true)])
         default:
             throw CLIError.message(
-                "Unknown +agent command \(command). Run `kero +agent --help`."
+                "Unknown +agent command \(command). Run `lys +agent --help`."
             )
         }
     }
@@ -558,7 +558,7 @@ enum KeroAutomationCommandLine {
         connection: AppConnection
     ) throws -> KeroJSONValue {
         guard let alias = arguments.first, !alias.hasPrefix("--") else {
-            throw CLIError.message("`kero +agent start` requires an alias.")
+            throw CLIError.message("`lys +agent start` requires an alias.")
         }
         var paneID: String?
         var kind: String?
@@ -585,7 +585,7 @@ enum KeroAutomationCommandLine {
             index += 1
         }
         guard let kind else {
-            throw CLIError.message("`kero +agent start` requires --kind.")
+            throw CLIError.message("`lys +agent start` requires --kind.")
         }
         guard (3_000...300_000).contains(timeoutMS) else {
             throw CLIError.message("Agent start timeout must be between 3000 and 300000 milliseconds.")
@@ -922,7 +922,7 @@ enum KeroAutomationCommandLine {
     }
 
     private static func unknownOption(_ value: String, command: String) -> CLIError {
-        .message("Unknown option \(value) for `kero \(command)`. Run `kero \(command.components(separatedBy: " ").first ?? command) --help`.")
+        .message("Unknown option \(value) for `lys \(command)`. Run `lys \(command.components(separatedBy: " ").first ?? command) --help`.")
     }
 
     private static func printJSON(_ value: KeroJSONValue) throws {
@@ -940,15 +940,15 @@ enum KeroAutomationCommandLine {
     private static func printPaneHelp() {
         print("""
         Usage:
-          kero +pane current
-          kero +pane list
-          kero +pane get [--pane ID | --current]
-          kero +pane split [--pane ID] [--left|--right|--up|--down] [--cwd PATH] [--focus]
-          kero +pane run [--pane ID] -- command [arguments...]
-          kero +pane send [--pane ID] --text TEXT [--enter]
-          kero +pane read [--pane ID] [--lines N] [--columns N]
-          kero +pane wait-output [--pane ID] --contains TEXT [--timeout MS]
-          kero +pane protocol
+          lys +pane current
+          lys +pane list
+          lys +pane get [--pane ID | --current]
+          lys +pane split [--pane ID] [--left|--right|--up|--down] [--cwd PATH] [--focus]
+          lys +pane run [--pane ID] -- command [arguments...]
+          lys +pane send [--pane ID] --text TEXT [--enter]
+          lys +pane read [--pane ID] [--lines N] [--columns N]
+          lys +pane wait-output [--pane ID] --contains TEXT [--timeout MS]
+          lys +pane protocol
 
         Targets default to the invoking terminal. Splits default to the right
         and never steal focus unless --focus is explicit. `run` accepts argv
@@ -960,27 +960,27 @@ enum KeroAutomationCommandLine {
     private static func printAgentHelp() {
         print("""
         Usage:
-          kero +agent list
-          kero +agent get ALIAS | --pane ID | --current
-          kero +agent start ALIAS --kind KIND [--pane ID] [--focus] [--timeout MS] [-- agent-arguments...]
-          kero +agent prompt ALIAS --text TEXT [--wait] [--timeout MS]
-          kero +agent read ALIAS [--lines N] [--columns N]
-          kero +agent wait ALIAS [--state idle,done,blocked] [--timeout MS]
-          kero +agent skill <path|print|status|install|uninstall> [options]
-          kero +agent explain
+          lys +agent list
+          lys +agent get ALIAS | --pane ID | --current
+          lys +agent start ALIAS --kind KIND [--pane ID] [--focus] [--timeout MS] [-- agent-arguments...]
+          lys +agent prompt ALIAS --text TEXT [--wait] [--timeout MS]
+          lys +agent read ALIAS [--lines N] [--columns N]
+          lys +agent wait ALIAS [--state idle,done,blocked] [--timeout MS]
+          lys +agent skill <path|print|status|install|uninstall> [options]
+          lys +agent explain
 
         Supported kinds: codex, claude, gemini, grok, opencode, cursor-agent,
         aider, amp, and pi. Agent start requires an existing available shell and
-        never creates layout; it returns after Kero recognizes the launched process.
+        never creates layout; it returns after Lys recognizes the launched process.
         Guarded prompts accept agents in created, working, idle, or done. While
         an agent is working, its CLI decides whether input steers the active
         turn or queues it. Use +pane send only when raw input is intentional.
-        Kero never infers lifecycle from rendered terminal text. After Kero
+        Lys never infers lifecycle from rendered terminal text. After Lys
         submits a prompt, only a provider-native hook or plugin can advance it
         to blocked, idle, or done. A reported idle background agent appears as
         done until its pane is focused. Without an integration, inspect the
         terminal output instead of relying on a lifecycle wait. `skill install`
-        explicitly links Kero's bundled coordination skill into supported
+        explicitly links Lys's bundled coordination skill into supported
         agents; it never changes user files unless invoked.
         """)
     }
@@ -988,22 +988,22 @@ enum KeroAutomationCommandLine {
     private static func printAgentSkillHelp() {
         print("""
         Usage:
-          kero +agent skill path
-          kero +agent skill print
-          kero +agent skill status [--provider PROVIDER] [--json]
-          kero +agent skill install [--provider PROVIDER] [--force] [--json]
-          kero +agent skill uninstall [--provider PROVIDER] [--force] [--json]
+          lys +agent skill path
+          lys +agent skill print
+          lys +agent skill status [--provider PROVIDER] [--json]
+          lys +agent skill install [--provider PROVIDER] [--force] [--json]
+          lys +agent skill uninstall [--provider PROVIDER] [--force] [--json]
 
         PROVIDER may be all, universal, codex, claude, gemini, grok, cursor,
         opencode, amp, or pi. The default is all. Codex, Gemini, Cursor,
         Grok, OpenCode, Amp, and Pi share ~/.agents/skills; Claude uses
         ~/.claude/skills. Existing local changes are never replaced or removed
-        without --force. Installation uses symlinks to Kero's app bundle, so
+        without --force. Installation uses symlinks to Lys's app bundle, so
         app updates update the skill without reinstalling it. Reload skills or
-        restart an already-running agent after first installation or a Kero
+        restart an already-running agent after first installation or a Lys
         update.
 
-        path and print expose Kero's read-only bundled skill without installing
+        path and print expose Lys's read-only bundled skill without installing
         it. Management commands are human-readable by default; pass --json for
         stable machine-readable output.
         """)
@@ -1011,7 +1011,7 @@ enum KeroAutomationCommandLine {
 
     private static func printAgentContract() {
         print("""
-        Kero agent automation contract
+        Lys agent automation contract
 
         1. A pane is layout. A terminal is raw I/O. An agent is a recognized
            terminal occupant with semantic state. These IDs are not interchangeable.
@@ -1024,16 +1024,16 @@ enum KeroAutomationCommandLine {
         5. Agent prompts require both a live recognized process and an allowed
            lifecycle state. Raw +pane send is a visibly separate escape hatch
            and can interact with any terminal program.
-        6. A recognized process Kero launched is created until its first prompt.
-           The model is never asked to report lifecycle, and Kero never guesses
+        6. A recognized process Lys launched is created until its first prompt.
+           The model is never asked to report lifecycle, and Lys never guesses
            from rendered terminal text. Provider-native lifecycle events are the
            only source of blocked and completed transitions. Without one, inspect
            the terminal output directly. Reported unseen idle is presented as done.
-        7. The optional kero-automation Agent Skill teaches this workflow to
+        7. The optional lys-automation Agent Skill teaches this workflow to
            compatible agents. Enable AI in Settings or install it explicitly
-           with `kero +agent skill install`. The AI setting also manages only
-           the provider integrations Kero can use as lifecycle authorities.
-           Both the skill and those integrations link to Kero's app bundle so
+           with `lys +agent skill install`. The AI setting also manages only
+           the provider integrations Lys can use as lifecycle authorities.
+           Both the skill and those integrations link to Lys's app bundle so
            app updates do not leave stale copies installed.
         """)
     }

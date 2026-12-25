@@ -10,16 +10,20 @@ import Foundation
 /// Gemini, Grok, Cursor, OpenCode, Amp, and Pi; Claude currently requires its
 /// own root.
 enum KeroAutomationSkill {
-    static let name = "kero-automation"
+    static let name = "lys-automation"
+    /// Kero Remote and Lys 1.0 installed the skill under this name.
+    static let legacyName = "kero-automation"
 
     enum Destination: String, CaseIterable {
         case universal
         case claude
 
-        var relativeDirectory: String {
+        var relativeDirectory: String { relativeDirectory(for: KeroAutomationSkill.name) }
+
+        func relativeDirectory(for skill: String) -> String {
             switch self {
-            case .universal: ".agents/skills/\(KeroAutomationSkill.name)"
-            case .claude: ".claude/skills/\(KeroAutomationSkill.name)"
+            case .universal: ".agents/skills/\(skill)"
+            case .claude: ".claude/skills/\(skill)"
             }
         }
 
@@ -87,7 +91,8 @@ enum KeroAutomationSkill {
         }
     }
 
-    private static let manifestName = ".kero-managed.json"
+    private static let manifestName = ".lys-managed.json"
+    private static let legacyManifestName = ".kero-managed.json"
 
     static func bundledSkillURL() throws -> URL {
         try source().skillURL
@@ -149,7 +154,7 @@ enum KeroAutomationSkill {
             )
         }
 
-        return try existing.map { item in
+        let results = try existing.map { item in
             if item.state != .current {
                 try replaceSkill(at: item.url, source: source)
             }
@@ -160,6 +165,9 @@ enum KeroAutomationSkill {
                 state: .current
             )
         }
+        // Only once the new skill is in place, so a failure never leaves none.
+        removeLegacy(destinations: destinations, homeURL: homeURL)
+        return results
     }
 
     static func uninstall(
@@ -180,7 +188,7 @@ enum KeroAutomationSkill {
             )
         }
 
-        return try existing.map { item in
+        let results = try existing.map { item in
             if item.state != .missing {
                 try FileManager.default.removeItem(at: item.url)
             }
@@ -190,6 +198,35 @@ enum KeroAutomationSkill {
                 previousState: item.state,
                 state: .missing
             )
+        }
+        removeLegacy(destinations: destinations, homeURL: homeURL)
+        return results
+    }
+
+    /// Removes a kero-automation folder only when it is exactly what Kero
+    /// Remote or Lys 1.0 wrote: a format 2 manifest for that skill, nothing
+    /// else in the folder, and every link pointing into one of this fork's app
+    /// bundles. Upstream Kero writes the same folder, and that copy (or any
+    /// edited one) is left alone.
+    static func removeLegacy(
+        destinations: [Destination],
+        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) {
+        for destination in unique(destinations) {
+            let url = homeURL.appendingPathComponent(
+                destination.relativeDirectory(for: legacyName), isDirectory: true)
+            guard itemType(at: url) == .typeDirectory,
+                  let data = try? Data(contentsOf: url.appendingPathComponent(legacyManifestName)),
+                  let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+                  manifest.formatVersion == 2,
+                  manifest.skill == legacyName,
+                  (try? treeEntries(at: url)) == expectedEntries(
+                      paths: manifest.links.keys, manifestFile: legacyManifestName),
+                  let links = try? symbolicLinks(at: url, paths: manifest.links.keys),
+                  links == manifest.links,
+                  links.values.allSatisfy({ LysBundles.owns(URL(fileURLWithPath: $0)) })
+            else { continue }
+            try? FileManager.default.removeItem(at: url)
         }
     }
 
@@ -294,6 +331,13 @@ enum KeroAutomationSkill {
         paths: Dictionary<String, String>.Keys,
         includesManifest: Bool
     ) -> Set<String> {
+        expectedEntries(paths: paths, manifestFile: includesManifest ? manifestName : nil)
+    }
+
+    private static func expectedEntries(
+        paths: Dictionary<String, String>.Keys,
+        manifestFile: String?
+    ) -> Set<String> {
         var allowed = Set(paths)
         for path in paths {
             var components = path.split(separator: "/").map(String.init)
@@ -303,7 +347,7 @@ enum KeroAutomationSkill {
                 components.removeLast()
             }
         }
-        if includesManifest { allowed.insert(manifestName) }
+        if let manifestFile { allowed.insert(manifestFile) }
         return allowed
     }
 
@@ -366,11 +410,11 @@ enum KeroAutomationSkill {
         )
 
         let staging = parent.appendingPathComponent(
-            ".\(name).kero-staging-\(UUID().uuidString)",
+            ".\(name).lys-staging-\(UUID().uuidString)",
             isDirectory: true
         )
         let backup = parent.appendingPathComponent(
-            ".\(name).kero-backup-\(UUID().uuidString)",
+            ".\(name).lys-backup-\(UUID().uuidString)",
             isDirectory: true
         )
         defer { try? fileManager.removeItem(at: staging) }

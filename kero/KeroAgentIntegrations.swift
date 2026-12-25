@@ -16,23 +16,42 @@ enum KeroAgentIntegrations {
         case opencode
         case grok
 
-        var marker: String { "KERO_INTEGRATION_ID=\(rawValue)" }
+        var marker: String { "LYS_INTEGRATION_ID=\(rawValue)" }
+
+        /// Kero Remote and Lys 1.0 installed the same integration under this
+        /// name; Lys removes its own copy once the new one is in place.
+        var legacyFileName: String {
+            switch self {
+            case .pi: "kero-agent-state.ts"
+            case .opencode: "kero-agent-state.js"
+            case .grok: "kero-agent-state.json"
+            }
+        }
+
+        /// Resource names the legacy links pointed at inside the app bundle.
+        var legacyResourceFileName: String {
+            switch self {
+            case .pi: "kero-agent-state.pi.txt"
+            case .opencode: "kero-agent-state.js"
+            case .grok: "kero-agent-state.grok.json"
+            }
+        }
 
         var resource: (name: String, extension: String, directories: [String?]) {
             switch self {
             case .pi:
                 return (
-                    "kero-agent-state.pi", "txt",
+                    "lys-agent-state.pi", "txt",
                     ["AgentIntegrations/pi", "pi", nil]
                 )
             case .opencode:
                 return (
-                    "kero-agent-state", "js",
+                    "lys-agent-state", "js",
                     ["AgentIntegrations/opencode", "opencode", nil]
                 )
             case .grok:
                 return (
-                    "kero-agent-state.grok", "json",
+                    "lys-agent-state.grok", "json",
                     ["AgentIntegrations/grok", "grok", nil]
                 )
             }
@@ -76,17 +95,17 @@ enum KeroAgentIntegrations {
             switch self {
             case .pi:
                 return root.appendingPathComponent(
-                    "extensions/kero-agent-state.ts",
+                    "extensions/lys-agent-state.ts",
                     isDirectory: false
                 )
             case .opencode:
                 return root.appendingPathComponent(
-                    "plugins/kero-agent-state.js",
+                    "plugins/lys-agent-state.js",
                     isDirectory: false
                 )
             case .grok:
                 return root.appendingPathComponent(
-                    "hooks/kero-agent-state.json",
+                    "hooks/lys-agent-state.json",
                     isDirectory: false
                 )
             }
@@ -157,6 +176,7 @@ enum KeroAgentIntegrations {
             }
             try replaceWithLink(at: destination, sourceURL: source.url)
         }
+        removeLegacyLinks(homeURL: homeURL, environment: environment)
     }
 
     static func preflightUninstallManaged(
@@ -190,6 +210,28 @@ enum KeroAgentIntegrations {
             if itemType(at: destination) != nil {
                 try FileManager.default.removeItem(at: destination)
             }
+        }
+        removeLegacyLinks(homeURL: homeURL, environment: environment)
+    }
+
+    /// Removes integrations Kero Remote or Lys 1.0 linked under the old
+    /// kero-agent-state name. Only a symlink into one of this fork's own app
+    /// bundles counts: upstream Kero writes the same file names, and those
+    /// (and any copied or edited file) are left alone.
+    static func removeLegacyLinks(
+        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) {
+        for kind in Kind.allCases {
+            let current = kind.destinationURL(homeURL: homeURL, environment: environment)
+            let legacy = current.deletingLastPathComponent()
+                .appendingPathComponent(kind.legacyFileName, isDirectory: false)
+            guard itemType(at: legacy) == .typeSymbolicLink,
+                  let target = symbolicLinkTarget(at: legacy),
+                  target.lastPathComponent == kind.legacyResourceFileName,
+                  LysBundles.owns(target)
+            else { continue }
+            try? FileManager.default.removeItem(at: legacy)
         }
     }
 

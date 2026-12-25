@@ -205,9 +205,10 @@
 			name = "Install ssh helper symlink";
 			outputPaths = (
 				"$(CODESIGNING_FOLDER_PATH)/Contents/MacOS/ssh",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/MacOS/lys",
 			);
 			shellPath = /bin/sh;
-			shellScript = "# Kero prepends Contents/MacOS to every terminal's PATH, so a symlink\n# named ssh beside the app binary is what puts Kero in front of a typed\n# ssh. Relative target: the link must stay valid wherever the bundle goes.\nset -e\nln -sfn kero \"${CODESIGNING_FOLDER_PATH}/Contents/MacOS/ssh\"\n";
+			shellScript = "# Kero prepends Contents/MacOS to every terminal's PATH, so a symlink\n# named ssh beside the app binary is what puts Kero in front of a typed\n# ssh. Relative target: the link must stay valid wherever the bundle goes.\nset -e\nln -sfn kero \"${CODESIGNING_FOLDER_PATH}/Contents/MacOS/ssh\"\n# lys is the command name since Lys 1.1; kero stays for older habits.\nln -sfn kero \"${CODESIGNING_FOLDER_PATH}/Contents/MacOS/lys\"\n";
 		};
 		AA40000000000000000000A2 /* Install zsh shell integration */ = {
 			isa = PBXShellScriptBuildPhase;

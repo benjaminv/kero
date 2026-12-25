@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lys Automation"
+  short_description: "Coordinate agents across Lys panes"
+  default_prompt: "Use $lys-automation to delegate this task or coordinate with another Lys agent, then return the verified result."
