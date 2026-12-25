@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build, package and publish a Lys release on the fork
-# (github.com/benjaminv/kero), Lys being this fork of Kero. Ad-hoc signed: installers clear quarantine
+# (github.com/benjaminv/lys), Lys being this fork of Kero. Ad-hoc signed: installers clear quarantine
 # with `xattr -dr com.apple.quarantine`. Upstream's Sparkle release
 # (scripts/release.ts) is untouched.
 #
@@ -127,13 +127,13 @@ echo "==> Tagging ${TAG}..."
 git tag "$TAG"
 git push origin "$TAG"
 
-echo "==> Creating release on benjaminv/kero..."
+echo "==> Creating release on benjaminv/lys..."
 gh release create "$TAG" \
-  --repo benjaminv/kero \
+  --repo benjaminv/lys \
   --title "Lys ${VERSION}" \
   --notes-file "$NOTES" \
   $PRERELEASE_FLAG \
   "$TARBALL"
 
 echo ""
-echo "Done: https://github.com/benjaminv/kero/releases/tag/${TAG}"
+echo "Done: https://github.com/benjaminv/lys/releases/tag/${TAG}"

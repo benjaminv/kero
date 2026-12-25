@@ -51,7 +51,7 @@ struct SidebarView: View {
                     tooltipAlignment: .trailing
                 ) {
                     NSWorkspace.shared.open(
-                        URL(string: "https://github.com/benjaminv/kero/issues/new")!
+                        URL(string: "https://github.com/benjaminv/lys/issues/new")!
                     )
                 }
                 SidebarFooterButton(
