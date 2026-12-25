@@ -421,18 +421,18 @@
         }
       }
     },
-    "`kero` must be run inside a Kero terminal." : {
+    "`kero` must be run inside a Lys terminal." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero`はKeroのターミナル内で実行してください。"
+            "value" : "`kero`はLysのターミナル内で実行してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`kero` 必须在 Kero 终端内运行。"
+            "value" : "`kero` 必须在 Lys 终端内运行。"
           }
         }
       }
@@ -1814,18 +1814,18 @@
         }
       }
     },
-    "Could not read Kero's theme catalog: %@" : {
+    "Could not read Lys's theme catalog: %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keroのテーマカタログを読み込めませんでした: %@"
+            "value" : "Lysのテーマカタログを読み込めませんでした: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取 Kero 的主题列表：%@"
+            "value" : "无法读取 Lys 的主题列表：%@"
           }
         }
       }
@@ -1911,18 +1911,18 @@
         }
       }
     },
-    "Couldn’t Relaunch Kero" : {
+    "Couldn’t Relaunch Lys" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keroを再起動できませんでした"
+            "value" : "Lysを再起動できませんでした"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法重新启动 Kero"
+            "value" : "无法重新启动 Lys"
           }
         }
       }
@@ -3456,12 +3456,12 @@
         }
       }
     },
-    "Lets agents delegate work and coordinate across Kero panes" : {
+    "Lets agents delegate work and coordinate across Lys panes" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让 agent 在 Kero 窗格间分派工作并协作"
+            "value" : "让 agent 在 Lys 窗格间分派工作并协作"
           }
         }
       }
@@ -3534,18 +3534,18 @@
     "kero" : {
       "shouldTranslate" : false
     },
-    "Kero did not provide any %@ themes." : {
+    "Lys did not provide any %@ themes." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keroに%@テーマは含まれていません。"
+            "value" : "Lysに%@テーマは含まれていません。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kero 未提供任何 %@ 主题。"
+            "value" : "Lys 未提供任何 %@ 主题。"
           }
         }
       }
@@ -5104,34 +5104,34 @@
         }
       }
     },
-    "Relaunch Kero" : {
+    "Relaunch Lys" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keroを再起動"
+            "value" : "Lysを再起動"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新启动 Kero"
+            "value" : "重新启动 Lys"
           }
         }
       }
     },
-    "Relaunch Kero to apply the language change." : {
+    "Relaunch Lys to apply the language change." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "言語の変更を反映するにはKeroを再起動してください。"
+            "value" : "言語の変更を反映するにはLysを再起動してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新启动 Kero 以应用语言更改。"
+            "value" : "重新启动 Lys 以应用语言更改。"
           }
         }
       }
@@ -5736,18 +5736,18 @@
         }
       }
     },
-    "Saved %@ as Kero's %@ theme." : {
+    "Saved %@ as Lys's %@ theme." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@をKeroの%@テーマとして保存しました。"
+            "value" : "%@をLysの%@テーマとして保存しました。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已将 %@ 保存为 Kero 的 %@ 主题。"
+            "value" : "已将 %@ 保存为 Lys 的 %@ 主题。"
           }
         }
       }
@@ -5800,18 +5800,18 @@
         }
       }
     },
-    "Select one or more folders to open in Kero." : {
+    "Select one or more folders to open in Lys." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keroで開くフォルダを1つ以上選択してください。"
+            "value" : "Lysで開くフォルダを1つ以上選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择一个或多个要在 Kero 中打开的文件夹。"
+            "value" : "选择一个或多个要在 Lys 中打开的文件夹。"
           }
         }
       }
@@ -6836,7 +6836,7 @@
         }
       }
     },
-    "This terminal predates Kero automation. Open a new terminal and try again." : {
+    "This terminal predates Lys automation. Open a new terminal and try again." : {
 
     },
     "This webpage couldn’t be loaded." : {
@@ -7195,18 +7195,18 @@
         }
       }
     },
-    "Unknown Kero command “%@”. Run `kero +help`." : {
+    "Unknown kero command “%@”. Run `kero +help`." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不明なKeroコマンド「%@」です。`kero +help`を実行してください。"
+            "value" : "不明なkeroコマンド「%@」です。`kero +help`を実行してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未知的 Kero 命令“%@”。请运行 `kero +help`。"
+            "value" : "未知的 kero 命令“%@”。请运行 `kero +help`。"
           }
         }
       }

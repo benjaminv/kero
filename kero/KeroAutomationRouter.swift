@@ -244,7 +244,7 @@ enum KeroAutomationRouter {
             return failure(
                 request,
                 "read_failed",
-                "Kero could not read the terminal transcript."
+                "Lys could not read the terminal transcript."
             )
         }
     }

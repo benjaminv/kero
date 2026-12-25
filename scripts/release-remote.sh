@@ -1,6 +1,6 @@
 #!/bin/bash
-# Build, package and publish a "Kero Remote" release on the fork
-# (github.com/benjaminv/kero). Ad-hoc signed: installers clear quarantine
+# Build, package and publish a Lys release on the fork
+# (github.com/benjaminv/kero), Lys being this fork of Kero. Ad-hoc signed: installers clear quarantine
 # with `xattr -dr com.apple.quarantine`. Upstream's Sparkle release
 # (scripts/release.ts) is untouched.
 #
@@ -24,12 +24,13 @@ done
 
 PBXPROJ="kero.xcodeproj/project.pbxproj"
 VERSION=$(grep -m1 'MARKETING_VERSION' "$PBXPROJ" | sed 's/.*= \(.*\);/\1/')
-TAG="v${VERSION}"
-APP_NAME="Kero Remote"
-BUNDLE_ID="sh.kero.remote"
-DERIVED="${TMPDIR:-/tmp}/kero-remote-release-dd"
+# lys- keeps fork tags apart from upstream's v2.x tags.
+TAG="lys-v${VERSION}"
+APP_NAME="Lys"
+BUNDLE_ID="sh.lys.app"
+DERIVED="${TMPDIR:-/tmp}/lys-release-dd"
 OUT="$PROJECT_ROOT/build/remote-release"
-TARBALL="$OUT/Kero-Remote-darwin-arm64.app.tar.gz"
+TARBALL="$OUT/Lys-darwin-arm64.app.tar.gz"
 NOTES="$OUT/release-notes.md"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
@@ -65,7 +66,7 @@ trap - EXIT
 APP="$DERIVED/Build/Products/Release/${APP_NAME}.app"
 [ -d "$APP" ] || { echo "ERROR: app not found at $APP" >&2; exit 1; }
 
-# Kero Remote has no update feed: releases are GitHub assets installed by
+# Lys has no update feed: releases are GitHub assets installed by
 # hand, and upstream's appcast would offer plain Kero over this app.
 echo "==> Checking update feed is empty..."
 [ -z "$(plutil -extract SUFeedURL raw "$APP/Contents/Info.plist")" ] \
@@ -92,26 +93,17 @@ rm -f "$TARBALL"
 tar -czf "$TARBALL" -C "$(dirname "$APP")" "${APP_NAME}.app"
 
 echo "==> Generating release notes..."
-PREV_TAG=$(git tag --sort=-version:refname | grep -v "^${TAG}$" | head -1 || true)
-if [ -z "$PREV_TAG" ]; then
-  COMMITS=$(git log --format="- %s" -20)
-else
-  COMMITS=$(git log --format="- %s" "${PREV_TAG}..HEAD")
-fi
+# The notes are this version's CHANGELOG bullets, not the commit list.
+CHANGES=$(awk -v h="## [${VERSION}]" 'index($0, h) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md | sed -e '/^### /d' -e '/./,$!d')
+[ -n "$CHANGES" ] || { echo "ERROR: CHANGELOG.md has no section for ${VERSION}" >&2; exit 1; }
 cat > "$NOTES" <<NOTES_EOF
 ## What's new
 
-${COMMITS}
+${CHANGES}
 
-## Downloads
+## Install
 
-- **Kero-Remote-darwin-arm64.app.tar.gz** - macOS app (Apple Silicon)
-
-> The app is ad-hoc signed. After extracting to /Applications, run:
->
-> \`\`\`
-> xattr -dr com.apple.quarantine "/Applications/Kero Remote.app"
-> \`\`\`
+Extract to /Applications, then run \`xattr -dr com.apple.quarantine "/Applications/${APP_NAME}.app"\`.
 NOTES_EOF
 
 echo ""
@@ -129,7 +121,7 @@ fi
 
 echo "==> Switching to benjaminv account..."
 gh auth switch -u benjaminv
-trap 'gh auth switch -u dc-benh' EXIT
+trap 'gh auth switch -u dotcollective-ben' EXIT
 
 echo "==> Tagging ${TAG}..."
 git tag "$TAG"
@@ -138,7 +130,7 @@ git push origin "$TAG"
 echo "==> Creating release on benjaminv/kero..."
 gh release create "$TAG" \
   --repo benjaminv/kero \
-  --title "Kero Remote ${TAG}" \
+  --title "Lys ${VERSION}" \
   --notes-file "$NOTES" \
   $PRERELEASE_FLAG \
   "$TARBALL"

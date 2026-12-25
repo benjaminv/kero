@@ -12,4 +12,5 @@ if KeroCommandLine.shouldRun {
     KeroCommandLine.main()
 }
 
+LysMigration.run()
 keroApp.main()

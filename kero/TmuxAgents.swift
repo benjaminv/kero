@@ -588,7 +588,7 @@ final class TmuxAgentScanner: ObservableObject {
             refresh()
         }
         guard let result else {
-            return EditResult(succeeded: false, message: failure ?? String(localized: "Kero is not connected to \(machine.label)."))
+            return EditResult(succeeded: false, message: failure ?? String(localized: "Lys is not connected to \(machine.label)."))
         }
         let stdout = String(data: result.stdout, encoding: .utf8) ?? ""
         let lines = stdout.split(whereSeparator: \.isNewline).map(String.init)

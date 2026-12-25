@@ -225,7 +225,7 @@ nonisolated enum TmuxEdit {
         if [ "$count" = 1 ]; then
           other=
           for s in $(t list-sessions -F '#{session_name}'); do [ "$(user "$s")" = "$S" ] || other=1; done
-          [ -n "$other" ] || { echo "This is the last window of the only tmux session. Kero leaves it open so tmux-resurrect has something to save." >&2; exit 11; }
+          [ -n "$other" ] || { echo "This is the last window of the only tmux session. Lys leaves it open so tmux-resurrect has something to save." >&2; exit 11; }
           [ "$force" = 1 ] || { echo "It is the last window of $S, so the session closes too." >&2; exit 10; }
         fi
         before=$(winmap)
@@ -244,7 +244,7 @@ nonisolated enum TmuxEdit {
         names=$(t list-sessions -F '#{session_name}')
         other=
         for s in $names; do [ "$(user "$s")" = "$S" ] || other=1; done
-        [ -n "$other" ] || { echo "$S is the only tmux session. Kero leaves it open so tmux-resurrect has something to save." >&2; exit 11; }
+        [ -n "$other" ] || { echo "$S is the only tmux session. Lys leaves it open so tmux-resurrect has something to save." >&2; exit 11; }
         before=$(winmap)
         for w in $(t list-windows -t "=$S" -F '#{window_id}'); do archive "$w"; done
         for s in $names; do
@@ -445,7 +445,7 @@ nonisolated enum TmuxEdit {
         if let first = name.first, "-=$@%".contains(first) {
             return String(localized: "A session name cannot start with \(String(first)).")
         }
-        if TmuxAgent.isKeroSession(name) { return String(localized: "Names ending in -kero- and four letters are Kero's own.") }
+        if TmuxAgent.isKeroSession(name) { return String(localized: "Names ending in -kero- and four letters are Lys's own.") }
         if existing.contains(name) { return String(localized: "A tmux session named \(name) already exists.") }
         return nil
     }

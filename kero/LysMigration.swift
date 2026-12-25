@@ -1,0 +1,46 @@
+import Foundation
+
+/// Lys was released as Kero Remote under another bundle id. On the first launch
+/// under the new id, copy the old app's settings (projects, hosts, tunnels,
+/// sidebar order, window layouts) and its tunnel pid file across, so nothing
+/// has to be set up again. The old app's data is left in place.
+enum LysMigration {
+    private static let previousIdentifiers = [
+        "sh.lys.app": "sh.kero.remote",
+        "sh.lys.dev": "sh.kero.dev",
+    ]
+    private static let doneKey = "LysMigratedFromBundleIdentifier"
+
+    /// Runs before anything reads UserDefaults, so the copied values are the
+    /// ones the app starts with.
+    static func run() {
+        guard
+            let current = Bundle.main.bundleIdentifier,
+            let previous = previousIdentifiers[current]
+        else { return }
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: doneKey) == nil else { return }
+
+        if let old = defaults.persistentDomain(forName: previous), !old.isEmpty {
+            // Values already saved under the new id win over the old ones.
+            let existing = defaults.persistentDomain(forName: current) ?? [:]
+            defaults.setPersistentDomain(
+                old.merging(existing) { _, new in new }, forName: current)
+        }
+        copyTunnelPIDs(from: previous, to: current)
+        defaults.set(previous, forKey: doneKey)
+    }
+
+    /// The pid file lets the app end ssh forwards a previous run left behind.
+    private static func copyTunnelPIDs(from previous: String, to current: String) {
+        let fm = FileManager.default
+        guard let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return }
+        let source = support.appendingPathComponent(previous).appendingPathComponent("tunnels.pids")
+        let folder = support.appendingPathComponent(current)
+        let target = folder.appendingPathComponent("tunnels.pids")
+        guard fm.fileExists(atPath: source.path), !fm.fileExists(atPath: target.path) else { return }
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? fm.copyItem(at: source, to: target)
+    }
+}

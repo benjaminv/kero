@@ -384,7 +384,7 @@ final class SidebarProjectListView: NSScrollView {
     private func askSessionName(_ name: String, on machine: SidebarMachine) {
         askName(
             title: String(localized: "Rename tmux Session"),
-            message: String(localized: "Kero renames \(name) on \(machine.label) and copies the records that reopen its Claude sessions after a restart."),
+            message: String(localized: "Lys renames \(name) on \(machine.label) and copies the records that reopen its Claude sessions after a restart."),
             initial: name
         ) { [weak self] text in
             guard let self else { return }
@@ -419,7 +419,7 @@ final class SidebarProjectListView: NSScrollView {
     private func askAgentName(_ agent: TmuxAgent, on machine: SidebarMachine) {
         askName(
             title: String(localized: "Rename Claude Session"),
-            message: String(localized: "Kero types /rename and the new name into this Claude session. It only does this while the prompt is empty."),
+            message: String(localized: "Lys types /rename and the new name into this Claude session. It only does this while the prompt is empty."),
             initial: agent.name
         ) { [weak self] text in
             let name = TmuxEdit.agentName(text)
@@ -612,7 +612,7 @@ final class SidebarProjectListView: NSScrollView {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = String(localized: "New Claude Agent in \(session)")
-        alert.informativeText = String(localized: "Kero opens a new tmux window in \(session) on \(machine.label) and starts claude in this folder.")
+        alert.informativeText = String(localized: "Lys opens a new tmux window in \(session) on \(machine.label) and starts claude in this folder.")
         let field = folderField(knownFolders(on: machine, session: session))
         alert.accessoryView = field
         alert.addButton(withTitle: String(localized: "Open"))
@@ -637,7 +637,7 @@ final class SidebarProjectListView: NSScrollView {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = String(localized: "New tmux Session on \(machine.label)")
-        alert.informativeText = String(localized: "Kero starts the session with claude in its first window, in this folder.")
+        alert.informativeText = String(localized: "Lys starts the session with claude in its first window, in this folder.")
         let name = NSTextField(string: "")
         name.placeholderString = String(localized: "Session name")
         name.frame = NSRect(x: 0, y: 30, width: 320, height: 22)
@@ -698,7 +698,7 @@ final class SidebarProjectListView: NSScrollView {
                 agent.isWorking
                     ? String(localized: "\(agent.name) is working. Close its window anyway?")
                     : String(localized: "Close \(agent.name)?"),
-                String(localized: "Kero closes its tmux window on \(machine.label), which ends Claude and anything else running there. Reopen Closed Agent brings the conversation back."),
+                String(localized: "Lys closes its tmux window on \(machine.label), which ends Claude and anything else running there. Reopen Closed Agent brings the conversation back."),
                 button: String(localized: "Close Window")
             )
             guard confirmed else { return }
@@ -721,7 +721,7 @@ final class SidebarProjectListView: NSScrollView {
         Task { [weak self] in
             guard let self else { return }
             let working = agents.filter(\.isWorking).count
-            var message = String(localized: "Kero kills \(session) on \(machine.label): its \(agents.count) Claude agents and every other window in it close, and terminals attached to it end.")
+            var message = String(localized: "Lys kills \(session) on \(machine.label): its \(agents.count) Claude agents and every other window in it close, and terminals attached to it end.")
             if working > 0 { message += " " + String(localized: "\(working) of them are working.") }
             message += " " + String(localized: "Reopen Closed Agent on the machine brings the conversations back.")
             let confirmed = await self.confirm(
@@ -817,7 +817,7 @@ final class SidebarProjectListView: NSScrollView {
             }
             let alert = NSAlert()
             alert.messageText = String(localized: "Reopen Closed Agent")
-            alert.informativeText = String(localized: "Kero opens a new tmux window and resumes the Claude conversation there. A killed session is made again.")
+            alert.informativeText = String(localized: "Lys opens a new tmux window and resumes the Claude conversation there. A killed session is made again.")
             let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 26), pullsDown: false)
             popup.autoenablesItems = false
             let formatter = RelativeDateTimeFormatter()

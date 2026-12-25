@@ -159,7 +159,7 @@ final class TunnelSettingsView: NSView, NSTableViewDataSource, NSTableViewDelega
 
         let note = NSTextField(
             wrappingLabelWithString: String(
-                localized: "Forwards stay open while Kero is running, even with no terminal connected. They use your ssh keys and ~/.ssh/config; Kero never asks for a password."
+                localized: "Forwards stay open while Lys is running, even with no terminal connected. They use your ssh keys and ~/.ssh/config; Lys never asks for a password."
             ))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor

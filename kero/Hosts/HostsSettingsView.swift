@@ -204,7 +204,7 @@ final class HostsSettingsView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
         let note = NSTextField(
             wrappingLabelWithString: String(
-                localized: "Hosts from ~/.ssh/config are listed as they are; Kero never edits that file. Hosts you add here use your ssh keys and agent; Kero never asks for or stores a password."
+                localized: "Hosts from ~/.ssh/config are listed as they are; Lys never edits that file. Hosts you add here use your ssh keys and agent; Lys never asks for or stores a password."
             ))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
@@ -550,7 +550,7 @@ enum HostConnectionTest {
             return String(localized: "\(label): the host's key has changed since you last connected. Check it in a terminal before connecting.")
         }
         if stderr.contains("Permission denied") {
-            return String(localized: "\(label): ssh couldn't log in with your keys. Kero never asks for a password.")
+            return String(localized: "\(label): ssh couldn't log in with your keys. Lys never asks for a password.")
         }
         let last = stderr.split(whereSeparator: \.isNewline).last.map(String.init)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

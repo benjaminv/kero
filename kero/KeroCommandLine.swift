@@ -84,7 +84,7 @@ final class AppConnection {
               !token.isEmpty
         else {
             throw CLIError.message(
-                String(localized: "`kero` must be run inside a Kero terminal.")
+                String(localized: "`kero` must be run inside a Lys terminal.")
             )
         }
         stateURL = URL(fileURLWithPath: statePath)
@@ -124,7 +124,7 @@ final class AppConnection {
             throw error
         } catch {
             throw CLIError.message(
-                String(localized: "Could not read Kero's theme catalog: \(error.localizedDescription)")
+                String(localized: "Could not read Lys's theme catalog: \(error.localizedDescription)")
             )
         }
     }
@@ -184,7 +184,7 @@ final class AppConnection {
               let automationToken, !automationToken.isEmpty,
               let terminalID, !terminalID.isEmpty else {
             throw CLIError.message(
-                String(localized: "This terminal predates Kero automation. Open a new terminal and try again.")
+                String(localized: "This terminal predates Lys automation. Open a new terminal and try again.")
             )
         }
         let request = KeroAutomationRequest(
@@ -208,11 +208,11 @@ final class AppConnection {
             throw CLIError.message(String(describing: error))
         }
         guard response.version == 1, response.id == request.id else {
-            throw CLIError.message("Kero returned a mismatched automation response.")
+            throw CLIError.message("Lys returned a mismatched automation response.")
         }
         guard response.ok, let result = response.result else {
             let code = response.error?.code ?? "automation_error"
-            let message = response.error?.message ?? "Kero rejected the automation request."
+            let message = response.error?.message ?? "Lys rejected the automation request."
             throw CLIError.message("\(code): \(message)")
         }
         return result
@@ -250,7 +250,7 @@ private final class ThemeBrowser {
             )
         }
         guard !themes(for: appearance).isEmpty else {
-            throw CLIError.message(String(localized: "Kero did not provide any \(appearance.title) themes."))
+            throw CLIError.message(String(localized: "Lys did not provide any \(appearance.title) themes."))
         }
 
         try enterTerminalUI()
@@ -384,7 +384,7 @@ private final class ThemeBrowser {
         let visible = filtered.dropFirst(start).prefix(height)
 
         var output = "\u{1B}[2J\u{1B}[H"
-        output += "  \u{1B}[1mKero +themes\u{1B}[0m"
+        output += "  \u{1B}[1mkero +themes\u{1B}[0m"
         output += "  \u{1B}[2m"
             + String(localized: "\(appearance.title) palette · Tab switches appearance")
             + "\u{1B}[0m\r\n"
@@ -609,7 +609,7 @@ private func run() throws {
     if arguments.first != "+themes" {
         if let command = arguments.first, command.hasPrefix("+") {
             throw CLIError.message(
-                String(localized: "Unknown Kero command “\(command)”. Run `kero +help`.")
+                String(localized: "Unknown kero command “\(command)”. Run `kero +help`.")
             )
         }
         let connection = try AppConnection()
@@ -662,7 +662,7 @@ private func run() throws {
         initialAppearance: requestedAppearance
     )
     if let saved = try browser.run() {
-        print(String(localized: "Saved \(saved.theme) as Kero's \(saved.appearance.title) theme."))
+        print(String(localized: "Saved \(saved.theme) as Lys's \(saved.appearance.title) theme."))
     }
 }
 
