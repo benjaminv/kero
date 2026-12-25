@@ -48,10 +48,14 @@ nonisolated enum TmuxEdit {
           [ $n -lt 50 ] || { echo "The Claude records are being changed by something else. Try again in a moment." >&2; exit 12; }
           sleep 0.1
         done
+        # The rekey run here and by save() (tmux-resurrect-save) must not wait
+        # on this script's own lock.
+        export KERO_PANES_LOCKED=1
         b=$(mktemp -d) || { rmdir "$lock"; exit 1; }
         trap 'rm -rf "${b:?}"; rmdir "$lock"' EXIT
+        trap 'exit 1' HUP INT TERM
         mkdir -p "$b/new"
-        [ -x "$HOME/.local/bin/claude-pane-rekey" ] && KERO_PANES_LOCKED=1 "$HOME/.local/bin/claude-pane-rekey"
+        [ -x "$HOME/.local/bin/claude-pane-rekey" ] && "$HOME/.local/bin/claude-pane-rekey"
         user() {
           u=$1
           while :; do

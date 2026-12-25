@@ -36,6 +36,7 @@ user() {
 panes=$(tmux list-panes -a -F "#{pane_id}$TAB#{session_name}:#{window_index}.#{pane_index}") || exit 0
 b=$(mktemp -d) || { [ -n "$locked" ] && rmdir "$lock"; exit 1; }
 trap 'rm -rf "${b:?}"; [ -n "$locked" ] && rmdir "$lock"' EXIT
+trap 'exit 1' HUP INT TERM
 set -f
 IFS=$NL
 # Oldest first, so the newest record for a pane wins.
