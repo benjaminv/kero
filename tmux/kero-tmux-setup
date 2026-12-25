@@ -184,7 +184,7 @@ HOOKS_JQ='[$k[0].hooks | to_entries[] | .key as $ev | .value[]
 hook_present() {
   [ -f "$CLAUDE_SETTINGS" ] &&
     jq -e --slurpfile k "$here/claude-hook.json" "$HOOKS_JQ"' as $want
-      | . as $s | $want | all(. as $w | [$s.hooks[$w.ev][]?.hooks[]?.command] | any(test($w.name)))' \
+      | . as $s | $want | all(. as $w | [$s.hooks[$w.ev][]?.hooks[]?.command // ""] | any(test($w.name)))' \
       "$CLAUDE_SETTINGS" >/dev/null 2>&1
 }
 
@@ -377,7 +377,7 @@ add_hook() {
   # Adds only the entries missing from their event; the user's own hooks stay.
   printf '%s' "$base" | jq --slurpfile k "$here/claude-hook.json" "$HOOKS_JQ"' as $want
     | reduce $want[] as $w (.;
-        if ([.hooks[$w.ev][]?.hooks[]?.command] | any(test($w.name))) then .
+        if ([.hooks[$w.ev][]?.hooks[]?.command // ""] | any(test($w.name))) then .
         else .hooks[$w.ev] = ((.hooks[$w.ev] // []) + [$w.entry]) end)' > "$tmp" || { rm -f "$tmp"; return 1; }
   if [ -f "$CLAUDE_SETTINGS" ]; then
     # Claude Code may have written meanwhile: never overwrite that.

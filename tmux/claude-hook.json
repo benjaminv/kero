@@ -39,7 +39,8 @@
             "command": "~/.local/bin/claude-agent-state 2>/dev/null || true",
             "timeout": 5
           }
-        ]
+        ],
+        "matcher": "AskUserQuestion|ExitPlanMode"
       }
     ],
     "PostToolUse": [
@@ -109,6 +110,28 @@
       }
     ],
     "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-agent-state 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-agent-state 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
       {
         "hooks": [
           {
