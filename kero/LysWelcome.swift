@@ -44,8 +44,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     private enum Step: Int, CaseIterable { case sidebar, skill, host }
 
     /// Every step shares one size, so the footer never moves.
-    private static let contentSize = NSSize(width: 720, height: 380)
-    private static let inset: CGFloat = 32
+    private static let contentSize = NSSize(width: 600, height: 380)
+    private static let inset: CGFloat = 28
 
     private var step: Step = .sidebar
     private let content = NSView()
@@ -194,11 +194,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
 
     private func sidebarPage() -> NSView {
         let mock = WelcomeAppMock()
-        let title = heading(String(localized: "All your hosts in one sidebar"))
-        title.preferredMaxLayoutWidth = 268
+        let title = heading(String(localized: "Your hosts in one sidebar"))
+        title.preferredMaxLayoutWidth = 220
         title.maximumNumberOfLines = 2
         let points: [(String, String, String)] = [
-            ("server.rack", String(localized: "Every host, with its tmux sessions"),
+            ("server.rack", String(localized: "Hosts and tmux sessions"),
              String(localized: "This Mac, and each ssh host once a terminal is open on it.")),
             ("terminal", String(localized: "Agents under their session"),
              String(localized: "A blue dot means the agent is working.")),
@@ -212,12 +212,14 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
             icon.contentTintColor = .secondaryLabelColor
             icon.translatesAutoresizingMaskIntoConstraints = false
             icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
-            let main = NSTextField(labelWithString: line)
+            let main = NSTextField(wrappingLabelWithString: line)
             main.font = .systemFont(ofSize: 13, weight: .medium)
+            main.isSelectable = false
+            main.preferredMaxLayoutWidth = 186
             let sub = NSTextField(wrappingLabelWithString: detail)
             sub.font = .systemFont(ofSize: 11)
             sub.textColor = .secondaryLabelColor
-            sub.preferredMaxLayoutWidth = 234
+            sub.preferredMaxLayoutWidth = 186
             let text = NSStackView(views: [main, sub])
             text.orientation = .vertical
             text.alignment = .leading
@@ -233,11 +235,11 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
         text.alignment = .leading
         text.spacing = 14
         text.setCustomSpacing(18, after: title)
-        text.widthAnchor.constraint(equalToConstant: 268).isActive = true
+        text.widthAnchor.constraint(equalToConstant: 220).isActive = true
         let row = NSStackView(views: [mock, text])
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.spacing = 28
+        row.spacing = 24
         return row
     }
 
@@ -287,8 +289,8 @@ private final class LysWelcomeWindowController: NSWindowController, NSWindowDele
     }
 
     private func hostPage() -> NSView {
-        hostAddressField = field(placeholder: "user@host", width: 280)
-        hostNameField = field(placeholder: String(localized: "Optional"), width: 160)
+        hostAddressField = field(placeholder: "user@host", width: 220)
+        hostNameField = field(placeholder: String(localized: "Optional"), width: 130)
         hostAddressField.delegate = self
         hostAddressField.isEnabled = !hostAdded
         hostNameField.isEnabled = !hostAdded
@@ -643,12 +645,12 @@ private final class WelcomeAppMock: NSView {
         main.addSubview(lines)
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 360),
-            heightAnchor.constraint(equalToConstant: 280),
+            widthAnchor.constraint(equalToConstant: 300),
+            heightAnchor.constraint(equalToConstant: 270),
             sidebar.topAnchor.constraint(equalTo: topAnchor),
             sidebar.leadingAnchor.constraint(equalTo: leadingAnchor),
             sidebar.bottomAnchor.constraint(equalTo: bottomAnchor),
-            sidebar.widthAnchor.constraint(equalToConstant: 180),
+            sidebar.widthAnchor.constraint(equalToConstant: 162),
             divider.topAnchor.constraint(equalTo: topAnchor),
             divider.bottomAnchor.constraint(equalTo: bottomAnchor),
             divider.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
@@ -726,7 +728,7 @@ private final class WelcomeAppMock: NSView {
         agent("main", 1, String(localized: "fix login tests"), working: true, shown: true)
         machine(.illustration(label: "devbox"), agents: 2)
         session("api")
-        agent("api", 1, String(localized: "review pull request"), working: false)
+        agent("api", 1, String(localized: "review PR"), working: false)
         agent("api", 2, String(localized: "update docs"), working: true)
         machine(.illustration(label: "buildbox"), agents: 3, collapsed: true)
         return rows
@@ -736,7 +738,7 @@ private final class WelcomeAppMock: NSView {
         let icon = NSImageView(image: NSImage(systemSymbolName: "terminal", accessibilityDescription: nil) ?? NSImage())
         icon.symbolConfiguration = .init(pointSize: 10, weight: .regular)
         icon.contentTintColor = .controlAccentColor
-        let title = NSTextField(labelWithString: String(localized: "fix login tests"))
+        let title = NSTextField(labelWithString: String(localized: "fix login"))
         title.font = .systemFont(ofSize: 12)
         let stack = NSStackView(views: [icon, title])
         stack.spacing = 5
@@ -745,15 +747,15 @@ private final class WelcomeAppMock: NSView {
     }
 
     private func terminalLines() -> NSStackView {
-        let mono = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        let mono = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
         // Text colour of the user's terminal theme, plus its green ANSI slot.
         let lines: [(String, Int?)] = [
-            ("> fix the login tests", nil),
+            ("> fix login tests", nil),
             (" ", nil),
-            ("⏺ Read auth/session.ts", nil),
+            ("⏺ Read session.ts", nil),
             ("⏺ Ran npm test", nil),
-            ("  42 passed, 1 failed", 2),
-            ("⏺ Fixing the token check", nil),
+            ("  42 passed", 2),
+            ("⏺ Fixing token", nil),
         ]
         let stack = NSStackView(views: lines.map { text, slot in
             let label = NSTextField(labelWithString: text)
