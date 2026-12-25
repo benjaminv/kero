@@ -552,7 +552,7 @@ private final class LysSettingsPageView: NSStackView {
         return control
     }
 
-    private func popup<T: Equatable>(_ items: [(String, T)], separatorAfter: Int? = nil, _ get: @escaping () -> T, _ set: @escaping (T) -> Void) -> NSPopUpButton {
+    private func popup<T: Equatable>(_ items: [(String, T)], separatorAfter: Int? = nil, missingTitle: ((T) -> String?)? = nil, _ get: @escaping () -> T, _ set: @escaping (T) -> Void) -> NSPopUpButton {
         let control = NSPopUpButton(frame: .zero, pullsDown: false)
         for (index, item) in items.enumerated() {
             control.addItem(withTitle: item.0)
@@ -566,7 +566,17 @@ private final class LysSettingsPageView: NSStackView {
         control.target = t
         control.action = #selector(LysActionTarget.fire(_:))
         refreshers.append {
-            if let index = items.firstIndex(where: { $0.1 == get() }) { control.selectItem(withTag: index) }
+            if let index = items.firstIndex(where: { $0.1 == get() }) {
+                control.selectItem(withTag: index)
+                control.itemArray.filter { $0.tag == -1 }.forEach(control.menu!.removeItem)
+            } else if let missing = missingTitle?(get()) {
+                // A value set in config.toml that the list doesn't offer stays
+                // shown and selected, so choosing nothing never overwrites it.
+                control.itemArray.filter { $0.tag == -1 }.forEach(control.menu!.removeItem)
+                control.addItem(withTitle: missing)
+                control.lastItem?.tag = -1
+                control.select(control.lastItem)
+            }
         }
         return control
     }
@@ -637,7 +647,8 @@ private final class LysSettingsPageView: NSStackView {
         group(String(localized: "Language"), [language, relaunchNote])
 
         let toolbar = row(
-            String(localized: "Toolbar"), detail: "", keywords: "git branch bottom bar",
+            String(localized: "Toolbar"), detail: "",
+            keywords: "git branch bottom bar repositories every project hidden auto always",
             control: segmented([
                 (String(localized: "Auto"), ToolbarVisibility.auto),
                 (String(localized: "Always Show"), .always),
@@ -667,9 +678,9 @@ private final class LysSettingsPageView: NSStackView {
         group(String(localized: "Theme"), [
             row(String(localized: "Appearance"), keywords: "theme light dark system mode", control: picker),
             row(String(localized: "Dark theme"), keywords: "colours colors palette",
-                control: popup(darkNames.map { ($0, $0) }, { s.themeDark }, { s.themeDark = $0 })),
+                control: popup(darkNames.map { ($0, $0) }, missingTitle: { $0 }, { s.themeDark }, { s.themeDark = $0 })),
             row(String(localized: "Light theme"), keywords: "colours colors palette",
-                control: popup(lightNames.map { ($0, $0) }, { s.themeLight }, { s.themeLight = $0 })),
+                control: popup(lightNames.map { ($0, $0) }, missingTitle: { $0 }, { s.themeLight }, { s.themeLight = $0 })),
         ])
 
         let families = TerminalFont.selectableFamilies()
@@ -681,7 +692,7 @@ private final class LysSettingsPageView: NSStackView {
         }
         group(String(localized: "Font"), [
             row(String(localized: "Family"), keywords: "font typeface monospace",
-                control: popup(familyItems, separatorAfter: 0, { s.fontFamily }, { s.fontFamily = $0 })),
+                control: popup(familyItems, separatorAfter: 0, missingTitle: { $0.isEmpty ? nil : $0 }, { s.fontFamily }, { s.fontFamily = $0 })),
             row(String(localized: "Size"), keywords: "font size points",
                 control: sizeControl(AppSettings.fontSizeRange, accessibility: String(localized: "Font size"), { s.fontSize }, { s.fontSize = $0 })),
             row(String(localized: "Sidebar font size"), keywords: "sidebar text size",
@@ -760,7 +771,7 @@ private final class LysSettingsPageView: NSStackView {
         }
         group(String(localized: "Reset"), [
             row(String(localized: "Reset to defaults"),
-                detail: String(localized: "Puts appearance, font, terminal and editing settings back as they were. Hosts and port forwards stay."),
+                detail: String(localized: "Puts language, appearance, font, terminal and editing settings back to their defaults, and turns off agent support, which removes the Lys skill. Hosts and port forwards stay."),
                 keywords: "reset defaults", control: reset),
         ])
     }
