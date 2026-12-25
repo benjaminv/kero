@@ -38,10 +38,20 @@ nonisolated enum TmuxEdit {
         '
         set -f
         IFS=$NL
-        [ -x "$HOME/.local/bin/claude-pane-rekey" ] && "$HOME/.local/bin/claude-pane-rekey"
-        b=$(mktemp -d) || exit 1
-        trap 'rm -rf "${b:?}"' EXIT
-        mkdir -p "$d" "$b/new"
+        # Shared with claude-pane-rekey and claude-pane-record, so records
+        # never move under each other. A lock over a minute old is stale.
+        mkdir -p "$d" || exit 1
+        lock="$d.lock" n=0
+        until mkdir "$lock" 2>/dev/null; do
+          if [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$lock" 2>/dev/null; continue; fi
+          n=$((n + 1))
+          [ $n -lt 50 ] || { echo "The Claude records are being changed by something else. Try again in a moment." >&2; exit 12; }
+          sleep 0.1
+        done
+        b=$(mktemp -d) || { rmdir "$lock"; exit 1; }
+        trap 'rm -rf "${b:?}"; rmdir "$lock"' EXIT
+        mkdir -p "$b/new"
+        [ -x "$HOME/.local/bin/claude-pane-rekey" ] && KERO_PANES_LOCKED=1 "$HOME/.local/bin/claude-pane-rekey"
         user() {
           u=$1
           while :; do
@@ -260,7 +270,18 @@ nonisolated enum TmuxEdit {
     /// newest ten of each session, one line each: `E`, session, entry, when
     /// it closed, 1 when its conversation is still on the machine, folder,
     /// title.
-    static let closedAgentsScript = windowsPrelude + "\n" + #"""
+    static let closedAgentsScript = prelude + "\n" + #"""
+        c="$HOME/.local/state/claude-panes-closed"
+        NL='
+        '
+        set -f
+        IFS=$NL
+        conversation() {
+          set +f
+          ls "$HOME"/.claude/projects/*/"$1.jsonl" >/dev/null 2>&1; r=$?
+          set -f
+          return $r
+        }
         find "$c" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
         [ -d "$c" ] || { echo ok; exit 0; }
         if [ -n "$1" ]; then sessions=$1; else sessions=$(ls "$c"); fi

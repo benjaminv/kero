@@ -8,8 +8,21 @@ PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 dir="$HOME/.local/state/claude-panes"
 closed="$HOME/.local/state/claude-panes-closed"
 [ -d "$dir" ] || exit 0
-server=$(tmux display -p '#{pid}' 2>/dev/null) || exit 0
+server=$(tmux display -p '#{pid}-#{start_time}' 2>/dev/null) || exit 0
 [ -n "$server" ] || exit 0
+# One mover at a time: Kero's edits, this, and claude-pane-record share the
+# lock. Kero's edits run this holding it already (KERO_PANES_LOCKED).
+lock="$dir.lock"
+if [ -z "$KERO_PANES_LOCKED" ]; then
+  n=0
+  until mkdir "$lock" 2>/dev/null; do
+    # A lock over a minute old was left by a process that died.
+    if [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$lock" 2>/dev/null; continue; fi
+    n=$((n + 1)); [ $n -lt 50 ] || exit 0
+    sleep 0.1
+  done
+  locked=1
+fi
 TAB=$(printf '\t')
 NL='
 '
@@ -21,8 +34,8 @@ user() {
   printf '%s' "$u"
 }
 panes=$(tmux list-panes -a -F "#{pane_id}$TAB#{session_name}:#{window_index}.#{pane_index}") || exit 0
-b=$(mktemp -d) || exit 1
-trap 'rm -rf "$b"' EXIT
+b=$(mktemp -d) || { [ -n "$locked" ] && rmdir "$lock"; exit 1; }
+trap 'rm -rf "${b:?}"; [ -n "$locked" ] && rmdir "$lock"' EXIT
 set -f
 IFS=$NL
 # Oldest first, so the newest record for a pane wins.

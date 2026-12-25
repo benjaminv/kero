@@ -5,7 +5,8 @@
 id=$(jq -r '.session_id // empty') || exit 0
 [ -n "$id" ] || exit 0
 key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null) || exit 0
-server=$(tmux display -p '#{pid}' 2>/dev/null)
+# The pid alone can repeat after a reboot; with the start time it names this server.
+server=$(tmux display -p '#{pid}-#{start_time}' 2>/dev/null)
 # Under the user's session name, not a Kero session linked to it
 # (`cto-kero-ab12`), which a restore or a rename leaves behind.
 s=${key%%:*}
@@ -16,4 +17,14 @@ key="$s:${key#*:}"
 dir="$HOME/.local/state/claude-panes"
 # Line 2, the pane and its server, lets claude-pane-rekey follow the pane when
 # tmux renumbers windows; line 3 is the folder, for reopening it once closed.
-mkdir -p "$dir" && printf '%s\n%s %s\n%s\n' "$id" "$TMUX_PANE" "$server" "$PWD" > "$dir/$key"
+mkdir -p "$dir" || exit 0
+# claude-pane-rekey and Kero's edits move records under this lock; wait up to
+# 2 s for it, then write anyway rather than lose the record.
+lock="$dir.lock" held= n=0
+while [ $n -lt 20 ]; do
+  mkdir "$lock" 2>/dev/null && { held=1; break; }
+  n=$((n + 1)); sleep 0.1
+done
+printf '%s\n%s %s\n%s\n' "$id" "$TMUX_PANE" "$server" "$PWD" > "$dir/$key"
+[ -n "$held" ] && rmdir "$lock"
+exit 0

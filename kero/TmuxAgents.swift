@@ -230,6 +230,8 @@ final class TmuxAgentScanner: ObservableObject {
     /// Counts finished edits by machine key. A scan that started before an
     /// edit ended is dropped, since it may show tmux from before the edit.
     private var editGenerations: [String?: Int] = [:]
+    /// The edit generation each stored scan started in.
+    private var scanGenerations: [String?: Int] = [:]
 
     init(manager: TerminalManager) {
         self.manager = manager
@@ -283,6 +285,7 @@ final class TmuxAgentScanner: ObservableObject {
                     return
                 }
                 self.store(scan, for: machine)
+                self.scanGenerations[machine.key] = generation
             }
         }
     }
@@ -434,11 +437,15 @@ final class TmuxAgentScanner: ObservableObject {
             guard let self else { return }
             // The last scan answers at once; a new one, a remote round trip,
             // only when it lacks the pane or a Kero terminal to show it in.
+            // A scan from before an edit has the old window indices.
+            let generation = self.editGenerations[machine.key, default: 0]
             var scan = self.scans[machine.key]
-            if scan?.agents.contains(where: { $0.paneID == agent.paneID }) != true
+            if self.scanGenerations[machine.key] != generation
+                || scan?.agents.contains(where: { $0.paneID == agent.paneID }) != true
                 || self.keroClients(on: machine, in: scan).isEmpty {
                 scan = await self.scan(machine)
                 self.store(scan, for: machine)
+                self.scanGenerations[machine.key] = generation
             }
             // The row may be older than the scan: the window may have moved.
             guard let agent = scan?.agents.first(where: { $0.paneID == agent.paneID }) else {
@@ -557,9 +564,10 @@ final class TmuxAgentScanner: ObservableObject {
 
     /// Runs one of `TmuxEdit`'s scripts on `machine`, with its scan paused,
     /// then rescans.
-    func runEdit(_ script: String, _ arguments: [String], on machine: SidebarMachine) async -> EditResult {
+    /// `isEdit` false: a read that changes nothing, so the scan runs on.
+    func runEdit(_ script: String, _ arguments: [String], on machine: SidebarMachine, isEdit: Bool = true) async -> EditResult {
         let command = TmuxEdit.command(script, arguments)
-        Self.pause(machine.key)
+        if isEdit { Self.pause(machine.key) }
         let result: (status: Int32, stdout: Data, stderr: Data)?
         var failure: String?
         if machine.isLocal {
@@ -574,9 +582,11 @@ final class TmuxAgentScanner: ObservableObject {
         } else {
             result = nil
         }
-        Self.resume(machine.key)
-        editGenerations[machine.key, default: 0] += 1
-        refresh()
+        if isEdit {
+            Self.resume(machine.key)
+            editGenerations[machine.key, default: 0] += 1
+            refresh()
+        }
         guard let result else {
             return EditResult(succeeded: false, message: failure ?? String(localized: "Kero is not connected to \(machine.label)."))
         }

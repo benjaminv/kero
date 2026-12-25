@@ -801,7 +801,7 @@ final class SidebarProjectListView: NSScrollView {
     }
 
     func closedAgents(session: String?, on machine: SidebarMachine) async -> (agents: [ClosedAgent], problem: String?) {
-        let result = await agentScanner.runEdit(TmuxEdit.closedAgentsScript, [session ?? ""], on: machine)
+        let result = await agentScanner.runEdit(TmuxEdit.closedAgentsScript, [session ?? ""], on: machine, isEdit: false)
         return (ClosedAgent.parse(result.lines), result.succeeded ? nil : result.message)
     }
 
