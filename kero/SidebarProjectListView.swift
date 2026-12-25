@@ -2351,17 +2351,11 @@ enum LysSidebarRowStyle {
                 layer.backgroundColor = (dark ? NSColor.white.withAlphaComponent(0.10) : NSColor.white).cgColor
                 layer.borderColor = (dark ? NSColor.white.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.06)).cgColor
                 layer.borderWidth = dark ? 1 : 0.5
-                layer.shadowColor = NSColor.black.cgColor
-                layer.shadowOpacity = dark ? 0 : 0.05
-                layer.shadowRadius = 2
-                layer.shadowOffset = CGSize(width: 0, height: -0.5)
             } else {
                 let alpha: CGFloat = shown ? 0.05 : hovered ? 0.04 : 0
                 layer.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
                 layer.borderWidth = 0
-                layer.shadowOpacity = 0
             }
         }
-        layer.masksToBounds = false
     }
 }
