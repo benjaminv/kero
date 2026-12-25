@@ -1277,6 +1277,7 @@ final class SidebarMachineHeaderView: NSView {
         pill.isHidden = machine.isLocal
         // Room for the pill's padding before the name.
         iconSpacing?.setCustomSpacing(machine.isLocal ? 6 : 12, after: iconView)
+        iconSpacing?.setCustomSpacing(machine.isLocal ? 6 : 10, after: label)
         countLabel.font = .monospacedDigitSystemFont(ofSize: 10 * scale, weight: .regular)
         countLabel.stringValue = agentCount > 0 ? String(agentCount) : ""
         countLabel.toolTip = String(
