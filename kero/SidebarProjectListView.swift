@@ -1152,6 +1152,9 @@ final class SidebarMachineHeaderView: NSView {
     fileprivate let countLabel = NSTextField(labelWithString: "")
     private let addButton = NSButton()
     private let dot = NSView()
+    /// Kero v2's host tag: a remote machine's name on a tint of its colour.
+    private let pill = NSView()
+    private var iconSpacing: NSStackView?
     fileprivate var machine: SidebarMachine = .local
 
     /// For drawings of the sidebar: no + button or connection dot that
@@ -1198,7 +1201,12 @@ final class SidebarMachineHeaderView: NSView {
         dot.layer?.cornerRadius = 3
         dot.translatesAutoresizingMaskIntoConstraints = false
 
+        pill.wantsLayer = true
+        pill.layer?.cornerRadius = 5
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(pill)
         let row = NSStackView(views: [chevron, iconView, label, countLabel, NSView(), addButton, dot])
+        iconSpacing = row
         row.orientation = .horizontal
         row.spacing = 6
         row.alignment = .centerY
@@ -1217,6 +1225,10 @@ final class SidebarMachineHeaderView: NSView {
             addButton.heightAnchor.constraint(equalToConstant: 16),
             dot.widthAnchor.constraint(equalToConstant: 6),
             dot.heightAnchor.constraint(equalToConstant: 6),
+            pill.leadingAnchor.constraint(equalTo: label.leadingAnchor, constant: -6),
+            pill.trailingAnchor.constraint(equalTo: label.trailingAnchor, constant: 6),
+            pill.centerYAnchor.constraint(equalTo: label.centerYAnchor),
+            pill.heightAnchor.constraint(equalTo: label.heightAnchor, constant: 3),
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -1255,8 +1267,16 @@ final class SidebarMachineHeaderView: NSView {
             .withSymbolConfiguration(.init(pointSize: 10.5 * scale, weight: .medium))
         iconView.contentTintColor = isFocused ? Theme.accent : .secondaryLabelColor
         label.stringValue = machine.label
-        label.font = .systemFont(ofSize: 11.5 * scale, weight: isFocused ? .medium : .regular)
-        label.textColor = isFocused ? .labelColor : .secondaryLabelColor
+        if machine.isLocal {
+            label.font = .systemFont(ofSize: 11.5 * scale, weight: isFocused ? .medium : .regular)
+            label.textColor = isFocused ? .labelColor : .secondaryLabelColor
+        } else {
+            label.font = .systemFont(ofSize: 11.5 * scale, weight: .semibold)
+            label.textColor = LysHostColor.color(for: machine.label)
+        }
+        pill.isHidden = machine.isLocal
+        // Room for the pill's padding before the name.
+        iconSpacing?.setCustomSpacing(machine.isLocal ? 6 : 12, after: iconView)
         countLabel.font = .monospacedDigitSystemFont(ofSize: 10 * scale, weight: .regular)
         countLabel.stringValue = agentCount > 0 ? String(agentCount) : ""
         countLabel.toolTip = String(
@@ -1304,6 +1324,7 @@ final class SidebarMachineHeaderView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             dot.layer?.backgroundColor = color.cgColor
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+            pill.layer?.backgroundColor = LysHostColor.color(for: machine.label).withAlphaComponent(0.14).cgColor
         }
     }
 
@@ -1570,16 +1591,7 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
     }
 
     private func updateBackground() {
-        let alpha: CGFloat = isSelected ? 0.09 : (isHovering ? 0.04 : 0)
-        let isFocused = isSelected
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
-            // Same ring as the focused pane, so the row and its pane read as one.
-            layer?.borderColor = isFocused
-                ? Theme.accent.withAlphaComponent(0.85).cgColor
-                : nil
-        }
-        layer?.borderWidth = isFocused ? 1.5 : 0
+        LysSidebarRowStyle.apply(to: self, selected: isSelected, hovered: isHovering)
     }
 
     private func updateTrailingSlot() {
@@ -1952,14 +1964,10 @@ final class SidebarAgentRowView: NSView {
     }
 
     private func updateColors() {
-        let alpha: CGFloat = isFocused ? 0.09 : isShown ? 0.05 : (isHovering ? 0.04 : 0)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             dot.layer?.backgroundColor = Self.dotColor(agent?.state ?? .idle).cgColor
-            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
-            // The focused pane's ring, as on the selected project row.
-            layer?.borderColor = isFocused ? Theme.accent.withAlphaComponent(0.85).cgColor : nil
         }
-        layer?.borderWidth = isFocused ? 1.5 : 0
+        LysSidebarRowStyle.apply(to: self, selected: isFocused, hovered: isHovering, shown: isShown)
     }
 
     override func updateTrackingAreas() {
@@ -2330,3 +2338,30 @@ extension SidebarProjectListView {
     }
 }
 #endif
+
+/// Kero v2's sidebar rows: the selected one a raised card on the sidebar
+/// colour, a faint fill on hover, in place of the accent ring.
+enum LysSidebarRowStyle {
+    @MainActor
+    static func apply(to view: NSView, selected: Bool, hovered: Bool, shown: Bool = false) {
+        guard let layer = view.layer else { return }
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            if selected {
+                layer.backgroundColor = (dark ? NSColor.white.withAlphaComponent(0.10) : NSColor.white).cgColor
+                layer.borderColor = (dark ? NSColor.white.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.06)).cgColor
+                layer.borderWidth = dark ? 1 : 0.5
+                layer.shadowColor = NSColor.black.cgColor
+                layer.shadowOpacity = dark ? 0 : 0.05
+                layer.shadowRadius = 2
+                layer.shadowOffset = CGSize(width: 0, height: -0.5)
+            } else {
+                let alpha: CGFloat = shown ? 0.05 : hovered ? 0.04 : 0
+                layer.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+                layer.borderWidth = 0
+                layer.shadowOpacity = 0
+            }
+        }
+        layer.masksToBounds = false
+    }
+}
