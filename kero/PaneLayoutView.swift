@@ -554,13 +554,21 @@ private struct PaneView: View {
     }
 
     private var focusRing: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(
-                isFocused
-                    ? Color(nsColor: Theme.accent).opacity(0.85)
-                    : Color.primary.opacity(0.06),
-                lineWidth: isFocused ? 1.5 : 1
-            )
+        ZStack {
+            // Full-width colour on the content's edge rows, such as tmux's
+            // status bar, would show square corners past the round stroke.
+            // Paint what lies outside the curve instead of clipping (above).
+            PaneCornerMask(radius: 6)
+                .fill(Color(nsColor: Theme.background), style: FillStyle(eoFill: true))
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(
+                    isFocused
+                        ? Color(nsColor: Theme.accent).opacity(0.85)
+                        : Color.primary.opacity(0.06),
+                    lineWidth: isFocused ? 1.5 : 1
+                )
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -857,5 +865,16 @@ private extension NSView {
         let image = NSImage(size: bounds.size)
         image.addRepresentation(rep)
         return image
+    }
+}
+
+/// The pane's rectangle less its rounded rectangle: the four corner slivers.
+private struct PaneCornerMask: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addRoundedRect(in: rect, cornerSize: CGSize(width: radius, height: radius), style: .continuous)
+        return path
     }
 }
