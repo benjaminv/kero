@@ -14,6 +14,12 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.5.0]
+
+- Settings has a new layout: pages listed on the left with a search field, settings in rounded groups with the control at the end of each row, and a link to open the config file
+- Searching Settings shows only the pages with a match and highlights the matching settings
+- The welcome window's Settings > Hosts link opens the Hosts page
+
 ## [1.4.0]
 
 - Every pane, a single pane too, is a rounded card with its own header: the title, an ssh pane's host in its own colour and its folder, and the program in the foreground ("tmux: client" for a terminal attached to tmux)
