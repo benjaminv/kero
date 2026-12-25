@@ -14,6 +14,11 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.1.0]
+
+- Type `lys` in a Lys terminal to drive panes and agents; `kero` still works
+- The agent skill is now called lys-automation. With AI turned on in Settings, Lys replaces the kero-automation skill it installed with lys-automation the first time it opens
+
 ## [1.0.0]
 
 - Kero Remote is now Lys, with a new icon. Your projects, hosts, port forwards and sidebar layout carry over on first launch
