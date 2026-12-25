@@ -21,7 +21,7 @@ endorsed by Kero or its author. Changes from Kero are listed in
 ## Install
 
 Download `Lys-darwin-arm64.app.tar.gz` from
-[Releases](https://github.com/benjaminv/kero/releases), extract it to
+[Releases](https://github.com/benjaminv/lys/releases), extract it to
 /Applications, then run:
 
 ```sh
