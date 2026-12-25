@@ -423,6 +423,49 @@ extension TerminalManager {
         }
     }
 
+    /// Opens a tab connected to `machine` and types `command` into its remote
+    /// login shell, as the user would after typing `ssh`, so Kero's ssh helper
+    /// follows the connection. The tab goes in the selected project when it
+    /// already works on `machine`, then any project that does, then a new one.
+    /// Returns the tab's id; nil when `machine` has no ssh arguments.
+    func newTab(on machine: SidebarMachine, named name: String, typing command: String) -> UUID? {
+        guard let arguments = machine.sshArguments else { return nil }
+        let onMachine: (Project) -> Bool = { project in
+            project.sessions.contains { session in
+                session.location.remoteConnection.map { SidebarMachine(connection: $0) == machine } ?? false
+            }
+        }
+        let project: Project
+        let session: TerminalSession
+        if let existing = selectedProject.flatMap({ onMachine($0) ? $0 : nil }) ?? projects.first(where: onMachine) {
+            project = existing
+            session = existing.newSession()
+        } else {
+            project = newProject()
+            guard let first = project.selectedSession else { return nil }
+            session = first
+            project.pendingSidebarMachine = machine
+        }
+        selectedProjectID = project.id
+        guard let tab = project.selectedTab else { return nil }
+        tab.customName = name
+        let ssh = (["ssh"] + arguments).map(RemoteConnection.shellQuoted).joined(separator: " ")
+        Self.sendWhenShellReady(session, command: ssh + "\r", attemptsLeft: 50) { [weak project, weak session] sent in
+            guard let project else { return }
+            guard sent, let session else {
+                project.pendingSidebarMachine = nil
+                return
+            }
+            if project.pendingSidebarMachine != nil {
+                Self.clearPendingMachine(
+                    of: project, session: session, sawSSH: false, checksLeft: Self.pendingMachineChecks
+                )
+            }
+            Task { await Self.typeIntoRemoteShell(command, in: session) }
+        }
+        return tab.id
+    }
+
     /// Types `cd <folder>` once, into a project just opened from the + menu,
     /// and only when the remote login shell is in front. Never on a reconnect,
     /// and never as an ssh remote command, which would stop Kero's ssh helper
@@ -430,6 +473,13 @@ extension TerminalManager {
     /// on Linux hosts only; elsewhere no shell is found and nothing is typed.
     @MainActor
     static func changeToDefaultFolder(_ folder: String, in session: TerminalSession) async {
+        await typeIntoRemoteShell("cd \(remoteFolderArgument(folder))", in: session)
+    }
+
+    /// Types `text` and Return once the session's remote login shell is in
+    /// front; gives up after ~30 s, or when something else is in front.
+    @MainActor
+    static func typeIntoRemoteShell(_ text: String, in session: TerminalSession) async {
         // Up to ~30 s for the connection to land and the shell to be found.
         var connection: RemoteConnection?
         var shell: pid_t?
@@ -448,7 +498,7 @@ extension TerminalManager {
               session.location.remoteConnection === connection,
               connection.shellProcessID == shell
         else { return }
-        session.sendCommand("cd \(remoteFolderArgument(folder))")
+        session.sendCommand(text)
         session.pressReturn()
     }
 

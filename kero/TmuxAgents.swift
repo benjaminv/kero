@@ -454,8 +454,7 @@ final class TmuxAgentScanner: ObservableObject {
     /// Shows `agent` in a Kero terminal attached to its tmux server, the one
     /// in the selected project first, and focuses that terminal. On this Mac
     /// with no Kero terminal attached, a new tab named after the agent
-    /// attaches; on a remote, Kero beeps rather than switch a client it does
-    /// not own.
+    /// attaches; on a remote, the new tab connects over ssh first.
     func activate(_ agent: TmuxAgent, on machine: SidebarMachine) {
         Task { [weak self] in
             guard let self else { return }
@@ -480,7 +479,13 @@ final class TmuxAgentScanner: ObservableObject {
             let chosen = clients.first { $0.project.id == self.manager.selectedProjectID }
                 ?? clients.first
             guard let chosen else {
-                if machine.isLocal { self.attachInNewTab(agent) } else { NSSound.beep() }
+                if machine.isLocal {
+                    self.attachInNewTab(agent)
+                } else if let tab = self.manager.newTab(on: machine, named: agent.name, typing: Self.attachCommand(agent)) {
+                    self.agentTabNames[tab] = agent.name
+                } else {
+                    NSSound.beep()
+                }
                 return
             }
             let arguments = Self.showCommands(agent, in: chosen.client, removing: scan?.staleKeroSessions ?? [])
@@ -558,15 +563,19 @@ final class TmuxAgentScanner: ObservableObject {
             tab.customName = agent.name
             agentTabNames[tab.id] = agent.name
         }
+        TerminalManager.sendWhenShellReady(session, command: Self.attachCommand(agent) + "\r", attemptsLeft: 50) { _ in }
+    }
+
+    /// A new client on a session linked to the agent's, showing its pane.
+    nonisolated static func attachCommand(_ agent: TmuxAgent) -> String {
         let linked = TmuxAgent.linkedSessionName(for: agent.sessionName)
-        let command = [
+        return [
             "tmux", "new-session", "-t", "=\(agent.sessionName)", "-s", linked, ";",
             "select-window", "-t", "=\(linked):\(agent.windowIndex)", ";",
             "select-pane", "-t", agent.paneID, ";",
             // Last, since tmux before 3.4 rejects keep-group and stops here.
             "set-option", "-t", "=\(linked):", "destroy-unattached", "keep-group",
         ].map(RemoteCommands.quote).joined(separator: " ")
-        TerminalManager.sendWhenShellReady(session, command: command + "\r", attemptsLeft: 50) { _ in }
     }
 
     // MARK: Editing

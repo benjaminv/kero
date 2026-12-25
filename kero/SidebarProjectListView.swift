@@ -340,6 +340,14 @@ final class SidebarProjectListView: NSScrollView {
             guard let heading else { return }
             self?.dropSession(heading.label.stringValue, on: heading.machine, at: location)
         }
+        heading.onSelect = { [weak self, weak heading] in
+            guard let self, let heading else { return }
+            let session = heading.label.stringValue
+            guard let agent = self.agentScanner.scans[heading.machine.key]?.agents.first(where: {
+                TmuxAgent.userSessionName($0.sessionName) == session
+            }) else { return }
+            self.agentScanner.activate(agent, on: heading.machine)
+        }
         return heading
     }
 
@@ -1621,6 +1629,8 @@ final class SidebarProjectRowView: NSView, NSTextFieldDelegate {
 final class SidebarTmuxSessionHeadingView: NSView {
     var menuProvider: (() -> NSMenu?)?
     var onDrop: ((NSPoint) -> Void)?
+    /// A click without a drag: shows the session's first agent.
+    var onSelect: (() -> Void)?
     var machine: SidebarMachine = .local
     fileprivate let label = NSTextField(labelWithString: "")
     private var fontSize: Double = 0
@@ -1686,7 +1696,10 @@ final class SidebarTmuxSessionHeadingView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         defer { mouseDownLocation = nil }
-        guard didDrag else { return }
+        guard didDrag else {
+            if mouseDownLocation != nil { onSelect?() }
+            return
+        }
         alphaValue = 1
         NSCursor.arrow.set()
         onDrop?(event.locationInWindow)
@@ -2115,6 +2128,8 @@ extension SidebarProjectListView {
                 if header.label.stringValue == title { matches.append(header) }
             case let row as SidebarAgentRowView where kind == nil || kind == "agent":
                 if row.nameLabel.stringValue == title { matches.append(row) }
+            case let heading as SidebarTmuxSessionHeadingView where kind == nil || kind == "session":
+                if heading.label.stringValue == title { matches.append(heading) }
             default:
                 continue
             }
@@ -2136,6 +2151,8 @@ extension SidebarProjectListView {
         case let row as SidebarAgentRowView:
             guard let agent = row.agent else { return false }
             row.onSelect?(agent)
+        case let heading as SidebarTmuxSessionHeadingView:
+            heading.onSelect?()
         default:
             return false
         }
