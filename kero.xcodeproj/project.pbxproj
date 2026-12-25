@@ -234,6 +234,7 @@
 				"$(SRCROOT)/tmux/bin/claude-pane-record",
 				"$(SRCROOT)/tmux/bin/claude-pane-resume",
 				"$(SRCROOT)/tmux/bin/claude-pane-rekey",
+				"$(SRCROOT)/tmux/bin/claude-agent-state",
 				"$(SRCROOT)/tmux/bin/tmux-resurrect-save",
 				"$(SRCROOT)/tmux/patches/tmux-resurrect-empty-title.patch",
 				"$(SRCROOT)/tmux/linux/systemd/tmux-server.service",
@@ -251,6 +252,7 @@
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-pane-record",
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-pane-resume",
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-pane-rekey",
+				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/claude-agent-state",
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/bin/tmux-resurrect-save",
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/patches/tmux-resurrect-empty-title.patch",
 				"$(CODESIGNING_FOLDER_PATH)/Contents/Resources/tmux/linux/systemd/tmux-server.service",
@@ -267,7 +269,7 @@ src=\"${SRCROOT}/tmux\"
 dst=\"${CODESIGNING_FOLDER_PATH}/Contents/Resources/tmux\"
 rm -rf \"$dst\"
 mkdir -p \"$dst\"
-for f in kero-tmux-setup kero-tmux.conf legacy-restore-blocks.txt claude-hook.json bin/claude-pane-record bin/claude-pane-resume bin/claude-pane-rekey bin/tmux-resurrect-save patches/tmux-resurrect-empty-title.patch linux/systemd/tmux-server.service linux/systemd/tmux-save.service linux/systemd/tmux-save.timer macos/tmux-save.plist.template macos/tmux-server.plist.template; do
+for f in kero-tmux-setup kero-tmux.conf legacy-restore-blocks.txt claude-hook.json bin/claude-pane-record bin/claude-pane-resume bin/claude-pane-rekey bin/claude-agent-state bin/tmux-resurrect-save patches/tmux-resurrect-empty-title.patch linux/systemd/tmux-server.service linux/systemd/tmux-save.service linux/systemd/tmux-save.timer macos/tmux-save.plist.template macos/tmux-server.plist.template; do
   mkdir -p \"$dst/$(dirname \"$f\")\"
   cp -p \"$src/$f\" \"$dst/$f\"
 done

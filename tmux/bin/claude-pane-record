@@ -2,6 +2,12 @@
 # Claude Code SessionStart hook: remember which session runs in this tmux pane,
 # so claude-pane-resume can reopen it after a tmux-resurrect restore.
 [ -n "$TMUX_PANE" ] || exit 0
+# Background agents (claude --bg) inherit TMUX_PANE from the pane that started
+# them but run on their own pty; recording them would replace the pane's own
+# session, and a restore would then reopen the wrong one or none.
+pane_tty=$(tmux display -p -t "$TMUX_PANE" '#{pane_tty}' 2>/dev/null) || exit 0
+own_tty=$(ps -o tty= -p "$PPID" 2>/dev/null | tr -d ' ')
+case "$pane_tty" in */"$own_tty") ;; *) exit 0 ;; esac
 id=$(jq -r '.session_id // empty') || exit 0
 [ -n "$id" ] || exit 0
 key=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null) || exit 0
