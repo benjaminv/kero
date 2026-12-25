@@ -14,6 +14,13 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.4.0]
+
+- Every pane, a single pane too, is a rounded card with its own header: the title, an ssh pane's host in its own colour and its folder, and the program in the foreground ("tmux: client" for a terminal attached to tmux)
+- Split Right and Split Down show when the pointer is over a single pane; with several panes, Zoom and Close Pane join them
+- Panes you're not in fade back instead of the others carrying a blue outline
+- tmux's status bar no longer shows square corners past a pane's rounded edge
+
 ## [1.3.1]
 
 - The Welcome to Lys window is cleaner: it opens by saying what Lys is, leads with agent names when installing the skill, explains a failed host test in one plain sentence, and fills a host's name from the first part of its address
