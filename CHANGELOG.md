@@ -14,6 +14,11 @@ Write release notes for the final product users receive, not the development
 history. When a feature is still unreleased, fold its fixes and refinements into
 the original feature bullet instead of adding separate entries for them.
 
+## [1.3.1]
+
+- The Welcome to Lys window is cleaner: it opens by saying what Lys is, leads with agent names when installing the skill, explains a failed host test in one plain sentence, and fills a host's name from the first part of its address
+- The amber agent dot is now called Needs input
+
 ## [1.3.0]
 
 - Agent dots in the sidebar show four states: blue working, amber waiting for you, red stopped on an API error, grey idle. Run Set Up tmux in Settings > Hosts on each host to turn on amber and red
