@@ -361,7 +361,7 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 		status := func() {
 			ui.Box(c.Key("trailing")).Size(20, 20).Shrink(0).Center().Children(func() {
 				if w.Status != "" {
-					statusIconP(c, pal, w.Status, false, 0, 15)
+					statusIcon(c, pal, w.Status, false, 15)
 				}
 			})
 		}
