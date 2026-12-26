@@ -86,6 +86,11 @@ type pane struct {
 	changed  chan struct{} // closed and replaced on every status change
 	// framing tells that frames for the clients are due, after output.
 	framing bool
+	// tmux is what the tmux server shows, while the program is a tmux
+	// client (tmux.go); tmuxAsked and tmuxAsking pace the asking.
+	tmux       tmuxView
+	tmuxAsked  time.Time
+	tmuxAsking bool
 }
 
 // headless connects the daemon's emulator to the program: it reads
@@ -356,6 +361,25 @@ func (s *pane) wake() {
 	s.changed = make(chan struct{})
 }
 
+// nameProc names the program process m runs: its agent, if it is one,
+// and the runtime of a script, which is named by the script, as "codex",
+// not "node".
+func nameProc(m int) (proc, agent, runtime string) {
+	proc = procName(m)
+	args := procArgs(m)
+	agent = detectAgent(proc, args)
+	if proc == "node" || proc == "bun" || proc == "python" || proc == "python3" || proc == "deno" {
+		if len(args) > 1 {
+			runtime = strings.TrimSuffix(proc, "3")
+			proc = strings.TrimSuffix(filepath.Base(args[1]), filepath.Ext(args[1]))
+		}
+	}
+	if agent != "" {
+		proc = agent
+	}
+	return proc, agent, runtime
+}
+
 // tick follows the foreground program and the shell's directory, and ends
 // work that went quiet.
 func (s *pane) tick(now time.Time) bool {
@@ -374,19 +398,19 @@ func (s *pane) tick(now time.Time) bool {
 		// name then is a member's, not the leader's.
 		if m, ok := groupMember(pg); ok {
 			member = m
-			proc = procName(m)
-			args := procArgs(m)
-			agent = detectAgent(proc, args)
-			if proc == "node" || proc == "bun" || proc == "python" || proc == "python3" || proc == "deno" {
-				// A script: name it by the script, as "codex", not "node".
-				if len(args) > 1 {
-					runtime = strings.TrimSuffix(proc, "3")
-					proc = strings.TrimSuffix(filepath.Base(args[1]), filepath.Ext(args[1]))
-				}
+			proc, agent, runtime = nameProc(m)
+		}
+	}
+	tmuxDir := ""
+	if proc == "tmux" {
+		// A tmux client: the program is the one in the tmux pane it shows.
+		s.followTmux(member, now)
+		if v, ok := s.tmuxShown(now); ok {
+			proc, agent, runtime = "", "", ""
+			if v.member != 0 {
+				proc, agent, runtime = nameProc(v.member)
 			}
-			if agent != "" {
-				proc = agent
-			}
+			tmuxDir = v.dir
 		}
 	}
 	if proc == "" && s.info.Process != "" {
@@ -422,7 +446,11 @@ func (s *pane) tick(now time.Time) bool {
 		// that went into a worktree: the shell under it stays where it
 		// was.
 		pdir := ""
-		if proc != "" {
+		if tmuxDir != "" {
+			// The tmux pane's, not the client's: where tmux was started
+			// from tells nothing of where its windows work.
+			pdir = tmuxDir
+		} else if proc != "" {
 			pdir = procCwd(member)
 		}
 		if pdir == s.info.Dir {
@@ -457,13 +485,19 @@ func (s *pane) look(now time.Time) bool {
 	}
 	s.looked = true
 	st, visible := detect.Idle, true
+	screen, title := s.screen(), s.info.Title
+	if v, ok := s.tmuxShown(now); ok {
+		// The tmux pane's own screen, without tmux's status line, and its
+		// title, which tmux keeps unless set-titles passes it on.
+		screen, title = v.screen, v.title
+	}
 	if detect.Known(s.info.Agent) {
-		r := detect.Detect(s.info.Agent, detect.Input{Screen: s.screen(), Title: s.info.Title, Progress: s.progress})
+		r := detect.Detect(s.info.Agent, detect.Input{Screen: screen, Title: title, Progress: s.progress})
 		if r.Skip {
 			return false
 		}
 		st, visible = r.State, r.Visible
-	} else if proto.TitleBusy(s.info.Title) {
+	} else if proto.TitleBusy(title) {
 		st = detect.Working
 	}
 	if st == s.seen {
