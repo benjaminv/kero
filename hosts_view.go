@@ -366,6 +366,11 @@ func (a *App) hostVersionDetail(h *host) string {
 // restart ends the programs in its sessions. A host newer than the app,
 // or one that updates otherwise, gets told what to do instead.
 func (a *App) offerHostUpdate(h *host) {
+	// This machine's kerod runs the app's own build: a restart brings it.
+	if !h.remote() {
+		a.offerRestart()
+		return
+	}
 	switch {
 	case h.ahead():
 		updater.CheckForUpdates()
