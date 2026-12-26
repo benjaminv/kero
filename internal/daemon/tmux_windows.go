@@ -37,7 +37,7 @@ func (d *Daemon) tmuxNew(proto.TmuxNewParams) (proto.Session, error) {
 }
 
 func (d *Daemon) tmuxSession(proto.TmuxSessionParams) error {
-	return errors.New("tmux is not on Windows")
+	return errors.New("tmux is not supported on Windows")
 }
 
 func (d *Daemon) tmuxWindow(proto.TmuxWindowParams) error {

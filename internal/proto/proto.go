@@ -810,7 +810,9 @@ type (
 	TmuxNewParams struct {
 		Session string `json:"session"`
 		Dir     string `json:"dir,omitempty"`
-		// Run is typed into the window's shell, which stays after it.
+		// Run is typed into the window's shell, which stays after it. It
+		// waits in the terminal for the shell's first prompt: a shell
+		// that drops what was typed as it starts would lose it.
 		Run     string `json:"run,omitempty"`
 		Project string `json:"project,omitempty"`
 		Viewer  string `json:"viewer,omitempty"`

@@ -20,6 +20,19 @@ import (
 // The sessions the user hid fold under a line of their count.
 func (a *App) tmuxGroups(c *ui.Context, pal *palette, h *host, gi, n *int) {
 	shown := a.tmuxShown(h)
+	if f, ok := strings.CutPrefix(a.tmuxFollow, h.name+"\x00"); ok {
+		pane, to, _ := strings.Cut(f, "\x00")
+		for _, w := range h.tmux {
+			// Once the list has it in its new session.
+			if w.Pane == pane && w.Session == to {
+				a.tmuxFollow = ""
+				if w.Pane != shown {
+					a.defer_(func() { a.showTmux(h, w) })
+				}
+				break
+			}
+		}
+	}
 	var hidden [][]proto.TmuxWindow
 	for i := 0; i < len(h.tmux); {
 		j := i
@@ -136,7 +149,35 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 				action:  locales.TmuxKillSession(),
 				destroy: true,
 				run: func() {
-					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "kill"}, nil)
+					// The sessions that showed its windows end with it,
+					// not as shells left in a project.
+					panes := map[string]bool{}
+					for _, w := range ws {
+						panes[w.Pane] = true
+					}
+					var viewers []string
+					for i := range a.st.Sessions {
+						s := &a.st.Sessions[i]
+						if a.hostOf(s.ID) != h || !tmuxViewer(s) {
+							continue
+						}
+						for _, p := range s.Panes {
+							if panes[p.Tmux] {
+								viewers = append(viewers, s.ID)
+								break
+							}
+						}
+					}
+					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "kill"}, func(err error) {
+						if err != nil {
+							a.toast(err.Error())
+							return
+						}
+						a.hideTmux(h, session, false)
+						for _, id := range viewers {
+							a.endSession(id, proto.CloseParams{ID: id})
+						}
+					})
 				},
 			}
 		}
@@ -157,11 +198,17 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 			case in.Submitted() || !in.Focused() && !in.Pressed() && in.Valid() && a.renameStarted(c):
 				a.tmuxRenamingSes = ""
 				if nm := strings.TrimSpace(a.renameBuf); nm != "" && nm != session {
-					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "rename", Name: nm}, nil)
-					if hiddenNow {
-						a.hideTmux(h, session, false)
-						a.hideTmux(h, nm, true)
-					}
+					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "rename", Name: nm}, func(err error) {
+						if err != nil {
+							a.toast(err.Error())
+							return
+						}
+						// As kerod named it.
+						if hiddenNow {
+							a.hideTmux(h, session, false)
+							a.hideTmux(h, tmuxSafeName(nm), true)
+						}
+					})
 				}
 				a.focusTerminal()
 			}
@@ -231,7 +278,18 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 			m.Submenu(locales.TmuxMoveTo(), func(m *ui.Menu) {
 				for _, o := range others {
 					if m.Item(o).Chosen() {
-						a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "move", Name: o}, nil)
+						onScreen := a.tmuxShown(h) == w.Pane
+						a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "move", Name: o}, func(err error) {
+							if err != nil {
+								a.toast(err.Error())
+								return
+							}
+							// tmux moves the client that showed it to
+							// another window: it follows the window.
+							if onScreen {
+								a.tmuxFollow = h.name + "\x00" + w.Pane + "\x00" + o
+							}
+						})
 					}
 				}
 			})
@@ -433,6 +491,21 @@ func (a *App) newTmuxWindowIn(h *host, w proto.TmuxWindow) {
 		tp.Project, tp.Viewer = s.Project, s.ID
 	}
 	a.callTmuxNew(h, tp)
+}
+
+// tmuxSafeName is a name as kerod gives it to a tmux session
+// (tmuxSessionName there): tmux gives . and : meanings of their own.
+func tmuxSafeName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r == '.' || r == ':' || r < ' ' {
+			return '-'
+		}
+		return r
+	}, strings.TrimSpace(name))
+	if name == "" {
+		return "lys"
+	}
+	return name
 }
 
 // newClaudeIn starts Claude Code in a new window of w's tmux session, in

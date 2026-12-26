@@ -146,6 +146,7 @@ type App struct {
 	renameBuf       string
 	tmuxRenaming    string      // the tmux pane whose window's name is edited
 	tmuxRenamingSes string      // the host:session whose tmux session's name is edited
+	tmuxFollow      string      // a tmux pane on screen moved to another session: shown there once listed
 	projMove        projectMove // the project dragged in the sidebar
 
 	renameFrames int
