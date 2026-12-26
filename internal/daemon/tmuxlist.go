@@ -38,6 +38,7 @@ func (d *Daemon) tmuxLoop() {
 			continue
 		}
 		ws := listTmux()
+		dropStaleLinked()
 		d.mu.Lock()
 		if !slices.Equal(ws, d.tmuxWindows) {
 			d.tmuxWindows = ws
@@ -82,27 +83,71 @@ func listTmux() []proto.TmuxWindow {
 	}
 	for i := range ws {
 		w := &ws[i]
-		switch marks[w.Pane] {
-		case "waiting":
-			// The Claude Code hooks Set Up tmux installs: what the screen
-			// may not show, as a question asked while the window is away.
-			w.Status = proto.Waiting
-		case "error":
-			w.Status = proto.Failed
-		default:
-			if s, ok := screens[w.Pane]; ok {
-				switch detect.Detect(w.Agent, detect.Input{Screen: s, Title: w.Title}).State {
-				case detect.Working:
-					w.Status = proto.Working
-				case detect.Blocked:
-					w.Status = proto.Waiting
-				default:
-					w.Status = proto.Idle
-				}
-			}
-		}
+		screen, seen := screens[w.Pane]
+		w.Status = tmuxStatus(marks[w.Pane], w.Agent, w.Title, screen, seen)
 	}
 	return ws
+}
+
+// tmuxStatus is a window's status: the mark of the Claude Code hooks Set
+// Up tmux installs, which tells what the screen may not, as a question
+// asked while the window is away; else what its agent's screen shows.
+func tmuxStatus(mark, agent, title, screen string, seen bool) proto.Status {
+	switch mark {
+	case "waiting":
+		return proto.Waiting
+	case "error":
+		return proto.Failed
+	case "working":
+		return proto.Working
+	case "idle":
+		return proto.Idle
+	}
+	if !seen {
+		return ""
+	}
+	switch detect.Detect(agent, detect.Input{Screen: screen, Title: title}).State {
+	case detect.Working:
+		return proto.Working
+	case detect.Blocked:
+		return proto.Waiting
+	}
+	return proto.Idle
+}
+
+// dropStaleLinked deletes the sessions Lys linked to show a window
+// (name-lys-ab12) that no client shows: left by a client that died before
+// kerod saw it, or brought back by tmux-resurrect after a restart, without
+// a client. One made in the last minute may wait for its client yet.
+func dropStaleLinked() {
+	bin := tmuxBinary(0, nil)
+	if bin == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}")...).Output()
+	if err != nil {
+		return
+	}
+	for _, name := range staleLinked(string(out), time.Now()) {
+		exec.CommandContext(ctx, bin, append(hostTmux(), "kill-session", "-t", "="+name)...).Run()
+	}
+}
+
+// staleLinked returns the sessions of list-sessions' lines to delete.
+func staleLinked(out string, now time.Time) []string {
+	var names []string
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) != 3 || f[1] != "0" || !isLysLinked(f[0]) {
+			continue
+		}
+		if created, err := strconv.ParseInt(f[2], 10, 64); err == nil && now.Sub(time.Unix(created, 0)) > time.Minute {
+			names = append(names, f[0])
+		}
+	}
+	return names
 }
 
 // screenMark starts the line that names the pane whose screen follows.

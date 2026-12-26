@@ -79,8 +79,10 @@ func (d *Daemon) tmuxRename(id, from, name string) {
 	d.changed()
 }
 
-// tmuxViewer returns a session whose pane is a client of the default
-// tmux server, and what it shows: viewer's first.
+// tmuxViewer returns a session whose pane is a client of State.Tmux's
+// server, and what it shows: viewer's, whatever started its client; else
+// the first one tmux.show started (lys __tmux). A client the user started
+// by hand in another session is left where it is.
 func (d *Daemon) tmuxViewer(viewer string) (proto.Session, *pane, tmuxView, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -92,12 +94,16 @@ func (d *Daemon) tmuxViewer(viewer string) (proto.Session, *pane, tmuxView, bool
 		for _, pn := range s.panes {
 			pn.mu.Lock()
 			v, ok := pn.tmuxShown(now)
+			ours := len(pn.info.Command) > 1 && pn.info.Command[1] == "__tmux"
 			pn.mu.Unlock()
 			// Only the clients of State.Tmux's server.
 			if !ok || !slices.Equal(v.socket, hostTmux()) || v.tty == "" {
 				continue
 			}
-			if found == nil || s.id == viewer {
+			if s.id == viewer {
+				return d.sessionInfo(s), pn, v, true
+			}
+			if found == nil && ours {
 				found, foundPane, view = s, pn, v
 			}
 		}

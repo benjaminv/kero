@@ -53,7 +53,7 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 	if pal.dark {
 		inset++
 	}
-	hdr := ui.Row(c.Key("tmux-" + key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
+	hdr := ui.Row(c.Key("tmux-"+key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
 	if hdr.Clicked() {
 		a.toggleProject(key)
 	}
@@ -149,8 +149,8 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 }
 
 // showTmux shows a tmux window in a session of its host: the selected
-// one if it shows the host's tmux, else another that does, else a new
-// one.
+// one if it shows the host's tmux, else one a click started, else a new
+// one (kerod's tmux.show).
 func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	cl := h.cl
 	if cl == nil {

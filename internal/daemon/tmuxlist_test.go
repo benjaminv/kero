@@ -2,15 +2,22 @@
 
 package daemon
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"kero/internal/proto"
+)
 
 func TestParseTmuxList(t *testing.T) {
 	out := "work\t1\tclaude\t%1\t1\t1\t2.1.50\t/w\twaiting\t✳ Fix login\n" +
 		"work\t1\tclaude\t%2\t0\t1\tzsh\t/w\t\t\n" + // not the window's active pane
 		"work-lys-ab12\t1\tclaude\t%1\t1\t1\t2.1.50\t/w\twaiting\t✳ Fix login\n" + // a link: once
-		"web\t2\tvim\t%5\t1\t0\tvim\t/site\t\tvim title\n"
+		"web\t2\tvim\t%5\t1\t0\tvim\t/site\t\tvim title\n" +
+		"api\t1\tclaude\t%7\t1\t0\t2.1.50\t/api\tworking\t✳ Build\n" +
+		"docs\t1\tclaude\t%8\t1\t0\t2.1.50\t/docs\tidle\t✳ Docs\n"
 	ws, marks := parseTmuxList(out)
-	if len(ws) != 2 {
+	if len(ws) != 4 || marks["%7"] != "working" || marks["%8"] != "idle" {
 		t.Fatalf("windows = %+v", ws)
 	}
 	if w := ws[0]; w.Session != "work" || w.Agent != "claude" || w.Process != "claude" || !w.Attached || w.Title != "✳ Fix login" {
@@ -74,5 +81,25 @@ func TestTmuxReattach(t *testing.T) {
 	}
 	if tmuxReattach("/new/lys", []string{"npm", "run", "dev"}) != nil {
 		t.Error("tmuxReattach reruns another command")
+	}
+}
+
+func TestTmuxStatusTakesTheMark(t *testing.T) {
+	for mark, want := range map[string]proto.Status{"waiting": proto.Waiting, "error": proto.Failed, "working": proto.Working, "idle": proto.Idle, "": ""} {
+		if got := tmuxStatus(mark, "claude", "", "", false); got != want {
+			t.Errorf("tmuxStatus(%q) = %q, want %q", mark, got, want)
+		}
+	}
+}
+
+func TestStaleLinked(t *testing.T) {
+	now := time.Unix(10000, 0)
+	out := "work\t0\t100\n" + // the user's: stays
+		"work-lys-ab12\t0\t100\n" + // no client, old: goes
+		"work-lys-cd34\t1\t100\n" + // shown: stays
+		"work-lys-ef56\t0\t9990\n" + // new, its client may come: stays
+		"work-kero-ab12\t0\t100\n" // Kero's: stays
+	if got := staleLinked(out, now); len(got) != 1 || got[0] != "work-lys-ab12" {
+		t.Errorf("staleLinked = %q", got)
 	}
 }

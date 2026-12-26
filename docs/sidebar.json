@@ -5,7 +5,7 @@
   },
   {
     "title": "Using kero",
-    "items": ["sessions", "panes", "status", "changes"]
+    "items": ["sessions", "panes", "status", "changes", "tmux"]
   },
   {
     "title": "Automation",
