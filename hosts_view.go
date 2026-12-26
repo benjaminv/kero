@@ -398,6 +398,12 @@ func (a *App) offerHostUpdate(h *host) {
 // offerHostRestart restarts kerod on a host, asking first while programs
 // run in its sessions.
 func (a *App) offerHostRestart(h *host) {
+	// This machine's kerod is no remote's: the footer's restart, now that
+	// its heading shows the same pill.
+	if !h.remote() {
+		a.offerRestart()
+		return
+	}
 	a.confirm = &confirmation{
 		open:    true,
 		title:   locales.HostRestartTitle(h.name),
