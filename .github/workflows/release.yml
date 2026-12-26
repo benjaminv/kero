@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["lys2-v*"]
   # Run by hand, it releases mygo.json's version from the branch it runs
   # on, in a new draft: the draft of the version, if there is one, and its
   # tag go, so the release is of this commit. A published release stays.
@@ -18,13 +18,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check the tag against mygo.json's version
         if: github.event_name == 'push'
-        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version mygo.json)"
+        run: test "$GITHUB_REF_NAME" = "lys2-v$(jq -r .version mygo.json)"
       - name: Replace the draft release
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(jq -r .version mygo.json)"
+          tag="lys2-v$(jq -r .version mygo.json)"
           draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [ "$draft" = "false" ]; then
             echo "::error::$tag is published already: bump the version in mygo.json"
@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(jq -r .version mygo.json)"
+          tag="lys2-v$(jq -r .version mygo.json)"
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
               --draft --verify-tag --title "$tag" --generate-notes
@@ -144,7 +144,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(jq -r .version mygo.json)"
+          tag="lys2-v$(jq -r .version mygo.json)"
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
             build/server/*.tar.gz build/server/*.tar.gz.sig build/server/*.tar.gz.sha256 \
             build/server/*.zip build/server/*.zip.sig build/server/*.zip.sha256 \
@@ -164,7 +164,7 @@ jobs:
         run: |
           set -eu
           version="$(jq -r .version mygo.json)"
-          names="$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          names="$(gh release view "lys2-v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
           want="install-server.sh install-server.ps1 install.sh"
           for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
             ext=tar.gz

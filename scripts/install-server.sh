@@ -166,9 +166,9 @@ main() {
 	fi
 	case "$version" in
 	@*) # This script, run from the repository: the latest release.
-		# The newest tagged v: the repository also holds Lys 1.x's
+		# The newest tagged lys2-v: the repository also holds Lys 1.x's
 		# releases (lys-v1.5.3), which ship no server.
-		version="$(fetch "https://api.github.com/repos/$repo/releases?per_page=50" | sed -n 's/.*"tag_name": *"v\([0-9][^"]*\)".*/\1/p' | head -n 1)"
+		version="$(fetch "https://api.github.com/repos/$repo/releases?per_page=50" | sed -n 's/.*"tag_name": *"lys2-v\([0-9][^"]*\)".*/\1/p' | head -n 1)"
 		[ -n "$version" ] || fail "could not find Lys's latest release"
 		;;
 	esac
@@ -177,7 +177,7 @@ main() {
 	esac
 
 	name="lys-server-$version-$os-$arch.tar.gz"
-	url="${LYS_RELEASES:-https://github.com/$repo/releases/download}/v$version/$name"
+	url="${LYS_RELEASES:-https://github.com/$repo/releases/download}/lys2-v$version/$name"
 	work="$(mktemp -d)"
 	staging="$lib.new"
 	trap 'rm -rf "$work" "$staging"' EXIT

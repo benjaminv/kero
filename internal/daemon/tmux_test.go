@@ -3,6 +3,8 @@
 package daemon
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -16,6 +18,7 @@ func TestTmuxSocket(t *testing.T) {
 		{[]string{"tmux", "-L", "work", "new-session", "-A", "-s", "x", "-L", "no"}, []string{"-L", "work"}},
 		{[]string{"tmux", "-u", "-Sfoo/sock", "attach"}, []string{"-S", "foo/sock"}},
 		{[]string{"tmux", "-2", "-S", "/tmp/s", "-L", "b"}, []string{"-S", "/tmp/s", "-L", "b"}},
+		{[]string{"tmux", "-f", "/home/x/.tmux.conf", "-L", "work", "attach"}, []string{"-L", "work"}},
 	} {
 		if got := tmuxSocket(c.args); !slices.Equal(got, c.want) {
 			t.Errorf("tmuxSocket(%q) = %q, want %q", c.args, got, c.want)
@@ -24,9 +27,35 @@ func TestTmuxSocket(t *testing.T) {
 }
 
 func TestPanePathPutsLysFirstAndDropsAppBundles(t *testing.T) {
-	// As a Lys 1.x pane sets it: its bundle first.
-	in := "/Applications/Lys.app/Contents/MacOS:/opt/homebrew/bin:/usr/bin:/lys/bin"
-	if got, want := panePath(in, "/lys/bin"), "/lys/bin:/opt/homebrew/bin:/usr/bin"; got != want {
+	dir := t.TempDir()
+	lys1 := filepath.Join(dir, "Lys.app", "Contents", "MacOS")
+	other := filepath.Join(dir, "Other.app", "Contents", "MacOS")
+	os.MkdirAll(lys1, 0o755)
+	os.MkdirAll(other, 0o755)
+	os.WriteFile(filepath.Join(lys1, "lys"), nil, 0o755)
+	// As a Lys 1.x pane sets it: its bundle first. Another app's bundle,
+	// with no lys or kero in it, stays.
+	in := lys1 + ":" + other + ":/opt/homebrew/bin:/usr/bin:/lys/bin"
+	if got, want := panePath(in, "/lys/bin"), "/lys/bin:"+other+":/opt/homebrew/bin:/usr/bin"; got != want {
 		t.Errorf("panePath = %q, want %q", got, want)
+	}
+}
+
+// Under launchd, kerod's PATH is the system's alone: Homebrew's tmux is
+// still found.
+func TestTmuxBinaryWithAServicePath(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+	want := ""
+	for _, p := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux"} {
+		if _, err := os.Stat(p); err == nil {
+			want = p
+			break
+		}
+	}
+	if want == "" {
+		t.Skip("no tmux here")
+	}
+	if got := tmuxBinary(0, []string{"tmux"}); got == "" {
+		t.Errorf("tmuxBinary found no tmux, want one such as %s", want)
 	}
 }

@@ -12,7 +12,7 @@
   "updates": {
     "publicKey": "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ=",
     "github": "benjaminv/lys",
-    "tagPrefix": "v"
+    "tagPrefix": "lys2-v"
   },
   "macos": {
     "entitlements": "entitlements.plist",

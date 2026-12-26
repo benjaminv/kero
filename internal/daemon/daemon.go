@@ -602,12 +602,23 @@ func panePath(inherited, bin string) string {
 	}
 	parts := []string{bin}
 	for _, p := range filepath.SplitList(inherited) {
-		if p == "" || p == bin || strings.Contains(filepath.ToSlash(p), ".app/Contents/") {
+		if p == "" || p == bin || strings.Contains(filepath.ToSlash(p), ".app/Contents/") && answersAsLys(p) {
 			continue
 		}
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, string(os.PathListSeparator))
+}
+
+// answersAsLys reports whether a directory holds a lys or kero program,
+// which would answer in place of this Lys's CLI.
+func answersAsLys(dir string) bool {
+	for _, name := range []string{"lys", "kero"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // userShell returns the shell of new panes: the one Settings names, else

@@ -64,7 +64,7 @@ jobs:
           set -eu
           version="$(jq -r .version mygo.json)"
           name="lys-server-$version-${{ matrix.os }}-${{ matrix.arch }}.tar.gz"
-          rel="$RUNNER_TEMP/releases/v$version"
+          rel="$RUNNER_TEMP/releases/lys2-v$version"
           mkdir -p "$rel"
           cp "build/server/$name" "$rel/"
           (cd "$rel" && shasum -a 256 "$name" > "$name.sha256")

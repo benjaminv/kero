@@ -215,7 +215,7 @@ func TestEncodedPowerShell(t *testing.T) {
 	if err != nil || len(b) != 2*len([]rune("Write-Output 'ü'")) || b[0] != 'W' || b[1] != 0 {
 		t.Errorf("%s: %v %v", c, b, err)
 	}
-	if s := powershellInstall("2.1.0"); !strings.Contains(s, "/v2.1.0/install-server.ps1'") || !strings.Contains(s, "-Version '2.1.0'") {
+	if s := powershellInstall("2.1.0"); !strings.Contains(s, "/lys2-v2.1.0/install-server.ps1'") || !strings.Contains(s, "-Version '2.1.0'") {
 		t.Error(s)
 	}
 }

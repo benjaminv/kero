@@ -38,9 +38,11 @@ const PublicKey = "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ="
 // Repo is the GitHub repository of Lys's releases.
 const Repo = "benjaminv/lys"
 
-// TagPrefix starts the tags of this Lys's releases, as v2.0.0. Lys 1.x's,
-// in the same repository, are lys-v1.5.3.
-const TagPrefix = "v"
+// TagPrefix starts the tags of this Lys's releases, as lys2-v2.0.0. Lys
+// 1.x's, in the same repository, are lys-v1.5.3. Not "v": mygo's updater
+// takes "v" for no prefix, and reads the repository's latest release,
+// which may be one of Lys 1.x.
+const TagPrefix = "lys2-v"
 
 // Branch is the repository's branch of this Lys, whose scripts install it.
 const Branch = "lys-v2"
@@ -81,7 +83,7 @@ func releases() string {
 
 // URL is where a file of a version's release is.
 func URL(version, name string) string {
-	return releases() + "/v" + strings.TrimPrefix(version, "v") + "/" + name
+	return releases() + "/" + TagPrefix + strings.TrimPrefix(version, "v") + "/" + name
 }
 
 // InstallScript is the URL of the script that installs a version ("" the

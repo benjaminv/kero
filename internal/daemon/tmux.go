@@ -4,7 +4,9 @@ package daemon
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -35,7 +37,10 @@ const tmuxFresh = 5 * time.Second
 const tmuxEvery = 1500 * time.Millisecond
 
 // tmuxSocket returns the arguments that name the server a tmux client
-// talks to (-L name or -S path), from the client's command line.
+// talks to (-L name or -S path), from the client's command line. A client
+// started with TMUX_TMPDIR talks to a socket in a directory kerod cannot
+// tell, as it does not have the client's environment: that client's
+// server is not found, and the pane shows the client as its program.
 func tmuxSocket(args []string) []string {
 	var out []string
 	for i := 1; i < len(args); i++ {
@@ -43,6 +48,9 @@ func tmuxSocket(args []string) []string {
 		switch {
 		case (a == "-L" || a == "-S") && i+1 < len(args):
 			out = append(out, a, args[i+1])
+			i++
+		case (a == "-c" || a == "-f" || a == "-T") && i+1 < len(args):
+			// Options with an argument, which is not the command.
 			i++
 		case len(a) > 2 && (strings.HasPrefix(a, "-L") || strings.HasPrefix(a, "-S")):
 			out = append(out, a[:2], a[2:])
@@ -57,10 +65,14 @@ func tmuxSocket(args []string) []string {
 // probeTmux asks the server of the tmux client clientPID, whose command
 // line is args, what it shows.
 func probeTmux(clientPID int, args []string) (tmuxView, bool) {
+	bin := tmuxBinary(clientPID, args)
+	if bin == "" {
+		return tmuxView{}, false
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	tmux := func(a ...string) (string, error) {
-		out, err := exec.CommandContext(ctx, "tmux", append(tmuxSocket(args), a...)...).Output()
+		out, err := exec.CommandContext(ctx, bin, append(tmuxSocket(args), a...)...).Output()
 		return string(out), err
 	}
 	out, err := tmux("list-clients", "-F", "#{client_pid}\t#{pane_id}\t#{pane_pid}\t#{pane_current_path}\t#{pane_title}")
@@ -83,6 +95,32 @@ func probeTmux(clientPID int, args []string) (tmuxView, bool) {
 		return v, true
 	}
 	return tmuxView{}, false
+}
+
+// tmuxBinary returns the tmux program of the client clientPID: its own
+// executable where the system tells it, so that its server's version is
+// asked; else tmux on kerod's PATH, or in Homebrew's and the system's
+// places, which a service's PATH (launchd's /usr/bin:/bin:…) leaves out.
+func tmuxBinary(clientPID int, args []string) string {
+	if runtime.GOOS == "linux" {
+		if exe, err := os.Readlink("/proc/" + strconv.Itoa(clientPID) + "/exe"); err == nil {
+			return exe
+		}
+	}
+	if len(args) > 0 && strings.HasPrefix(args[0], "/") {
+		if st, err := os.Stat(args[0]); err == nil && !st.IsDir() {
+			return args[0]
+		}
+	}
+	if p, err := exec.LookPath("tmux"); err == nil {
+		return p
+	}
+	for _, p := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux", "/home/linuxbrew/.linuxbrew/bin/tmux"} {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
 }
 
 // foregroundOf returns a process of the foreground job of the terminal

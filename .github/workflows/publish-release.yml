@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(jq -r .version mygo.json)"
+          tag="lys2-v$(jq -r .version mygo.json)"
           draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
           if [ "$draft" != "true" ]; then
             echo "::error::$tag has no draft release to publish"
