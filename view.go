@@ -330,8 +330,8 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 		// Each machine under its heading, once there are others than this
 		// one: its projects, then its tmux sessions. The first group
 		// under a heading sits close to it (gi 0).
-		headed := len(a.hosts) > 1
-		for i, h := range a.hosts {
+		headed, headings := len(a.hosts) > 1, 0
+		for _, h := range a.hosts {
 			if !h.remote() && !h.loaded {
 				continue
 			}
@@ -341,9 +341,10 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 			}
 			if headed {
 				top := float32(22)
-				if i == 0 {
+				if headings == 0 {
 					top = 2
 				}
+				headings++
 				a.hostHeader(c, pal, h, top)
 				gi = 0
 				if a.hostNeedsRow(h) {

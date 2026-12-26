@@ -504,9 +504,6 @@ type group struct {
 	host     *host
 	project  proto.Project
 	sessions []*proto.Session
-	// first: the first of its host's in the sidebar, whose header tells
-	// how the app stands with the host.
-	first bool
 }
 
 // key is what the group's collapse is remembered by: its project's id,

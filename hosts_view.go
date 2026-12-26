@@ -35,14 +35,6 @@ func (a *App) hostNeedsRow(h *host) bool {
 	return h.busy != "" || h.conn == connFailed || h.conn == connVersion
 }
 
-// hostLine is a host in the sidebar while it needs a row of its own: its
-// header, which tells how the app stands with it, then what keeps its
-// sessions from showing, and what to do about it.
-func (a *App) hostLine(c *ui.Context, pal *palette, h *host, top float32) {
-	a.hostHeader(c, pal, h, top)
-	a.hostNote(c, pal, h)
-}
-
 // hostHeader is a remote host's name, with how the app stands with it: a
 // dot while it connects or failed to, a chip when Kero there wants
 // updating.

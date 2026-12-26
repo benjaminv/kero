@@ -31,3 +31,11 @@ func TestTmuxViewerOnlyWhenAllPanesAre(t *testing.T) {
 		t.Error("a session with a shell pane too is a viewer")
 	}
 }
+
+func TestDirName(t *testing.T) {
+	for in, want := range map[string]string{"~/dev/api": "api", "~": "~", "/": "/", "/srv/": "srv", `C:\work\x`: "x"} {
+		if got := dirName(in); got != want {
+			t.Errorf("dirName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

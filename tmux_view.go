@@ -336,18 +336,22 @@ func (a *App) callTmuxNew(h *host, tp proto.TmuxNewParams) {
 	}()
 }
 
+// dirName is a folder's last name: ~ for the home folder itself, / for
+// the root.
+func dirName(d string) string {
+	t := strings.TrimRight(d, "/\\")
+	if t == "" {
+		return d
+	}
+	if i := strings.LastIndexAny(t, "/\\"); i >= 0 && i < len(t)-1 {
+		return t[i+1:]
+	}
+	return t
+}
+
 // tmuxName is a window's name in the sidebar: the title its agent sets,
 // without the mark of its state (✳, or a spinner's frame); else, as a
 // shell's title is the host's name, the window's name.
-// dirName is a folder's last name: ~ for the home folder itself.
-func dirName(d string) string {
-	d = strings.TrimRight(d, "/\\")
-	if i := strings.LastIndexAny(d, "/\\"); i >= 0 && i < len(d)-1 {
-		return d[i+1:]
-	}
-	return d
-}
-
 func tmuxName(w proto.TmuxWindow) string {
 	t := strings.TrimLeftFunc(w.Title, func(r rune) bool {
 		return r == '✳' || r >= 0x2800 && r <= 0x28FF || unicode.IsSpace(r)
