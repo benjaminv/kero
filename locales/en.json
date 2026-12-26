@@ -128,6 +128,8 @@
   "tmuxNewWindow": "New Window",
   "tmuxCloseWindow": "Close Window",
   "tmuxCloseWindowDetail": "{process} runs in it, in tmux. Closing the window ends it.",
+  "tmuxCloseWindowPanes": "{count, plural, one {# pane runs in it, in tmux. Closing the window ends it.} other {# panes run in it, in tmux. Closing the window ends them all.}}",
+  "tmuxCloseLastWindow": "It is the last window of {session}: the tmux session ends with it.",
   "confirmQuitAllTitle": "Quit and end all sessions?",
   "confirmQuitAllDetail": "{count, plural, one {Lys keeps sessions running when it quits. This ends the # session, with what runs in it.} other {Lys keeps sessions running when it quits. This ends all # of them, with what runs in them.}}",
   "@confirmQuitAllDetail": {

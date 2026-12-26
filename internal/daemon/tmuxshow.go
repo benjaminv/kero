@@ -135,7 +135,8 @@ func (d *Daemon) tmuxWindow(p proto.TmuxWindowParams) error {
 		if name == "" {
 			return errors.New("tmux.window: no name")
 		}
-		args = []string{"rename-window", "-t", p.Pane, name}
+		// A name such as -x is no option.
+		args = []string{"rename-window", "-t", p.Pane, "--", name}
 	case "close":
 		args = []string{"kill-window", "-t", p.Pane}
 	default:

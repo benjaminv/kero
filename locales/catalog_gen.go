@@ -1132,6 +1132,28 @@ func (msgs Messages) TmuxCloseWindowDetail(process string) string {
 	return Catalog.Format(msgs.locale, "tmuxCloseWindowDetail", map[string]any{"process": process})
 }
 
+// TmuxCloseWindowPanes says "{count, plural, one {# pane runs in it, in tmux. Closing the window ends it.} other {# panes run in it, in tmux. Clos…"
+// in the language the app shows.
+func TmuxCloseWindowPanes(count int) string { return In(i18n.Locale()).TmuxCloseWindowPanes(count) }
+
+// TmuxCloseWindowPanes says "{count, plural, one {# pane runs in it, in tmux. Closing the window ends it.} other {# panes run in it, in tmux. Clos…"
+// in the language of msgs.
+func (msgs Messages) TmuxCloseWindowPanes(count int) string {
+	return Catalog.Format(msgs.locale, "tmuxCloseWindowPanes", map[string]any{"count": count})
+}
+
+// TmuxCloseLastWindow says "It is the last window of {session}: the tmux session ends with it."
+// in the language the app shows.
+func TmuxCloseLastWindow(session string) string {
+	return In(i18n.Locale()).TmuxCloseLastWindow(session)
+}
+
+// TmuxCloseLastWindow says "It is the last window of {session}: the tmux session ends with it."
+// in the language of msgs.
+func (msgs Messages) TmuxCloseLastWindow(session string) string {
+	return Catalog.Format(msgs.locale, "tmuxCloseLastWindow", map[string]any{"session": session})
+}
+
 // ConfirmQuitAllTitle says "Quit and end all sessions?"
 // in the language the app shows.
 func ConfirmQuitAllTitle() string { return In(i18n.Locale()).ConfirmQuitAllTitle() }

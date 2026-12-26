@@ -163,6 +163,8 @@ type TmuxWindow struct {
 	Status  Status `json:"status,omitempty"`
 	// Attached tells that a client shows the window's session.
 	Attached bool `json:"attached,omitempty"`
+	Panes    int  `json:"panes,omitempty"` // the window's panes
+
 }
 
 // Project groups sessions, usually those of one repository.

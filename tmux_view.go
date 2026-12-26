@@ -129,10 +129,23 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 			if what == "" {
 				what = "tmux"
 			}
+			detail := locales.TmuxCloseWindowDetail(what)
+			if w.Panes > 1 {
+				detail = locales.TmuxCloseWindowPanes(w.Panes)
+			}
+			windows := 0
+			for _, o := range h.tmux {
+				if o.Session == w.Session {
+					windows++
+				}
+			}
+			if windows == 1 {
+				detail += " " + locales.TmuxCloseLastWindow(w.Session)
+			}
 			a.confirm = &confirmation{
 				open:    true,
 				title:   locales.ConfirmCloseTitle(tmuxName(w)),
-				detail:  locales.TmuxCloseWindowDetail(what),
+				detail:  detail,
 				action:  locales.TmuxCloseWindow(),
 				destroy: true,
 				run:     func() { a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "close"}, nil) },

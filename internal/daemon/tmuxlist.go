@@ -206,6 +206,17 @@ func parseTmuxList(out string) ([]proto.TmuxWindow, map[string]string) {
 	var ws []proto.TmuxWindow
 	marks := map[string]string{}
 	seen := map[string]bool{}
+	// The panes of each window, as session:index, of the sessions made
+	// first: a linked session's lines repeat them.
+	panes := map[string]int{}
+	counted := map[string]bool{}
+	for _, line := range lines {
+		f := strings.SplitN(line, "\t", 10)
+		if len(f) == 10 && !counted[f[3]] {
+			counted[f[3]] = true
+			panes[f[0]+":"+f[1]]++
+		}
+	}
 	for _, line := range ordered {
 		f := strings.SplitN(line, "\t", 10)
 		if len(f) < 10 || f[4] != "1" {
@@ -230,7 +241,7 @@ func parseTmuxList(out string) ([]proto.TmuxWindow, map[string]string) {
 		}
 		ws = append(ws, proto.TmuxWindow{
 			Session: f[0], Index: index, Name: f[2], Pane: f[3], Attached: f[5] != "0",
-			Process: proc, Dir: f[7], Agent: agent, Title: f[9],
+			Process: proc, Dir: f[7], Agent: agent, Title: f[9], Panes: panes[f[0]+":"+f[1]],
 		})
 	}
 	return ws, marks

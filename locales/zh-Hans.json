@@ -107,6 +107,8 @@
   "tmuxNewWindow": "新建窗口",
   "tmuxCloseWindow": "关闭窗口",
   "tmuxCloseWindowDetail": "{process} 正在 tmux 中运行。关闭窗口会结束它。",
+  "tmuxCloseWindowPanes": "{count, plural, other {# 个窗格正在 tmux 中运行。关闭窗口会结束所有窗格。}}",
+  "tmuxCloseLastWindow": "这是 {session} 的最后一个窗口：关闭后 tmux 会话也会结束。",
   "confirmQuitAllTitle": "退出并结束所有会话？",
   "confirmQuitAllDetail": "Lys 退出时会保持会话运行。此操作会结束全部 {count} 个会话，以及在其中运行的程序。",
   "confirmQuitAllAction": "结束会话并退出",

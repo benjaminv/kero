@@ -20,7 +20,7 @@ func TestParseTmuxList(t *testing.T) {
 	if len(ws) != 4 || marks["%7"] != "working" || marks["%8"] != "idle" {
 		t.Fatalf("windows = %+v", ws)
 	}
-	if w := ws[0]; w.Session != "work" || w.Agent != "claude" || w.Process != "claude" || !w.Attached || w.Title != "✳ Fix login" {
+	if w := ws[0]; w.Session != "work" || w.Agent != "claude" || w.Process != "claude" || !w.Attached || w.Title != "✳ Fix login" || w.Panes != 2 {
 		t.Errorf("first = %+v", w)
 	}
 	if w := ws[1]; w.Session != "web" || w.Index != 2 || w.Agent != "" || w.Process != "vim" || w.Attached {
