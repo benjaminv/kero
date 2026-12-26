@@ -30,7 +30,7 @@ Documentation=https://github.com/egoist/kero/blob/main/docs/remote.md
 [Service]
 Type=simple
 ExecStart=%s daemon serve
-Environment=KERO_SERVICE=1
+Environment=LYS_SERVICE=1
 Restart=always
 RestartSec=2
 # kerod saves its sessions as it stops, to start them again

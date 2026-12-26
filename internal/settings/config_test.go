@@ -306,8 +306,8 @@ func TestRemoteUpdatesOptIn(t *testing.T) {
 
 func TestMigratesSettingsJSON(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config", "kero", "config"))
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", filepath.Join(dir, "config", "kero", "config"))
 	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"fontSize": 16, "appearance": "dark", "background": "rex"}`), 0o600)
 	mu.Lock()
 	cache = nil
@@ -339,13 +339,13 @@ func TestLegacySettingsMigrationWriteFailureIsSaid(t *testing.T) {
 		t.Skip("root writes into a directory with no write permission")
 	}
 	dir := t.TempDir()
-	t.Setenv("KERO_HOME", dir)
+	t.Setenv("LYS_HOME", dir)
 	cfgDir := filepath.Join(dir, "config")
 	if err := os.Mkdir(cfgDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg := filepath.Join(cfgDir, "config")
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("LYS_CONFIG", cfg)
 	legacy := filepath.Join(dir, "settings.json")
 	old := []byte(`{"shell":"/usr/bin/fish","fontSize":16}`)
 	if err := os.WriteFile(legacy, old, 0o600); err != nil {
@@ -376,8 +376,8 @@ func TestLegacySettingsMigrationWriteFailureIsSaid(t *testing.T) {
 // file stays, and the failure is said.
 func TestLegacySettingsThatCannotBeReadAreSaid(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", filepath.Join(dir, "config"))
 	legacy := filepath.Join(dir, "settings.json")
 	if err := os.WriteFile(legacy, []byte(`{"shell":"/usr/bin/fish","fontSize":"big"}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -471,8 +471,8 @@ func TestSaveKeepsProblems(t *testing.T) {
 	if err := os.WriteFile(path, []byte("font-size = 14\nsome-future-key = yes\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", path)
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", path)
 	mu.Lock()
 	cache = nil
 	mu.Unlock()
@@ -523,8 +523,8 @@ func TestSaveKeepsASymlinkedConfig(t *testing.T) {
 	if err := os.Symlink("../../dotfiles/kero/config", link); err != nil {
 		t.Skip(err) // Windows without the privilege
 	}
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", link)
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", link)
 	mu.Lock()
 	cache = nil
 	mu.Unlock()
@@ -791,8 +791,8 @@ func TestUnreadableConfigIsSaidAndKept(t *testing.T) {
 		if err := os.Mkdir(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("KERO_HOME", dir)
-		t.Setenv("KERO_CONFIG", path)
+		t.Setenv("LYS_HOME", dir)
+		t.Setenv("LYS_CONFIG", path)
 		mu.Lock()
 		cache = nil
 		mu.Unlock()
@@ -818,8 +818,8 @@ func TestUnreadableConfigIsSaidAndKept(t *testing.T) {
 		if err := os.WriteFile(path, []byte("# mine\nfont-size = 14\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("KERO_HOME", dir)
-		t.Setenv("KERO_CONFIG", path)
+		t.Setenv("LYS_HOME", dir)
+		t.Setenv("LYS_CONFIG", path)
 		mu.Lock()
 		cache = nil
 		mu.Unlock()
@@ -859,8 +859,8 @@ func TestUnreadableConfigKeepsTheLastSettings(t *testing.T) {
 	if err := os.WriteFile(path, []byte("font-size = 21\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", path)
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", path)
 	mu.Lock()
 	cache, mtime = nil, 0
 	mu.Unlock()
@@ -910,8 +910,8 @@ func TestUnreadableConfigProblemGoesWhenAccessReturns(t *testing.T) {
 	if err := os.WriteFile(path, []byte("font-size = 14\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", path)
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", path)
 	mu.Lock()
 	cache, cacheProblems, problems = nil, nil, nil
 	mu.Unlock()
@@ -945,8 +945,8 @@ func TestUnreadableConfigProblemGoesWhenAccessReturns(t *testing.T) {
 func TestSaveRefusesAValueWithALineBreak(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config")
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", path)
+	t.Setenv("LYS_HOME", dir)
+	t.Setenv("LYS_CONFIG", path)
 	mu.Lock()
 	cache, cacheProblems, problems = nil, nil, nil
 	mu.Unlock()

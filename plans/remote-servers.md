@@ -221,10 +221,10 @@ Each listener lets in only callers it can identify:
 
 ### CLI and agents
 
-- `kero -H <host> ls` and `KERO_HOST` drive a remote kerod over the same
+- `kero -H <host> ls` and `LYS_HOST` drive a remote kerod over the same
   transport. `kero hosts add|ls|remove` saves addresses.
 - Inside a remote pane, `kero` already talks to the remote kerod through
-  `KERO_SOCKET`, so the skill works there unchanged. `kero skill setup` needs
+  `LYS_SOCKET`, so the skill works there unchanged. `kero skill setup` needs
   running on the host.
 - **Remote Control from a remote agent:** `kero focus` and `kero do` reach the
   local app, which is a new kind of trust (code on a server driving my

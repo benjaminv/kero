@@ -177,7 +177,7 @@ kero daemon update 2.1.0         # ホスト上で、指定したバージョン
 
 ## コマンドライン
 
-コマンドの前の `-H`（または `--host`）は、セッションに対するコマンドをホストの kerod に向けます。ホストの名前、アドレス、またはこのマシンを示す `local` を受け付けます。`$KERO_HOST` も同じですが、ペインの中では `kero` はペイン自身のマシンに対して動きます。`kero config` や `kero hook` のようなこのマシンだけのコマンドは、`$KERO_HOST` を無視します。
+コマンドの前の `-H`（または `--host`）は、セッションに対するコマンドをホストの kerod に向けます。ホストの名前、アドレス、またはこのマシンを示す `local` を受け付けます。`$LYS_HOST` も同じですが、ペインの中では `kero` はペイン自身のマシンに対して動きます。`kero config` や `kero hook` のようなこのマシンだけのコマンドは、`$LYS_HOST` を無視します。
 
 ```sh
 kero hosts                       # 追加したホスト（JSON なら --json）
@@ -201,9 +201,9 @@ host = ubuntu=wsl://Ubuntu
 
 | 変数 | 働き |
 | --- | --- |
-| `KERO_HOST` | `-H` と同じく、コマンドを向けるホスト |
-| `KERO_SSH` | `PATH` にあるものの代わりに Kero が実行する `ssh` プログラム |
-| `KERO_RELEASES` | インストールスクリプトと `kero daemon update` 用の、Kero のリリースのミラー |
+| `LYS_HOST` | `-H` と同じく、コマンドを向けるホスト |
+| `LYS_SSH` | `PATH` にあるものの代わりに Kero が実行する `ssh` プログラム |
+| `LYS_RELEASES` | インストールスクリプトと `kero daemon update` 用の、Kero のリリースのミラー |
 
 ## セキュリティ
 

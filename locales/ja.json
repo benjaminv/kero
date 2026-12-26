@@ -359,7 +359,7 @@
   "setScrollback": "スクロールバック",
   "setScrollbackDetail": "各ペインが保持する出力の量。ウインドウに表示されていない間も保持します。",
   "setEnvironment": "環境変数",
-  "setEnvironmentDetail": "すべてのペインに追加され、kero が設定するもの（TERM、KERO_SESSION…）より優先されます。",
+  "setEnvironmentDetail": "すべてのペインに追加され、kero が設定するもの（TERM、LYS_SESSION…）より優先されます。",
   "setNotifyUnpackaged": "このビルドは通知を送れません: macOS はパッケージ化されたアプリの通知だけを表示します。",
   "setNotifyWhen": "通知するタイミング",
   "setNotifyWaiting": "セッションが対応を求めたとき",

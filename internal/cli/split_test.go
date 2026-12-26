@@ -12,7 +12,7 @@ import (
 // and a split does now too.
 func TestSplitTakesOneDirection(t *testing.T) {
 	sock, got := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	for _, a := range [][]string{
 		{"split", "s1", "--right", "--down", "--", "true"},
 		{"split", "s1", "--down", "--up", "--", "true"},

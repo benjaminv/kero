@@ -11,7 +11,7 @@ Kero 把所有设置放在一个纯文本文件里。设置窗口（<kbd>⌘</kb
 
 Kero 按以下优先顺序读取：
 
-1. `$KERO_CONFIG`
+1. `$LYS_CONFIG`
 2. `$XDG_CONFIG_HOME/kero/config`
 3. `~/.config/kero/config`
 

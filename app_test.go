@@ -122,8 +122,8 @@ func TestEndFailureIsSaid(t *testing.T) {
 // projectClient speaks the real control protocol without starting the user's daemon.
 func projectClient(t *testing.T, handle func(string, json.RawMessage) (any, error)) (*client.Client, func()) {
 	t.Helper()
-	t.Setenv("KERO_HOME", t.TempDir())
-	t.Setenv("KERO_SOCKET", "")
+	t.Setenv("LYS_HOME", t.TempDir())
+	t.Setenv("LYS_SOCKET", "")
 	listener, err := net.Listen("unix", proto.SocketPath())
 	if err != nil {
 		t.Fatal(err)
@@ -473,8 +473,8 @@ func TestQuitEndsSessions(t *testing.T) {
 func TestPrefsUnreadableAndUnwritableAreSaid(t *testing.T) {
 	// The preferences cannot be read: the file is not what the app wrote.
 	home := t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	if err := os.WriteFile(filepath.Join(home, "app.json"), []byte(`{"selected":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -485,8 +485,8 @@ func TestPrefsUnreadableAndUnwritableAreSaid(t *testing.T) {
 
 	// And they cannot be written: where they go is a folder, not a file.
 	home = t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	if err := os.MkdirAll(filepath.Join(home, "app.json"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -499,8 +499,8 @@ func TestPrefsUnreadableAndUnwritableAreSaid(t *testing.T) {
 
 	// And no preferences at all are no news.
 	home = t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	a = newApp()
 	a.savePrefs()
 	if a.pendingToast != "" {

@@ -15,7 +15,7 @@ import (
 // as a report's writer would.
 func TestSIGUSR1Dumps(t *testing.T) {
 	dir := withTempDir(t)
-	t.Setenv("KERO_HEAP_PROFILE", "1")
+	t.Setenv("LYS_HEAP_PROFILE", "1")
 	Enable()
 	if err := syscall.Kill(os.Getpid(), syscall.SIGUSR1); err != nil {
 		t.Fatal(err)

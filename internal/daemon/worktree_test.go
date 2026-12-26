@@ -145,7 +145,7 @@ func TestWorktreeGoneWhenPaneFails(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("command = "+sh+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("LYS_CONFIG", cfg)
 
 	if _, err := d.create(proto.CreateParams{Dir: repo, Worktree: "fix/login"}); err == nil {
 		t.Fatal("made a session whose pane cannot start")
@@ -178,7 +178,7 @@ func TestWorktreeExcludesItsOwnFolder(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("worktree-dir = wt\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("LYS_CONFIG", cfg)
 
 	s, err := d.create(proto.CreateParams{Dir: repo, Worktree: "fix"})
 	if err != nil {

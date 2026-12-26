@@ -4,7 +4,7 @@
 // service restarts, and to tell its agent where it runs (index.js).
 import { execFile } from "node:child_process"
 
-const KERO = __KERO__
+const KERO = __LYS__
 
 function report(sessionID) {
   const child = execFile(KERO, ["hook", "opencode"], { timeout: 5000 }, () => {})
@@ -15,7 +15,7 @@ function report(sessionID) {
 export default {
   id: "kero",
   setup(context) {
-    if (!process.env.KERO_PANE) return
+    if (!process.env.LYS_PANE) return
     // The session shown, or the one a subagent's session belongs to.
     const root = (id) => {
       const seen = new Set()

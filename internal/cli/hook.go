@@ -33,7 +33,7 @@ func hookCmd(args []string) error {
 	if agent == "context" && len(args) >= 3 {
 		return contextCmd(args[1], args[2], len(args) > 3 && args[3] == "wait")
 	}
-	pane := os.Getenv("KERO_PANE")
+	pane := os.Getenv("LYS_PANE")
 	var in struct {
 		Event   string `json:"hook_event_name"`
 		AgentID string `json:"agent_id"`   // set for Claude Code's subagents
@@ -48,7 +48,7 @@ func hookCmd(args []string) error {
 	if t := os.Getenv("CODEX_THREAD_ID"); t != "" && in.Session != "" && t != in.Session {
 		return nil // a Codex run by another agent in this pane, not the pane's
 	}
-	sid, away := os.Getenv("KERO_SESSION"), false
+	sid, away := os.Getenv("LYS_SESSION"), false
 	c, err := client.Connect(true)
 	if err != nil {
 		c = nil
@@ -129,10 +129,10 @@ func hookContext(c *client.Client, pane, sid string, away bool) string {
 	if away {
 		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s. "+
 			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent. "+
-			"Your commands don't run in your pane and don't have its $KERO_SESSION and $KERO_PANE: give kero your pane as the target, "+
+			"Your commands don't run in your pane and don't have its $LYS_SESSION and $LYS_PANE: give kero your pane as the target, "+
 			"as in `kero split %s --down -- npm run dev`.", sid, pane, pane)
 	} else {
-		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s ($KERO_SESSION and $KERO_PANE). "+
+		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s ($LYS_SESSION and $LYS_PANE). "+
 			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent, "+
 			"and tells the user what you are doing.", sid, pane)
 	}
@@ -433,7 +433,7 @@ func (p agentPlugin) path() string {
 // it runs.
 func (p agentPlugin) content(asset string) []byte {
 	b, _ := agentAssets.ReadFile(asset)
-	b = bytes.ReplaceAll(b, []byte("__KERO__"), marshal(kero()))
+	b = bytes.ReplaceAll(b, []byte("__LYS__"), marshal(kero()))
 	return bytes.ReplaceAll(b, []byte("__AGENT__"), marshal(p.agent))
 }
 

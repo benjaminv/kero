@@ -13,9 +13,9 @@ import (
 // A host's kerod, whose state could not be read, is said: "0 sessions"
 // would tell the user theirs were gone.
 func TestHostsCheckSaysAFailedState(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	failCall(t, "state", "the state is gone")
 	c, err := client.ConnectVia(client.Local{NoStart: true})
 	if err != nil {
@@ -56,10 +56,10 @@ func TestRemoteDaemonStatusFailsWhenTheDaemonCannotBeReached(t *testing.T) {
 }
 
 func TestSplitHost(t *testing.T) {
-	t.Setenv("KERO_HOST", "")
-	// The test runs where it runs: inside a pane of Kero, $KERO_PANE is
-	// set, and $KERO_HOST gives way to the pane's machine.
-	t.Setenv("KERO_PANE", "")
+	t.Setenv("LYS_HOST", "")
+	// The test runs where it runs: inside a pane of Kero, $LYS_PANE is
+	// set, and $LYS_HOST gives way to the pane's machine.
+	t.Setenv("LYS_PANE", "")
 	for _, c := range []struct {
 		args []string
 		host string
@@ -79,12 +79,12 @@ func TestSplitHost(t *testing.T) {
 			t.Errorf("%q: %q %q %v", c.args, host, rest, err)
 		}
 	}
-	t.Setenv("KERO_HOST", "build")
+	t.Setenv("LYS_HOST", "build")
 	if host, env, _, _ := splitHost([]string{"ls"}); host != "build" || !env {
-		t.Errorf("$KERO_HOST: %q", host)
+		t.Errorf("$LYS_HOST: %q", host)
 	}
 	if host, env, _, _ := splitHost([]string{"-H", "other", "ls"}); host != "other" || env {
-		t.Errorf("-H over $KERO_HOST: %q", host)
+		t.Errorf("-H over $LYS_HOST: %q", host)
 	}
 	for _, bad := range [][]string{{"-H"}, {"-H", "build"}} {
 		if _, _, _, err := splitHost(bad); err == nil {
@@ -145,24 +145,24 @@ func TestRemoteRepoPath(t *testing.T) {
 	}
 }
 
-// Inside a pane, $KERO_HOST, which a profile may set, gives way to the
+// Inside a pane, $LYS_HOST, which a profile may set, gives way to the
 // pane's machine; a command of this machine alone ignores it.
 func TestKeroHostScope(t *testing.T) {
-	t.Setenv("KERO_HOST", "build")
-	t.Setenv("KERO_PANE", "p1")
+	t.Setenv("LYS_HOST", "build")
+	t.Setenv("LYS_PANE", "p1")
 	if host, _, _, _ := splitHost([]string{"ls"}); host != "" {
 		t.Errorf("inside a pane: %q", host)
 	}
 	if host, _, _, _ := splitHost([]string{"-H", "build", "ls"}); host != "build" {
 		t.Errorf("-H inside a pane: %q", host)
 	}
-	t.Setenv("KERO_PANE", "")
+	t.Setenv("LYS_PANE", "")
 	if !localOnly["hook"] || !localOnly["config"] || localOnly["ls"] {
 		t.Error("localOnly")
 	}
 	onHost = "build"
 	defer func() { onHost = "" }()
-	t.Setenv("KERO_PANE", "p1")
+	t.Setenv("LYS_PANE", "p1")
 	if current() != "" {
 		t.Error("a pane of this machine named on another")
 	}

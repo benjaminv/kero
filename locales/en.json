@@ -514,7 +514,7 @@
   "setScrollback": "Scrollback",
   "setScrollbackDetail": "How much output each pane keeps, also while no window shows it.",
   "setEnvironment": "Environment",
-  "setEnvironmentDetail": "Added to every pane’s, over what kero sets (TERM, KERO_SESSION…).",
+  "setEnvironmentDetail": "Added to every pane’s, over what kero sets (TERM, LYS_SESSION…).",
   "setNotifyUnpackaged": "This build can’t post notifications: macOS shows those of packaged apps only.",
   "setNotifyWhen": "Notify me when",
   "setNotifyWaiting": "A session needs me",

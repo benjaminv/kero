@@ -60,12 +60,12 @@ func TestSplitWhileItsSourcePaneClosesIsRefused(t *testing.T) {
 	// The next settings read parks on a FIFO: the split reaches it inside
 	// startPane, after it has read the source pane and let the daemon's
 	// lock go. While it sits there, the source pane closes.
-	cfg := os.Getenv("KERO_CONFIG")
+	cfg := os.Getenv("LYS_CONFIG")
 	fifo := filepath.Join(t.TempDir(), "config")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", fifo)
+	t.Setenv("LYS_CONFIG", fifo)
 	dir := t.TempDir()
 	opened := make(chan struct{})
 	release := make(chan struct{})
@@ -105,7 +105,7 @@ func TestSplitWhileItsSourcePaneClosesIsRefused(t *testing.T) {
 	}
 	// The rest of the split reads settings again; it goes back to the
 	// file it came from rather than the FIFO, whose reader is gone.
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("LYS_CONFIG", cfg)
 	close(release)
 	if err := <-werr; err != nil {
 		t.Fatalf("holding the settings read open: %v", err)

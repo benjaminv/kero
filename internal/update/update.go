@@ -61,10 +61,10 @@ func exe(goos string) string {
 	return "kero"
 }
 
-// releases is where the releases are: $KERO_RELEASES, for tests and
+// releases is where the releases are: $LYS_RELEASES, for tests and
 // mirrors, else GitHub's.
 func releases() string {
-	if r := os.Getenv("KERO_RELEASES"); r != "" {
+	if r := os.Getenv("LYS_RELEASES"); r != "" {
 		return strings.TrimSuffix(r, "/")
 	}
 	return "https://github.com/" + Repo + "/releases/download"

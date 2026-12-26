@@ -11,7 +11,7 @@ import (
 // TestPaneExitHelper is run in a child test binary to give a pane a process
 // that exits normally without depending on a shell being installed.
 func TestPaneExitHelper(t *testing.T) {
-	if os.Getenv("KERO_TEST_PANE_EXIT") == "1" {
+	if os.Getenv("LYS_TEST_PANE_EXIT") == "1" {
 		os.Exit(0)
 	}
 }
@@ -44,7 +44,7 @@ func TestRestartDuringNormalExitIsRefused(t *testing.T) {
 	proc, err := startPTY(ptyOptions{
 		Path: exe,
 		Args: []string{exe, "-test.run=^TestPaneExitHelper$"},
-		Env:  append(os.Environ(), "KERO_TEST_PANE_EXIT=1"),
+		Env:  append(os.Environ(), "LYS_TEST_PANE_EXIT=1"),
 		Cols: s.info.Cols, Rows: s.info.Rows,
 	})
 	if err != nil {

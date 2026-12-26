@@ -9,7 +9,7 @@
 #   ... -Uninstall
 #
 # The release workflow writes the version of its release in place of
-# @VERSION@. $env:KERO_RELEASES names a mirror of the releases, as kero
+# @VERSION@. $env:LYS_RELEASES names a mirror of the releases, as kero
 # daemon update takes it. It is ASCII only, as Windows PowerShell reads a
 # download in the system's code page.
 param(
@@ -53,8 +53,8 @@ function Set-UserPath([string[]]$parts) {
 	try { $key.SetValue('Path', ($parts -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
 	# Setting a variable tells running programs, as Explorer, that the
 	# environment changed, for the terminals they start.
-	[Environment]::SetEnvironmentVariable('KERO_INSTALL', '1', 'User')
-	[Environment]::SetEnvironmentVariable('KERO_INSTALL', $null, 'User')
+	[Environment]::SetEnvironmentVariable('LYS_INSTALL', '1', 'User')
+	[Environment]::SetEnvironmentVariable('LYS_INSTALL', $null, 'User')
 }
 
 # Quiet runs kero, saying nothing: Windows PowerShell would take what kero
@@ -114,7 +114,7 @@ function Install-Kero {
 	if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') { Fail "$v is not a version of Kero" }
 
 	$name = "kero-server-$v-windows-$arch.zip"
-	$releases = if ($env:KERO_RELEASES) { $env:KERO_RELEASES.TrimEnd('/') } else { "https://github.com/$repo/releases/download" }
+	$releases = if ($env:LYS_RELEASES) { $env:LYS_RELEASES.TrimEnd('/') } else { "https://github.com/$repo/releases/download" }
 	$url = "$releases/v$v/$name"
 	$work = Join-Path ([IO.Path]::GetTempPath()) ("kero-install-" + [Guid]::NewGuid().ToString('N'))
 	$staging = "$lib.new"

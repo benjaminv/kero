@@ -23,9 +23,9 @@ import (
 // `kero split -r abc` took it for none, and read the pane whole or
 // split it in half, as though the number had been said.
 func TestNumberArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	// A count of lines that is no number.
 	if err := run([]string{"read", "p1", "-n", "abc"}, ""); !errors.Is(err, errUsage) {
@@ -51,9 +51,9 @@ func TestNumberArgsAreUsageErrors(t *testing.T) {
 
 // A number the CLI can read is used as it is said.
 func TestNumberArgsAreUsed(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	if err := run([]string{"read", "p1", "-n", "40"}, ""); err != nil {
 		t.Fatalf("kero read -n 40: %v", err)
@@ -72,9 +72,9 @@ func TestNumberArgsAreUsed(t *testing.T) {
 // answered that it could not be written out at all, so the command
 // failed with a word of nothing instead of a usage error naming the flag.
 func TestRatioOfNaNIsAUsageError(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	for _, v := range []string{"NaN", "nan"} {
 		if err := run([]string{"split", "p1", "-r", v}, ""); !errors.Is(err, errUsage) {
@@ -92,9 +92,9 @@ func TestRatioOfNaNIsAUsageError(t *testing.T) {
 // took it for a status, and kerod waits for a pane to have it, and none
 // ever does, so the wait never ended.
 func TestStatusArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	if err := run([]string{"wait", "p1", "--for", "idel"}, ""); !errors.Is(err, errUsage) {
 		t.Errorf("kero wait --for idel: %v, want a usage error", err)
@@ -114,9 +114,9 @@ func TestStatusArgsAreUsageErrors(t *testing.T) {
 
 // A status the CLI can read is waited for as it is said.
 func TestStatusArgsAreUsed(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	if err := run([]string{"wait", "p1", "--for", "waiting,error"}, ""); err != nil {
 		t.Fatalf("kero wait --for waiting,error: %v", err)
@@ -131,9 +131,9 @@ func TestStatusArgsAreUsed(t *testing.T) {
 // it for no timeout at all, and kerod waits for the pane till it ends,
 // which is no end.
 func TestTimeoutArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	for _, v := range []string{"-5s", "-5", "-0.5s"} {
 		if err := run([]string{"wait", "p1", "-t", v}, ""); !errors.Is(err, errUsage) {
@@ -153,9 +153,9 @@ func TestTimeoutArgsAreUsageErrors(t *testing.T) {
 // The daemon's state, which it could not give, is said: no sessions
 // would tell the user theirs were gone.
 func TestDaemonStatusSaysAFailedState(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	failCall(t, "state", "the state is gone")
 
 	out := captureStdout(t, func() {
@@ -181,13 +181,13 @@ func TestDaemonStopSaysWhenTheServiceCannotBeChecked(t *testing.T) {
 		t.Skip("systemd's service path uses XDG_CONFIG_HOME")
 	}
 	dir := t.TempDir()
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(dir, "config"))
 	configHome := filepath.Join(dir, "not-a-directory")
 	if err := os.WriteFile(configHome, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_CONFIG_HOME", configHome)
-	t.Setenv("KERO_SOCKET", filepath.Join(dir, "kerod.sock"))
+	t.Setenv("LYS_SOCKET", filepath.Join(dir, "kerod.sock"))
 
 	err := run([]string{"daemon", "stop"}, "")
 	if err == nil || !strings.Contains(err.Error(), "checking kerod's service") {
@@ -198,8 +198,8 @@ func TestDaemonStopSaysWhenTheServiceCannotBeChecked(t *testing.T) {
 // A kerod the CLI cannot talk to fails the command, as a host's does: a
 // script sees the same exit status either way.
 func TestDaemonStatusFailsWhenTheDaemonCannotBeReached(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
-	t.Setenv("KERO_SOCKET", filepath.Join(t.TempDir(), "kerod.sock"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_SOCKET", filepath.Join(t.TempDir(), "kerod.sock"))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -215,7 +215,7 @@ func TestDaemonStatusFailsWhenTheDaemonCannotBeReached(t *testing.T) {
 // A socket left by a kerod that exited is not a running daemon: a refused
 // connection is the same absence as a socket that is not there.
 func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock := filepath.Join(t.TempDir(), "kerod.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
@@ -225,7 +225,7 @@ func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	var runErr error
 	out := captureStdout(t, func() { runErr = run([]string{"daemon", "status"}, "") })
@@ -240,8 +240,8 @@ func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
 
 // An invalid socket path cannot establish whether kerod is running.
 func TestDaemonStatusSaysASocketFailure(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
-	t.Setenv("KERO_SOCKET", filepath.Join(t.TempDir(), strings.Repeat("x", 300)))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_SOCKET", filepath.Join(t.TempDir(), strings.Repeat("x", 300)))
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
 	var es exitStatus
@@ -256,9 +256,9 @@ func TestDaemonStatusSaysASocketFailure(t *testing.T) {
 // A kerod of another version runs, and the status says so — not "not
 // running".
 func TestDaemonStatusSaysTheVersionDiffers(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemonOfVersion(t, proto.Version+1)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -277,9 +277,9 @@ func TestDaemonStatusSaysTheVersionDiffers(t *testing.T) {
 // A kerod whose socket is there but which cannot be asked is not "not
 // running": the failure is said, as a host's is.
 func TestDaemonStatusSaysAKerodThatCannotBeAsked(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	// It answers the dial and hangs up before its welcome.
-	t.Setenv("KERO_SOCKET", fakeDaemonThatCannotBeAsked(t, ""))
+	t.Setenv("LYS_SOCKET", fakeDaemonThatCannotBeAsked(t, ""))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -298,9 +298,9 @@ func TestDaemonStatusSaysAKerodThatCannotBeAsked(t *testing.T) {
 // A kerod that answers with a failure of its own says it, not "not
 // running".
 func TestDaemonStatusSaysWhatTheDaemonFailedWith(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	welcome := fmt.Sprintf(`{"version":%d,"error":"the lock is held"}`, proto.Version)
-	t.Setenv("KERO_SOCKET", fakeDaemonThatCannotBeAsked(t, welcome))
+	t.Setenv("LYS_SOCKET", fakeDaemonThatCannotBeAsked(t, welcome))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -319,9 +319,9 @@ func TestDaemonStatusSaysWhatTheDaemonFailedWith(t *testing.T) {
 // A remote daemon's state, which it could not give, is said too: the
 // -H form said "0 sessions" of one it never heard from.
 func TestRemoteDaemonStatusSaysAFailedState(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	failCall(t, "state", "the state is gone")
 	c, err := client.ConnectVia(client.Local{NoStart: true})
 	if err != nil {
@@ -502,9 +502,9 @@ func fakeResult(method string) any {
 // usage says, not a failure (exit 1): `kero history -p typo` told a
 // script the command failed, when it was the name that was wrong.
 func TestHistoryOfAnUnknownProjectIsNotFound(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	c, err := client.ConnectVia(client.Local{NoStart: true})
 	if err != nil {
 		t.Fatal(err)

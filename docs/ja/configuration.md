@@ -11,7 +11,7 @@ Kero は設定をひとつのプレーンテキストファイルに保存しま
 
 Kero は次の順に優先して読み込みます:
 
-1. `$KERO_CONFIG`
+1. `$LYS_CONFIG`
 2. `$XDG_CONFIG_HOME/kero/config`
 3. `~/.config/kero/config`
 

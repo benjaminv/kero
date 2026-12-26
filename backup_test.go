@@ -142,8 +142,8 @@ func TestBackupWriteIsRetried(t *testing.T) {
 // there is no news: there was none to restore.
 func TestUnreadableBackupIsSaid(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	// The backup cannot be read: the path is a directory.
 	if err := os.MkdirAll(backupPath(), 0o700); err != nil {
 		t.Fatal(err)
@@ -155,8 +155,8 @@ func TestUnreadableBackupIsSaid(t *testing.T) {
 
 	// The backup is there, and is not what the app wrote: it is said too.
 	home = t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	if err := os.WriteFile(backupPath(), []byte(`{"unsaved": [`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +170,8 @@ func TestUnreadableBackupIsSaid(t *testing.T) {
 
 	// And a backup that is not there is no news.
 	home = t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	a = newApp()
 	if a.pendingToast != "" {
 		t.Errorf("the missing backup was said: %q", a.pendingToast)
@@ -179,8 +179,8 @@ func TestUnreadableBackupIsSaid(t *testing.T) {
 
 	// A backup the app wrote is read, and said nothing about.
 	home = t.TempDir()
-	t.Setenv("KERO_HOME", home)
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_HOME", home)
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	b, err := json.Marshal(viewerBackup{Unsaved: []unsavedText{{Kind: sideFiles, Path: "/tmp/demo/main.go", Hash: "h", Text: "// mine\n"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func countToast(said []string, what string) int {
 // edits out of it.
 func TestWriteBackupKeepsAnUnreadableBackup(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("KERO_HOME", dir)
+	t.Setenv("LYS_HOME", dir)
 	path := backupPath()
 	broken := path + ".broken"
 	for _, old := range []string{`{"unsaved": [`, "not json at all"} {
@@ -346,7 +346,7 @@ func TestBackupThatCannotBeRemovedIsSaid(t *testing.T) {
 		t.Skip("root removes a file in a folder it cannot write")
 	}
 	dir := t.TempDir()
-	t.Setenv("KERO_HOME", dir)
+	t.Setenv("LYS_HOME", dir)
 	if err := os.WriteFile(filepath.Join(dir, "unsaved.json"), []byte("old edits"), 0o600); err != nil {
 		t.Fatal(err)
 	}

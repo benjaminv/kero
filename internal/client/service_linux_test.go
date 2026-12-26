@@ -16,8 +16,8 @@ func TestStartDaemonFallsBackWhenTheServiceCannotBeChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The unit's path is under XDG_CONFIG_HOME, which cannot be asked;
-	// the socket's folder is KERO_HOME, which can.
-	t.Setenv("KERO_HOME", t.TempDir())
+	// the socket's folder is LYS_HOME, which can.
+	t.Setenv("LYS_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", base)
 	// A kerod of the test's own is not started: true takes its place,
 	// which takes the arguments and is done.

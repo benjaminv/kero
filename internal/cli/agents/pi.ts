@@ -6,7 +6,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 
-const KERO = __KERO__;
+const KERO = __LYS__;
 const AGENT = __AGENT__;
 
 // hook runs `kero hook <agent>` as Claude Code runs its hooks, returning
@@ -26,7 +26,7 @@ function hook(sessionID: string | undefined): Promise<string> {
 }
 
 export default function (pi: any) {
-  if (!process.env.KERO_PANE) return;
+  if (!process.env.LYS_PANE) return;
   let context = "";
   let reported: string | undefined;
   const sync = async (ctx: any) => {

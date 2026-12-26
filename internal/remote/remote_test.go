@@ -121,16 +121,16 @@ func TestWindowsShell(t *testing.T) {
 	}
 }
 
-// fakeSSH is ssh to a host whose shell is $KERO_TEST_SHELL: cmd or
+// fakeSSH is ssh to a host whose shell is $LYS_TEST_SHELL: cmd or
 // powershell, which run no sh, or sh. It logs the commands it runs, and
 // finds no kero.
 func fakeSSH() {
 	cmd := os.Args[len(os.Args)-1]
-	if f, err := os.OpenFile(os.Getenv("KERO_TEST_SSH_LOG"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+	if f, err := os.OpenFile(os.Getenv("LYS_TEST_SSH_LOG"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		fmt.Fprintf(f, "%q\n", cmd)
 		f.Close()
 	}
-	shell := os.Getenv("KERO_TEST_SHELL")
+	shell := os.Getenv("LYS_TEST_SHELL")
 	sh := strings.HasPrefix(cmd, "sh -c ")
 	switch {
 	case shell == "sh" && cmd == "sh -c 'exit 0'":
@@ -153,7 +153,7 @@ func fakeSSH() {
 }
 
 func TestMain(m *testing.M) {
-	if os.Getenv("KERO_TEST_SHELL") != "" {
+	if os.Getenv("LYS_TEST_SHELL") != "" {
 		fakeSSH()
 	}
 	os.Exit(m.Run())
@@ -167,11 +167,11 @@ func TestDialWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SSH", exe)
+	t.Setenv("LYS_SSH", exe)
 	for i, shell := range []string{"cmd", "powershell", "sh"} {
 		log := filepath.Join(t.TempDir(), "ssh.log")
-		t.Setenv("KERO_TEST_SHELL", shell)
-		t.Setenv("KERO_TEST_SSH_LOG", log)
+		t.Setenv("LYS_TEST_SHELL", shell)
+		t.Setenv("LYS_TEST_SSH_LOG", log)
 		a := Addr{Scheme: "ssh", Host: fmt.Sprintf("devbox%d", i)}
 		// The remembered shell is the process's own: a second run of the
 		// tests in one process (go test -count=2) would find it and start
@@ -504,10 +504,10 @@ func TestFindShell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SSH", exe)
-	t.Setenv("KERO_TEST_SSH_LOG", filepath.Join(t.TempDir(), "ssh.log"))
+	t.Setenv("LYS_SSH", exe)
+	t.Setenv("LYS_TEST_SSH_LOG", filepath.Join(t.TempDir(), "ssh.log"))
 	for i, shell := range []string{"cmd", "powershell", "sh"} {
-		t.Setenv("KERO_TEST_SHELL", shell)
+		t.Setenv("LYS_TEST_SHELL", shell)
 		a := Addr{Scheme: "ssh", Host: fmt.Sprintf("probe%d", i)}
 		if err := FindShell(a, true); err != nil {
 			t.Errorf("%s: %v", shell, err)

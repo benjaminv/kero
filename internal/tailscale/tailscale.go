@@ -62,7 +62,7 @@ var sockets = []string{
 }
 
 func socket() string {
-	if s := os.Getenv("KERO_TAILSCALED_SOCKET"); s != "" {
+	if s := os.Getenv("LYS_TAILSCALED_SOCKET"); s != "" {
 		return s
 	}
 	for _, s := range sockets {

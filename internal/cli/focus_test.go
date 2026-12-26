@@ -10,9 +10,9 @@ import (
 // error, so the command said nothing while the app was never told of the
 // session it made.
 func TestFocusThatFailedIsSaid(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	failCall(t, "select", "the app is not there")
 
 	var err error

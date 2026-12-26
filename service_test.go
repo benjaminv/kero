@@ -17,8 +17,8 @@ import (
 // protocol version given, and answers each call with handle.
 func fakeKerod(t *testing.T, version int, handle func(string) (any, error)) {
 	t.Helper()
-	t.Setenv("KERO_HOME", t.TempDir())
-	t.Setenv("KERO_SOCKET", "")
+	t.Setenv("LYS_HOME", t.TempDir())
+	t.Setenv("LYS_SOCKET", "")
 	listener, err := net.Listen("unix", proto.SocketPath())
 	if err != nil {
 		t.Fatal(err)

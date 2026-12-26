@@ -111,7 +111,7 @@ What's missing, or wrong:
   that lies on a network mount, stops refreshing automatically. The tooltip
   says so, and selecting the session retries once.
 - **Configuration:** `git-status = true|false` (default `true`) in
-  `~/.config/kero/config`. Tests set `KERO_CONFIG` as usual.
+  `~/.config/kero/config`. Tests set `LYS_CONFIG` as usual.
 
 ### App
 

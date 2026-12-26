@@ -3564,11 +3564,11 @@ func (msgs Messages) SetEnvironment() string {
 	return Catalog.Format(msgs.locale, "setEnvironment", nil)
 }
 
-// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, KERO_SESSION…)."
+// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, LYS_SESSION…)."
 // in the language the app shows.
 func SetEnvironmentDetail() string { return In(i18n.Locale()).SetEnvironmentDetail() }
 
-// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, KERO_SESSION…)."
+// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, LYS_SESSION…)."
 // in the language of msgs.
 func (msgs Messages) SetEnvironmentDetail() string {
 	return Catalog.Format(msgs.locale, "setEnvironmentDetail", nil)

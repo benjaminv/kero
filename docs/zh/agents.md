@@ -47,7 +47,7 @@ kero skill remove    # 卸载技能和钩子
 - **Codex** 会请你批准新钩子：用 `/hooks` 批准 Kero 的钩子。
 - **OpenCode** 在其后台服务启动时加载插件：趁没有会话在忙时，运行一次 `opencode service restart`。
 
-OpenCode 在后台服务而非窗格中运行智能体的命令，所以这些命令拿不到 `KERO_SESSION` 和 `KERO_PANE`。Kero 会改为把窗格告诉智能体，由它显式指定为目标。出于同样的原因，OpenCode 智能体执行的 `kero report` 无法到达它的窗格。
+OpenCode 在后台服务而非窗格中运行智能体的命令，所以这些命令拿不到 `LYS_SESSION` 和 `LYS_PANE`。Kero 会改为把窗格告诉智能体，由它显式指定为目标。出于同样的原因，OpenCode 智能体执行的 `kero report` 无法到达它的窗格。
 
 在 Kero 之外，钩子什么也不做。
 
@@ -95,7 +95,7 @@ kero report done "Deployed to staging"
 
 | 变量           | 值                             |
 | -------------- | ------------------------------ |
-| `KERO_SESSION` | 窗格所在会话的 id              |
-| `KERO_PANE`    | 窗格的 id                      |
+| `LYS_SESSION` | 窗格所在会话的 id              |
+| `LYS_PANE`    | 窗格的 id                      |
 
-检查 `$KERO_PANE` 即可判断脚本是否运行在 Kero 中。
+检查 `$LYS_PANE` 即可判断脚本是否运行在 Kero 中。

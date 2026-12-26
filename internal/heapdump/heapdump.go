@@ -1,5 +1,5 @@
 // Package heapdump writes a heap profile of a running Kero or kerod,
-// which a release build has no other way to give: with KERO_HEAP_PROFILE
+// which a release build has no other way to give: with LYS_HEAP_PROFILE
 // set, the profile and the process's heap numbers land in the temporary
 // directory as heap-<pid>.pprof and heap-<pid>.stats, once at the
 // process's exit and once per SIGUSR1 while it runs (#288). The profile
@@ -25,20 +25,20 @@ var tempDir = os.TempDir
 var mu sync.Mutex
 
 // Enable arms a dump per SIGUSR1 while the process runs, unless
-// KERO_HEAP_PROFILE is unset, which costs nothing to call either way.
+// LYS_HEAP_PROFILE is unset, which costs nothing to call either way.
 // The dump at the exit is the caller's, with Dump.
 func Enable() {
-	if os.Getenv("KERO_HEAP_PROFILE") == "" {
+	if os.Getenv("LYS_HEAP_PROFILE") == "" {
 		return
 	}
 	notifySignals()
 }
 
 // Dump writes the heap profile and the process's heap numbers, unless
-// KERO_HEAP_PROFILE is unset. It is safe to call more than once: a dump
+// LYS_HEAP_PROFILE is unset. It is safe to call more than once: a dump
 // replaces the files of the one before it.
 func Dump() {
-	if os.Getenv("KERO_HEAP_PROFILE") == "" {
+	if os.Getenv("LYS_HEAP_PROFILE") == "" {
 		return
 	}
 	dumpTo(tempDir())

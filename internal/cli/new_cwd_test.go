@@ -17,9 +17,9 @@ func TestNewSaysAGoneWorkingDirectory(t *testing.T) {
 		t.Skip("root can still stat a deleted cwd on some filesystems")
 	}
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
-	t.Setenv("KERO_PANE", "")
-	t.Setenv("KERO_SESSION", "")
+	t.Setenv("LYS_SOCKET", sock)
+	t.Setenv("LYS_PANE", "")
+	t.Setenv("LYS_SESSION", "")
 
 	saved, err := os.Getwd()
 	if err != nil {

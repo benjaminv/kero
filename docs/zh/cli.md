@@ -15,7 +15,7 @@ description: 用 kero 命令行，从 shell 或脚本中操控 Kero 的会话和
 - 会话的名称
 - 一个会话，此时指它当前聚焦的窗格
 
-在 Kero 中，`$KERO_SESSION` 和 `$KERO_PANE` 指向命令所在的会话和窗格，也是默认的目标。
+在 Kero 中，`$LYS_SESSION` 和 `$LYS_PANE` 指向命令所在的会话和窗格，也是默认的目标。
 
 ## 会话和窗格
 
@@ -216,7 +216,7 @@ kero clients                     # 查看谁连接着 kerod
 
 ## 其他机器
 
-在命令前加 `-H <host>`，或设置 `$KERO_HOST`，可以让操作会话的命令指向另一台机器上的 kerod：可以是你添加过的主机，也可以是 `me@devbox`、`wsl://Ubuntu` 这样的地址。见 [远程主机](./remote.md)。
+在命令前加 `-H <host>`，或设置 `$LYS_HOST`，可以让操作会话的命令指向另一台机器上的 kerod：可以是你添加过的主机，也可以是 `me@devbox`、`wsl://Ubuntu` 这样的地址。见 [远程主机](./remote.md)。
 
 ```sh
 kero hosts                       # 你添加过的主机

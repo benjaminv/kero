@@ -177,7 +177,7 @@ kero daemon update 2.1.0         # on the host, to a version, older ones too
 
 ## The command line
 
-`-H` (or `--host`), before the command, points a command that acts on sessions at a host's kerod. It takes a host's name, an address, or `local` for this machine. `$KERO_HOST` does the same, except inside a pane, where `kero` acts on the pane's own machine. Commands of this machine alone, such as `kero config` and `kero hook`, ignore `$KERO_HOST`.
+`-H` (or `--host`), before the command, points a command that acts on sessions at a host's kerod. It takes a host's name, an address, or `local` for this machine. `$LYS_HOST` does the same, except inside a pane, where `kero` acts on the pane's own machine. Commands of this machine alone, such as `kero config` and `kero hook`, ignore `$LYS_HOST`.
 
 ```sh
 kero hosts                       # the hosts you added (--json for JSON)
@@ -201,9 +201,9 @@ host = ubuntu=wsl://Ubuntu
 
 | Variable | What it does |
 | --- | --- |
-| `KERO_HOST` | The host commands act on, as `-H` |
-| `KERO_SSH` | The `ssh` program Kero runs, in place of the one on your `PATH` |
-| `KERO_RELEASES` | A mirror of Kero's releases, for the install scripts and `kero daemon update` |
+| `LYS_HOST` | The host commands act on, as `-H` |
+| `LYS_SSH` | The `ssh` program Kero runs, in place of the one on your `PATH` |
+| `LYS_RELEASES` | A mirror of Kero's releases, for the install scripts and `kero daemon update` |
 
 ## Security
 

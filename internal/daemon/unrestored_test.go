@@ -19,7 +19,7 @@ func TestUnrestoredSessionKept(t *testing.T) {
 	if err := os.WriteFile(shell, []byte("not a program"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(os.Getenv("KERO_CONFIG"), []byte("command = "+shell+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(os.Getenv("LYS_CONFIG"), []byte("command = "+shell+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	saved := savedState{Version: 2, Projects: d.projects, Sessions: []savedSession{{

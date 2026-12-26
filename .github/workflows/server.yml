@@ -4,7 +4,7 @@ name: Server build
 # the app shows (Settings › Hosts): built for every platform as a release
 # publishes it (scripts/build-server.sh), then each archive installed as a
 # user gets it, by its install script, from a mirror of the release
-# (KERO_RELEASES), and run, on its own platform. CI runs it on pull
+# (LYS_RELEASES), and run, on its own platform. CI runs it on pull
 # requests; release.yml before it signs what it built.
 on:
   workflow_call:
@@ -71,7 +71,7 @@ jobs:
           export HOME="$RUNNER_TEMP/home" XDG_CACHE_HOME="$RUNNER_TEMP/cache"
           mkdir -p "$HOME"
           unset DISPLAY WAYLAND_DISPLAY
-          KERO_RELEASES="file://$RUNNER_TEMP/releases" ${{ matrix.as }} /bin/sh build/server/install-server.sh --no-service
+          LYS_RELEASES="file://$RUNNER_TEMP/releases" ${{ matrix.as }} /bin/sh build/server/install-server.sh --no-service
           kero="$HOME/.local/bin/kero"
           "$kero" version
           "$kero" new -n check -- sh -c 'echo kero-ok; sleep 300'
@@ -102,7 +102,7 @@ jobs:
           Copy-Item "build/server/$name" $rel
           $sum = (Get-FileHash (Join-Path $rel $name) -Algorithm SHA256).Hash.ToLower()
           Set-Content -Encoding ascii -LiteralPath (Join-Path $rel "$name.sha256") -Value "$sum  $name"
-          $env:KERO_RELEASES = 'file:///' + ((Join-Path $env:RUNNER_TEMP releases) -replace '\\', '/')
+          $env:LYS_RELEASES = 'file:///' + ((Join-Path $env:RUNNER_TEMP releases) -replace '\\', '/')
           # As kero hosts install runs it: Windows PowerShell, the script
           # from memory.
           $install = "& ([scriptblock]::Create((Get-Content -Raw build/server/install-server.ps1)))"

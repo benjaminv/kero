@@ -25,12 +25,12 @@ import (
 )
 
 // splitHost takes the global -H/--host off the front of the arguments:
-// the host to act on, else $KERO_HOST, else "" for this machine; env
-// tells a host of $KERO_HOST's. Inside a pane, $KERO_HOST, which a
+// the host to act on, else $LYS_HOST, else "" for this machine; env
+// tells a host of $LYS_HOST's. Inside a pane, $LYS_HOST, which a
 // shell's profile may set, gives way to the pane's own machine.
 func splitHost(args []string) (host string, env bool, rest []string, err error) {
-	if os.Getenv("KERO_PANE") == "" {
-		host = os.Getenv("KERO_HOST")
+	if os.Getenv("LYS_PANE") == "" {
+		host = os.Getenv("LYS_HOST")
 		env = host != ""
 	}
 	for len(args) > 0 {
@@ -61,7 +61,7 @@ var localOnly = map[string]bool{"report": true, "actions": true, "skill": true, 
 	"hosts": true, "__bridge": true, "help": true, "--help": true, "-h": true}
 
 // onHost is the host the command acts on, "" for this machine: whose
-// panes $KERO_PANE and $KERO_SESSION name nothing on another.
+// panes $LYS_PANE and $LYS_SESSION name nothing on another.
 var onHost string
 
 // versionCmd prints the version of Kero, and of a host's.

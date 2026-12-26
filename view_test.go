@@ -33,9 +33,9 @@ import (
 func testApp(t *testing.T) *App {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("KERO_HOME", home)
+	t.Setenv("LYS_HOME", home)
 	// The configuration too: never the user's.
-	t.Setenv("KERO_CONFIG", filepath.Join(home, "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(home, "config"))
 	a := newApp()
 	t.Cleanup(func() {
 		if a.ss.preview != nil {
@@ -60,9 +60,9 @@ func testApp(t *testing.T) *App {
 	return a
 }
 
-// shot writes the tester's frame to $KERO_SHOTS, to look at.
+// shot writes the tester's frame to $LYS_SHOTS, to look at.
 func shot(t *testing.T, tt *ui.Tester, name string) {
-	dir := os.Getenv("KERO_SHOTS")
+	dir := os.Getenv("LYS_SHOTS")
 	if dir == "" {
 		return
 	}
@@ -402,7 +402,7 @@ func TestCopyOnSelectToast(t *testing.T) {
 }
 
 // The sidebar's foot counts what wants a look, each count going to the
-// next session of it, and says nothing while nothing does ($KERO_SHOTS).
+// next session of it, and says nothing while nothing does ($LYS_SHOTS).
 func TestSidebarFooter(t *testing.T) {
 	a := testApp(t)
 	a.local().conn = connReady
@@ -442,7 +442,7 @@ func TestSidebarFooter(t *testing.T) {
 }
 
 // A session's tooltip shows below the pointer where it rested, as macOS
-// shows tooltips, not centered over the row ($KERO_SHOTS).
+// shows tooltips, not centered over the row ($LYS_SHOTS).
 func TestSessionTooltipAtPointer(t *testing.T) {
 	for _, dx := range []float32{20, 160} {
 		a := testApp(t)
@@ -985,7 +985,7 @@ func TestSidebarSessionCount(t *testing.T) {
 
 // A detailed row shows, under the session's name, its status message,
 // else its branch and changes, at the whole row's width; a compact one
-// keeps to one line ($KERO_SHOTS).
+// keeps to one line ($LYS_SHOTS).
 func TestSidebarRows(t *testing.T) {
 	a := testApp(t)
 	a.local().conn = connReady
@@ -1022,7 +1022,7 @@ func TestSidebarRows(t *testing.T) {
 
 // Each row leads with its lead pane's program; a split session's row has
 // a count of its panes, which lists them under it, each with its program,
-// name, place and status, and a click focuses one ($KERO_SHOTS).
+// name, place and status, and a click focuses one ($LYS_SHOTS).
 func TestSidebarSplitPanes(t *testing.T) {
 	a := testApp(t)
 	a.local().conn = connReady

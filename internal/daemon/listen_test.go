@@ -36,7 +36,7 @@ func (f *fakeTailscale) serve(t *testing.T) {
 	if err != nil {
 		t.Skipf("no Unix sockets: %v", err)
 	}
-	t.Setenv("KERO_TAILSCALED_SOCKET", sock)
+	t.Setenv("LYS_TAILSCALED_SOCKET", sock)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/localapi/v0/status", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `{"BackendState":"Running","Self":{"DNSName":"box.tail.ts.net.","TailscaleIPs":["127.0.0.1"],"UserID":1},"User":{"1":{"LoginName":"alice@example.com"}}}`)
@@ -224,7 +224,7 @@ func TestServeListener(t *testing.T) {
 // listen-allow.
 func TestIdentifySaysAnOwnerItCannotRead(t *testing.T) {
 	// No tailscaled socket and no tailscale command: the status fails.
-	t.Setenv("KERO_TAILSCALED_SOCKET", filepath.Join(t.TempDir(), "none"))
+	t.Setenv("LYS_TAILSCALED_SOCKET", filepath.Join(t.TempDir(), "none"))
 	t.Setenv("PATH", "")
 	l := &listeners{d: listenDaemon(t)}
 	req := httptest.NewRequest("GET", remote.MuxPath, nil)
@@ -242,7 +242,7 @@ func TestIdentifySaysAnOwnerItCannotRead(t *testing.T) {
 // does not take.
 func TestIdentifyLetsAListedCallerInWithoutTheOwner(t *testing.T) {
 	// No tailscaled socket and no tailscale command: the status fails.
-	t.Setenv("KERO_TAILSCALED_SOCKET", filepath.Join(t.TempDir(), "none"))
+	t.Setenv("LYS_TAILSCALED_SOCKET", filepath.Join(t.TempDir(), "none"))
 	t.Setenv("PATH", "")
 	l := &listeners{d: listenDaemon(t), allow: []string{"*"}}
 	req := httptest.NewRequest("GET", remote.MuxPath, nil)

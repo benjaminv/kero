@@ -15,7 +15,7 @@ import (
 // testPane is a pane with no program, whose output the test writes.
 func testPane(t *testing.T) *pane {
 	t.Helper()
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	d := &Daemon{changeCh: make(chan struct{}, 1), saveCh: make(chan struct{}, 1)}
 	d.viewed.Store(new(string))
 	s, err := newPane(d, "s", proto.Pane{ID: "p", Status: proto.Idle, Cols: 96, Rows: 28})
@@ -223,7 +223,7 @@ func TestResumeCommand(t *testing.T) {
 // under none, as in Codex's app server that panes share, tells of the
 // pane that can only be the agent's, and of none when several could be.
 func TestAgentPane(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	d := &Daemon{changeCh: make(chan struct{}, 1), saveCh: make(chan struct{}, 1), panes: map[string]*pane{}}
 	d.viewed.Store(new(string))
 	add := func(id, agent, dir string, session bool) *pane {
@@ -305,7 +305,7 @@ func TestRestartThatFailedLeavesThePaneAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := testPane(t)
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(dir, "config"))
 	if err := os.WriteFile(filepath.Join(dir, "config"), []byte("command = "+shell+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

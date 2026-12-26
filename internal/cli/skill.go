@@ -14,13 +14,13 @@ import (
 // installs, from this binary, so that it follows kero's updates.
 const skillGuide = `---
 name: kero
-description: Drive terminal sessions in Kero — start agents and commands in their own sessions or panes, here or on another machine, type into them, wait for them, read their screens, and report your own status. Use when running inside Kero ($KERO_PANE is set) and the task needs another terminal, a long-running process, a parallel agent, or the user's attention.
+description: Drive terminal sessions in Kero — start agents and commands in their own sessions or panes, here or on another machine, type into them, wait for them, read their screens, and report your own status. Use when running inside Kero ($LYS_PANE is set) and the task needs another terminal, a long-running process, a parallel agent, or the user's attention.
 ---
 
 # Kero
 
 You run inside Kero, a terminal whose sessions keep running in the
-background. $KERO_SESSION is your session and $KERO_PANE your pane; the
+background. $LYS_SESSION is your session and $LYS_PANE your pane; the
 ` + "`kero`" + ` command drives them. A target is a session or a pane id (a
 prefix works), or a session's name; a session stands for its focused pane.
 
@@ -307,8 +307,8 @@ func SyncSkill() {
 }
 
 // adoptCopies tells the installed Kero, which takes the skill's copies,
-// from a development build or one of another $KERO_HOME.
-var adoptCopies = func() bool { return proto.Name() == "kero" && os.Getenv("KERO_HOME") == "" }
+// from a development build or one of another $LYS_HOME.
+var adoptCopies = func() bool { return proto.Name() == "kero" && os.Getenv("LYS_HOME") == "" }
 
 // hooksFor returns the hooks that go with an --agent: Claude Code's and
 // CodeBuddy Code's, and Codex's, Pi's, OMP's, PiG's and OpenCode's with

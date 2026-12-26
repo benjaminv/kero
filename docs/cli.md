@@ -15,7 +15,7 @@ Most commands take a **target**: a session or a pane. A target can be:
 - a session's name
 - a session, which stands for its focused pane
 
-Inside Kero, `$KERO_SESSION` and `$KERO_PANE` name the session and pane a command runs in, and they're the default target.
+Inside Kero, `$LYS_SESSION` and `$LYS_PANE` name the session and pane a command runs in, and they're the default target.
 
 ## Sessions and panes
 
@@ -215,7 +215,7 @@ kero clients                     # who is connected to kerod
 
 ## Other machines
 
-`-H <host>` before the command, or `$KERO_HOST`, points a command that acts on sessions at kerod on another machine: a host you added, or an address such as `me@devbox` or `wsl://Ubuntu`. See [Remote Hosts](./remote.md).
+`-H <host>` before the command, or `$LYS_HOST`, points a command that acts on sessions at kerod on another machine: a host you added, or an address such as `me@devbox` or `wsl://Ubuntu`. See [Remote Hosts](./remote.md).
 
 ```sh
 kero hosts                       # the hosts you added

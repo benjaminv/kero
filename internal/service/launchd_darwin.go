@@ -47,7 +47,7 @@ func plist(exe string) string {
 	<string>%s</string>
 	<key>EnvironmentVariables</key>
 	<dict>
-		<key>KERO_SERVICE</key>
+		<key>LYS_SERVICE</key>
 		<string>1</string>
 	</dict>
 </dict>

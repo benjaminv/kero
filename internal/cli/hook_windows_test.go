@@ -52,7 +52,7 @@ func TestCodexHookRunsInEveryShell(t *testing.T) {
 	}
 	for _, home := range []string{"kero", "kero home"} {
 		t.Run(home, func(t *testing.T) {
-			t.Setenv("KERO_HOME", filepath.Join(t.TempDir(), home))
+			t.Setenv("LYS_HOME", filepath.Join(t.TempDir(), home))
 			if err := os.MkdirAll(filepath.Dir(kero()), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +71,7 @@ func TestCodexHookRunsInEveryShell(t *testing.T) {
 					continue
 				}
 				c := sh.run(line)
-				c.Env = append(os.Environ(), "KERO_TEST_HOOK=1")
+				c.Env = append(os.Environ(), "LYS_TEST_HOOK=1")
 				out, err := c.CombinedOutput()
 				if err != nil || !strings.Contains(string(out), "hook ran: hook codex") {
 					t.Errorf("%s ran %q: %v\n%s", sh.name, line, err, out)

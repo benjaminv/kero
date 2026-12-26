@@ -177,7 +177,7 @@ func (h *host) ahead() bool {
 // relaunchedEnv names the version of kerod the app relaunched for, which
 // the app it starts again inherits: should the app on disk be no newer
 // after all, it relaunches once, not on and on.
-const relaunchedEnv = "KERO_RELAUNCHED_FOR"
+const relaunchedEnv = "LYS_RELAUNCHED_FOR"
 
 // relaunchForKerod relaunches the app into a newer Kero that this
 // machine's kerod runs, as after Kero on another machine updated the app

@@ -13,7 +13,7 @@ import (
 
 func testHook(t *testing.T, settings string) agentHook {
 	t.Helper()
-	t.Setenv("KERO_HOME", filepath.Join(t.TempDir(), "kero home"))
+	t.Setenv("LYS_HOME", filepath.Join(t.TempDir(), "kero home"))
 	h := agentHook{"claude", filepath.Join(t.TempDir(), "settings.json")}
 	if settings != "" {
 		if err := os.WriteFile(h.file, []byte(settings), 0o600); err != nil {
@@ -81,7 +81,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 	}
 }
 
-// Another kero's hook, as of a moved KERO_HOME, is outdated, and setup
+// Another kero's hook, as of a moved LYS_HOME, is outdated, and setup
 // replaces it.
 func TestHookReplacesOutdated(t *testing.T) {
 	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "'/old/kero/bin/kero' hook claude", "timeout": 10}]}]}}`)
@@ -132,7 +132,7 @@ func TestHookRefusesBadSettings(t *testing.T) {
 func TestCodeBuddyIsNotAmongTheAgents(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	for _, env := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "CODEBUDDY_CONFIG_DIR"} {
 		t.Setenv(env, "")
 	}
@@ -162,7 +162,7 @@ func TestCodeBuddyIsNotAmongTheAgents(t *testing.T) {
 func TestAgentPlugins(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	for _, env := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME"} {
 		t.Setenv(env, "")
 	}
@@ -193,7 +193,7 @@ func TestAgentPlugins(t *testing.T) {
 		p := it.(agentPlugin)
 		for name := range p.files {
 			b := read(t, filepath.Join(p.dir, name))
-			if strings.Contains(b, "__KERO__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kero", "bin", "kero")) {
+			if strings.Contains(b, "__LYS__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kero", "bin", "kero")) {
 				t.Fatalf("%s/%s runs no kero:\n%s", it.name(), name, b)
 			}
 		}
@@ -216,7 +216,7 @@ func TestAgentPlugins(t *testing.T) {
 // through: the symlink stays, and the file it points to changes.
 func TestHookInstallThroughASymlink(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	dir := t.TempDir()
 	target := filepath.Join(dir, "dotfiles", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
@@ -274,7 +274,7 @@ func TestHookOfAnotherProgram(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	// The kero command of TestCodexHookRunsInEveryShell: this test binary.
-	if os.Getenv("KERO_TEST_HOOK") == "1" {
+	if os.Getenv("LYS_TEST_HOOK") == "1" {
 		fmt.Println("hook ran:", strings.Join(os.Args[1:], " "))
 		os.Exit(0)
 	}

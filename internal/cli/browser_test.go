@@ -13,7 +13,7 @@ import (
 // which with no target is the session the command runs in, though its
 // pane is the terminal it runs in.
 func TestBrowserTarget(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	st := proto.State{Sessions: []proto.Session{
 		{ID: "s1", Focus: "t1", Panes: []proto.Pane{{ID: "t1"}, {ID: "b1", URL: "http://localhost:3000"}}},
 		{ID: "s2", Focus: "b3", Panes: []proto.Pane{{ID: "b2", URL: "https://kero.sh"}, {ID: "b3", URL: "https://go.dev"}}},
@@ -44,8 +44,8 @@ func TestBrowserTarget(t *testing.T) {
 
 	// Run in a terminal pane, a command names no target: its session's
 	// browser is meant. Bad usage is found before kerod is asked.
-	t.Setenv("KERO_SESSION", "s1")
-	t.Setenv("KERO_PANE", "t1")
+	t.Setenv("LYS_SESSION", "s1")
+	t.Setenv("LYS_PANE", "t1")
 	for _, args := range [][]string{
 		{},
 		{"s1"},
@@ -69,8 +69,8 @@ func TestBrowserTarget(t *testing.T) {
 			t.Errorf("kero browser %q: %v", args, err)
 		}
 	}
-	t.Setenv("KERO_SESSION", "s4")
-	t.Setenv("KERO_PANE", "t4")
+	t.Setenv("LYS_SESSION", "s4")
+	t.Setenv("LYS_PANE", "t4")
 	if err := browserCmd(nil, st, []string{"text"}); !errors.Is(err, errNotFound) {
 		t.Errorf("a session with no browser: %v", err)
 	}

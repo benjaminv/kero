@@ -12,7 +12,7 @@ import (
 // one's ("-o is screenshot's"), as these do now.
 func TestRestartTakesNoneOfClosesFlags(t *testing.T) {
 	sock, got := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	for _, a := range [][]string{
 		{"restart", "s1", "--remove-worktree"},
 		{"restart", "s1", "--force"},

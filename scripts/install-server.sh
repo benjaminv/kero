@@ -10,7 +10,7 @@
 #   sh install-server.sh --uninstall
 #
 # The release workflow writes the version of its release in place of
-# @VERSION@. $KERO_RELEASES names a mirror of the releases, as kero daemon
+# @VERSION@. $LYS_RELEASES names a mirror of the releases, as kero daemon
 # update takes it.
 set -eu
 
@@ -175,7 +175,7 @@ main() {
 	esac
 
 	name="kero-server-$version-$os-$arch.tar.gz"
-	url="${KERO_RELEASES:-https://github.com/$repo/releases/download}/v$version/$name"
+	url="${LYS_RELEASES:-https://github.com/$repo/releases/download}/v$version/$name"
 	work="$(mktemp -d)"
 	staging="$lib.new"
 	trap 'rm -rf "$work" "$staging"' EXIT

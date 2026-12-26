@@ -359,7 +359,7 @@
   "setScrollback": "回滚缓冲",
   "setScrollbackDetail": "每个窗格保留多少输出，即使没有窗口显示它时也是如此。",
   "setEnvironment": "环境变量",
-  "setEnvironmentDetail": "添加到每个窗格的环境中，覆盖 kero 设置的值（TERM、KERO_SESSION…）。",
+  "setEnvironmentDetail": "添加到每个窗格的环境中，覆盖 kero 设置的值（TERM、LYS_SESSION…）。",
   "setNotifyUnpackaged": "此构建无法发送通知：macOS 只显示已打包应用的通知。",
   "setNotifyWhen": "在以下情况通知我",
   "setNotifyWaiting": "会话需要我",

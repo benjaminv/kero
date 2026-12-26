@@ -27,7 +27,7 @@ func (d *Daemon) binFirst() string {
 // zshEnv is the environment that starts zsh with Kero's .zshenv in dir
 // (zshDir), which gives the user's ZDOTDIR back.
 func zshEnv(dir string) []string {
-	return []string{"ZDOTDIR=" + dir, "KERO_ZDOTDIR=" + os.Getenv("ZDOTDIR")}
+	return []string{"ZDOTDIR=" + dir, "LYS_ZDOTDIR=" + os.Getenv("ZDOTDIR")}
 }
 
 // fishBinFirst is fish's command that puts bin first.

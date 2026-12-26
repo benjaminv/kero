@@ -264,7 +264,7 @@ func Run(opts Options) error {
 
 // takeoverEnv tells a kerod that starts as another restarts to wait for
 // its lock.
-const takeoverEnv = "KERO_TAKEOVER"
+const takeoverEnv = "LYS_TAKEOVER"
 
 // successor starts the kerod that follows this one, as it restarts: the
 // service's, which its manager starts again, else one of this executable,
@@ -285,7 +285,7 @@ func (d *Daemon) successor() {
 // underService reports whether a service manager runs kerod, which starts
 // it again as it exits: the unit and the agent of kero daemon
 // install-service say so.
-func underService() bool { return os.Getenv("KERO_SERVICE") == "1" }
+func underService() bool { return os.Getenv("LYS_SERVICE") == "1" }
 
 // localPeer names the process at the other end of the socket.
 func localPeer(c net.Conn) string {
@@ -535,7 +535,7 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 		switch {
 		case k == "CLAUDECODE", k == "TERM_PROGRAM", k == "TERM_PROGRAM_VERSION", k == "TERM_SESSION_ID",
 			k == "ITERM_SESSION_ID", k == "WINDOWID", k == "KITTY_WINDOW_ID", k == "LC_TERMINAL", k == "LC_TERMINAL_VERSION",
-			k == "KERO_SESSION", k == "KERO_PANE", k == "KERO_HOST", k == "KERO_ZDOTDIR", k == takeoverEnv, k == "KERO_SERVICE", k == "INVOCATION_ID", k == "MYGO_GHOSTTY_VT", k == "TMUX", k == "TMUX_PANE",
+			k == "LYS_SESSION", k == "LYS_PANE", k == "LYS_HOST", k == "LYS_ZDOTDIR", k == takeoverEnv, k == "LYS_SERVICE", k == "INVOCATION_ID", k == "MYGO_GHOSTTY_VT", k == "TMUX", k == "TMUX_PANE",
 			strings.HasPrefix(k, "CLAUDE_CODE_"), strings.HasPrefix(k, "GHOSTTY_"),
 			strings.HasPrefix(k, "VSCODE_"), strings.HasPrefix(k, "__CF"), k == "XPC_SERVICE_NAME":
 			continue
@@ -567,9 +567,9 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 	if runtime.GOOS != "windows" || posixShell(shellName(shell)) {
 		set("SHELL=" + shell)
 	}
-	set("KERO_SESSION=" + sid)
-	set("KERO_PANE=" + pid)
-	set("KERO_SOCKET=" + proto.SocketPath())
+	set("LYS_SESSION=" + sid)
+	set("LYS_PANE=" + pid)
+	set("LYS_SOCKET=" + proto.SocketPath())
 	if os.Getenv("LANG") == "" && os.Getenv("LC_ALL") == "" && os.Getenv("LC_CTYPE") == "" {
 		set("LANG=en_US.UTF-8")
 	}

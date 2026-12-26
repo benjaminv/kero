@@ -63,7 +63,7 @@ var ownControls = runtime.GOOS != "darwin"
 // under a tiling compositor, as Hyprland or Sway, which gives windows none,
 // or where the user emptied the button layout, as users of tiling window
 // managers on X11 do; nor under KWin on Wayland, whose own title bar has
-// them. KERO_WINDOW_CONTROLS=1 or 0 shows or hides them all the same.
+// them. LYS_WINDOW_CONTROLS=1 or 0 shows or hides them all the same.
 // followWindowButtons keeps it in step. Main thread only.
 var showControls = ownControls
 
@@ -79,10 +79,10 @@ func followWindowButtons() {
 }
 
 // controlsWanted tells that Kero should draw the window controls, where
-// the desktop's title bars have buttons, unless KERO_WINDOW_CONTROLS says
+// the desktop's title bars have buttons, unless LYS_WINDOW_CONTROLS says
 // otherwise.
 func controlsWanted(getenv func(string) string, buttons mygo.WindowButtons) bool {
-	switch strings.ToLower(strings.TrimSpace(getenv("KERO_WINDOW_CONTROLS"))) {
+	switch strings.ToLower(strings.TrimSpace(getenv("LYS_WINDOW_CONTROLS"))) {
 	case "1", "true", "yes", "on", "show":
 		return true
 	case "0", "false", "no", "off", "hide":

@@ -23,7 +23,7 @@ func withTempDir(t *testing.T) string {
 // beside it, named for the process they are of.
 func TestDumpWritesProfileAndStats(t *testing.T) {
 	dir := withTempDir(t)
-	t.Setenv("KERO_HEAP_PROFILE", "1")
+	t.Setenv("LYS_HEAP_PROFILE", "1")
 	Enable()
 	Dump()
 	base := filepath.Join(dir, fmt.Sprintf("heap-%d", os.Getpid()))
@@ -45,10 +45,10 @@ func TestDumpWritesProfileAndStats(t *testing.T) {
 	}
 }
 
-// Without KERO_HEAP_PROFILE nothing is written, however often Dump runs.
+// Without LYS_HEAP_PROFILE nothing is written, however often Dump runs.
 func TestWithoutTheVariableWritesNothing(t *testing.T) {
 	dir := withTempDir(t)
-	t.Setenv("KERO_HEAP_PROFILE", "")
+	t.Setenv("LYS_HEAP_PROFILE", "")
 	Enable()
 	Dump()
 	entries, err := os.ReadDir(dir)

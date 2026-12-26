@@ -38,7 +38,7 @@ func TestOpenConfigSaysItCouldNotBeWritten(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", filepath.Join(blocker, "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(blocker, "config"))
 	a.openConfig()
 	if a.ss.toast == "" {
 		t.Error("the configuration could not be written, and the Settings window said nothing")

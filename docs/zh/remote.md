@@ -179,7 +179,7 @@ kero daemon update 2.1.0         # 在主机上运行，更新到指定版本，
 
 ## 命令行
 
-在命令之前加上 `-H`（或 `--host`），可让操作会话的命令指向某台主机的 kerod。它接受主机名、地址，或表示本机的 `local`。`$KERO_HOST` 作用相同，但在窗格内除外——在那里 `kero` 作用于窗格自身所在的机器。仅针对本机的命令，例如 `kero config` 和 `kero hook`，会忽略 `$KERO_HOST`。
+在命令之前加上 `-H`（或 `--host`），可让操作会话的命令指向某台主机的 kerod。它接受主机名、地址，或表示本机的 `local`。`$LYS_HOST` 作用相同，但在窗格内除外——在那里 `kero` 作用于窗格自身所在的机器。仅针对本机的命令，例如 `kero config` 和 `kero hook`，会忽略 `$LYS_HOST`。
 
 ```sh
 kero hosts                       # 你添加的主机（--json 输出 JSON）
@@ -203,9 +203,9 @@ host = ubuntu=wsl://Ubuntu
 
 | 变量 | 作用 |
 | --- | --- |
-| `KERO_HOST` | 命令作用的主机，同 `-H` |
-| `KERO_SSH` | Kero 运行的 `ssh` 程序，取代 `PATH` 中的那个 |
-| `KERO_RELEASES` | Kero 发布版本的镜像，供安装脚本和 `kero daemon update` 使用 |
+| `LYS_HOST` | 命令作用的主机，同 `-H` |
+| `LYS_SSH` | Kero 运行的 `ssh` 程序，取代 `PATH` 中的那个 |
+| `LYS_RELEASES` | Kero 发布版本的镜像，供安装脚本和 `kero daemon update` 使用 |
 
 ## 安全
 

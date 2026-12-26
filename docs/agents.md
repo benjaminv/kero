@@ -46,7 +46,7 @@ The hook works only in agent sessions started after setup, and agents may ask fi
 - **Codex** asks you to approve a new hook: approve Kero's with `/hooks`.
 - **OpenCode** loads plugins as its background service starts: run `opencode service restart` once, when no session is busy.
 
-OpenCode runs an agent's commands in its background service rather than in the pane, so they don't have `KERO_SESSION` and `KERO_PANE`. Kero tells the agent its pane instead, for it to name as the target. For the same reason, `kero report` from an OpenCode agent doesn't reach its pane.
+OpenCode runs an agent's commands in its background service rather than in the pane, so they don't have `LYS_SESSION` and `LYS_PANE`. Kero tells the agent its pane instead, for it to name as the target. For the same reason, `kero report` from an OpenCode agent doesn't reach its pane.
 
 Outside Kero, the hook does nothing.
 
@@ -94,7 +94,7 @@ Every pane gets:
 
 | Variable       | Value                          |
 | -------------- | ------------------------------ |
-| `KERO_SESSION` | The id of the pane's session   |
-| `KERO_PANE`    | The id of the pane             |
+| `LYS_SESSION` | The id of the pane's session   |
+| `LYS_PANE`    | The id of the pane             |
 
-Check `$KERO_PANE` to tell whether a script runs inside Kero.
+Check `$LYS_PANE` to tell whether a script runs inside Kero.

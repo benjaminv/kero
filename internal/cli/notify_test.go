@@ -31,7 +31,7 @@ func notifyFlags(t *testing.T, args ...string) *flags {
 // A notification goes to the pane it names, and carries the rest of the
 // words: the target the help promises is read.
 func TestNotifyTarget(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
 	st := notifyState()
 	for _, tc := range []struct {
 		name string
@@ -51,8 +51,8 @@ func TestNotifyTarget(t *testing.T) {
 		{"no target outside kero", []string{"Need your input"}, "", "", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("KERO_PANE", tc.pane)
-			t.Setenv("KERO_SESSION", "")
+			t.Setenv("LYS_PANE", tc.pane)
+			t.Setenv("LYS_SESSION", "")
 			tg, body, err := notifyTarget(st, notifyFlags(t, tc.args...))
 			if tc.usage {
 				if !errors.Is(err, errUsage) {

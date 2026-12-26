@@ -216,9 +216,9 @@ func sshArgs(a Addr) []string {
 	return append(args, "--", a.Host, bridgeCommand(a, hostShell(a)))
 }
 
-// SSHCommand is the program that runs ssh: $KERO_SSH, else ssh.
+// SSHCommand is the program that runs ssh: $LYS_SSH, else ssh.
 func SSHCommand() string {
-	if s := os.Getenv("KERO_SSH"); s != "" {
+	if s := os.Getenv("LYS_SSH"); s != "" {
 		return s
 	}
 	return "ssh"

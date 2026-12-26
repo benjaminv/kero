@@ -280,7 +280,7 @@ func TestThemePerAppearance(t *testing.T) {
 	shot(t, tt, "theme-per-appearance")
 }
 
-// Dark pages, and the plain background, for a look ($KERO_SHOTS).
+// Dark pages, and the plain background, for a look ($LYS_SHOTS).
 func TestDarkShots(t *testing.T) {
 	a := testApp(t)
 	tt := ui.NewTester(a.settingsView, 820, 640)
@@ -300,7 +300,7 @@ func TestDarkShots(t *testing.T) {
 	shot(t, main, "dark-plain-main")
 }
 
-// The segmented control, light and dark, for a look ($KERO_SHOTS).
+// The segmented control, light and dark, for a look ($LYS_SHOTS).
 func TestSegmentedShots(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := testApp(t)
@@ -321,7 +321,7 @@ func TestSegmentedShots(t *testing.T) {
 }
 
 // The pop-up button with its menu open, and a focused field, light and
-// dark ($KERO_SHOTS).
+// dark ($LYS_SHOTS).
 func TestControlShots(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := testApp(t)
@@ -357,7 +357,7 @@ func TestControlShots(t *testing.T) {
 	}
 }
 
-// The line height slider: a click on its track sets it ($KERO_SHOTS).
+// The line height slider: a click on its track sets it ($LYS_SHOTS).
 func TestSlider(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := testApp(t)
@@ -393,7 +393,7 @@ func TestSlider(t *testing.T) {
 }
 
 // kero's font registers from the source tree, and the terminals take it
-// by default ($KERO_SHOTS shows the preview in it).
+// by default ($LYS_SHOTS shows the preview in it).
 func TestBundledFont(t *testing.T) {
 	loadFonts()
 	if !fontsLoaded {
@@ -417,7 +417,7 @@ func TestBundledFont(t *testing.T) {
 	shot(t, tt, "font-preview")
 }
 
-// A page scrolled under its header frosts there ($KERO_SHOTS).
+// A page scrolled under its header frosts there ($LYS_SHOTS).
 func TestScrollEdgeShots(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := testApp(t)
@@ -503,7 +503,7 @@ func TestSettingsSearch(t *testing.T) {
 }
 
 // Pop-up buttons open their menu over themselves; the font and theme
-// pickers search theirs ($KERO_SHOTS).
+// pickers search theirs ($LYS_SHOTS).
 func TestPopupButtons(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		name := map[bool]string{false: "light", true: "dark"}[dark]
@@ -799,7 +799,7 @@ func TestSearchMenuIsModal(t *testing.T) {
 }
 
 // A form's button stands as high as the field beside it, as Hosts' Add
-// ($KERO_SHOTS).
+// ($LYS_SHOTS).
 func TestFieldButtonHeight(t *testing.T) {
 	a := testApp(t)
 	a.ss.page = "hosts"
@@ -864,7 +864,7 @@ func TestAdListToggles(t *testing.T) {
 }
 
 // The font features field keeps what it can read as it is submitted, and
-// leaves a tag it can't in the field, unapplied ($KERO_SHOTS).
+// leaves a tag it can't in the field, unapplied ($LYS_SHOTS).
 func TestFontFeaturesField(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := testApp(t)
@@ -974,7 +974,7 @@ func TestSettingsSaveFailureIsSaidInTheSettingsWindow(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", filepath.Join(blocker, "config"))
+	t.Setenv("LYS_CONFIG", filepath.Join(blocker, "config"))
 	// A setting the window applies: the controls edit a.set, and what
 	// changed applies and saves.
 	a.set.Scrollback = 8

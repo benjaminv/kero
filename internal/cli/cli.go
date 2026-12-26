@@ -173,11 +173,11 @@ Usage:
 
 Global options:
   -H, --host <name|address>     act on kerod on another machine: a host of
-                                kero hosts, or an address ($KERO_HOST)
+                                kero hosts, or an address ($LYS_HOST)
 
 A target is a session or a pane: an id, a prefix of it, or a session's
-name; a session stands for its focused pane. Inside kero, $KERO_PANE and
-$KERO_SESSION name the pane and session a command runs in, the default
+name; a session stands for its focused pane. Inside kero, $LYS_PANE and
+$LYS_SESSION name the pane and session a command runs in, the default
 target.
 
 Exit status: 0 ok, 1 failed, 2 bad usage, 3 no such target (or an
@@ -213,7 +213,7 @@ func Run(args []string) int {
 	SyncSkill()
 	host, env, args, err := splitHost(args)
 	if err == nil && host != "" && len(args) > 0 && localOnly[args[0]] {
-		// $KERO_HOST is for what acts on sessions: the rest is of this
+		// $LYS_HOST is for what acts on sessions: the rest is of this
 		// machine, as an agent's hook in a shell whose profile sets it.
 		if env {
 			host = ""
@@ -447,7 +447,7 @@ func run(args []string, host string) error {
 		var s proto.Session
 		if err := c.Call("create", proto.CreateParams{
 			Project: f.vals["project"], Name: f.vals["name"], Dir: dir, Command: command, URL: f.vals["url"],
-			After: os.Getenv("KERO_SESSION"), Worktree: f.vals["worktree"], Base: f.vals["base"],
+			After: os.Getenv("LYS_SESSION"), Worktree: f.vals["worktree"], Base: f.vals["base"],
 		}, &s); err != nil {
 			return err
 		}
@@ -782,7 +782,7 @@ func run(args []string, host string) error {
 			return err
 		}
 		var s proto.Session
-		if err := c.Call("conversation.resume", proto.ConversationParams{Agent: conv.Agent, ID: conv.ID, After: os.Getenv("KERO_SESSION")}, &s); err != nil {
+		if err := c.Call("conversation.resume", proto.ConversationParams{Agent: conv.Agent, ID: conv.ID, After: os.Getenv("LYS_SESSION")}, &s); err != nil {
 			return err
 		}
 		if f.set["focus"] {
@@ -804,7 +804,7 @@ func run(args []string, host string) error {
 		if err != nil {
 			return err
 		}
-		return c.Call("rename", proto.RenameParams{ID: t.s.ID, Name: strings.Join(args[1:], " "), By: os.Getenv("KERO_PANE")}, nil)
+		return c.Call("rename", proto.RenameParams{ID: t.s.ID, Name: strings.Join(args[1:], " "), By: os.Getenv("LYS_PANE")}, nil)
 
 	case "focus":
 		if len(args) < 1 {
@@ -1019,10 +1019,10 @@ func current() string {
 	if onHost != "" {
 		return ""
 	}
-	if p := os.Getenv("KERO_PANE"); p != "" {
+	if p := os.Getenv("LYS_PANE"); p != "" {
 		return p
 	}
-	return os.Getenv("KERO_SESSION")
+	return os.Getenv("LYS_SESSION")
 }
 
 func findOrCurrent(st proto.State, pos []string) (target, error) {

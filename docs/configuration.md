@@ -11,7 +11,7 @@ Kero keeps its settings in one plain-text file. The Settings window (<kbd>⌘</k
 
 Kero reads, in order of preference:
 
-1. `$KERO_CONFIG`
+1. `$LYS_CONFIG`
 2. `$XDG_CONFIG_HOME/kero/config`
 3. `~/.config/kero/config`
 

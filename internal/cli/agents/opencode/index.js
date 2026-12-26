@@ -5,7 +5,7 @@
 // (tui.js) told Kero.
 import { execFile } from "node:child_process"
 
-const KERO = __KERO__
+const KERO = __LYS__
 
 // lookup asks Kero what to tell a session's agent; wait gives its pane a
 // moment to tell Kero the session, as when the session was just made.

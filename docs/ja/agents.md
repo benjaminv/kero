@@ -48,7 +48,7 @@ kero skill remove    # スキルとフックをアンインストール
 - **Codex** は新しいフックの承認を求めます: `/hooks` で Kero のフックを承認してください。
 - **OpenCode** は、バックグラウンドサービスの起動時にプラグインを読み込みます: 作業中のセッションがないときに、一度 `opencode service restart` を実行してください。
 
-OpenCode はエージェントのコマンドをペインではなくバックグラウンドサービスで実行するので、`KERO_SESSION` と `KERO_PANE` がありません。代わりに Kero がエージェントにペインを伝え、エージェントはそれを対象として指定します。同じ理由で、OpenCode のエージェントからの `kero report` はそのペインに届きません。
+OpenCode はエージェントのコマンドをペインではなくバックグラウンドサービスで実行するので、`LYS_SESSION` と `LYS_PANE` がありません。代わりに Kero がエージェントにペインを伝え、エージェントはそれを対象として指定します。同じ理由で、OpenCode のエージェントからの `kero report` はそのペインに届きません。
 
 Kero の外では、フックは何もしません。
 
@@ -96,7 +96,7 @@ kero report done "Deployed to staging"
 
 | 変数           | 値                             |
 | -------------- | ------------------------------ |
-| `KERO_SESSION` | ペインのセッションの ID        |
-| `KERO_PANE`    | ペインの ID                    |
+| `LYS_SESSION` | ペインのセッションの ID        |
+| `LYS_PANE`    | ペインの ID                    |
 
-スクリプトが Kero の中で動いているかどうかは、`$KERO_PANE` で確認できます。
+スクリプトが Kero の中で動いているかどうかは、`$LYS_PANE` で確認できます。

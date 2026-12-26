@@ -40,7 +40,7 @@ func TestStopDaemonSaysWhenNobodySaysHello(t *testing.T) {
 			}()
 		}
 	}()
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	err = StopDaemon()
 	if err == nil {
 		t.Fatal("a daemon that did not say hello was stopped")
@@ -90,7 +90,7 @@ func TestStopDaemonWaitsForAShutdownThatSaysNothing(t *testing.T) {
 			}
 		}
 	}()
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	if err := StopDaemon(); err != nil {
 		t.Fatalf("a stop that kept answering without a hello read as failed: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestStopDaemonSaysAKerodThatCannotBeAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0o700) })
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("LYS_SOCKET", sock)
 	err = StopDaemon()
 	if err == nil {
 		t.Fatal("a kerod that could not be asked was stopped")

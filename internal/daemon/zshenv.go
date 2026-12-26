@@ -47,7 +47,7 @@ func writeZshenv(dir, bin string) error {
 // redraw=1), its input (B), its next lines (P) and the output of what it
 // runs (C). A prompt that marks itself, as Powerlevel10k's does when asked,
 // is left alone.
-const zshIntegration = `if [[ -n $KERO_ZDOTDIR ]]; then ZDOTDIR=$KERO_ZDOTDIR; else unset ZDOTDIR; fi
+const zshIntegration = `if [[ -n $LYS_ZDOTDIR ]]; then ZDOTDIR=$LYS_ZDOTDIR; else unset ZDOTDIR; fi
 [[ -r ${ZDOTDIR:-$HOME}/.zshenv ]] && builtin source ${ZDOTDIR:-$HOME}/.zshenv
 [[ -o interactive ]] || return 0
 typeset -gi __p9k_force_term_shell_integration=1

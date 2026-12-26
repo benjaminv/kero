@@ -456,7 +456,7 @@ func TestHostColorIsSaved(t *testing.T) {
 }
 
 // Dark, a remote group's tag and a remote pane's header in its host's
-// color ($KERO_SHOTS).
+// color ($LYS_SHOTS).
 func TestSidebarFlatDarkShot(t *testing.T) {
 	a := testApp(t)
 	a.mergeState(a.local(), a.st)

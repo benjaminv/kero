@@ -636,7 +636,7 @@ func Name() string {
 // %AppData%\lys on Windows), of Name. The app, the daemon and the CLI of
 // a build share it.
 func Dir() string {
-	if d := os.Getenv("KERO_HOME"); d != "" {
+	if d := os.Getenv("LYS_HOME"); d != "" {
 		return d
 	}
 	base, err := os.UserConfigDir()
@@ -646,10 +646,10 @@ func Dir() string {
 	return filepath.Join(base, Name())
 }
 
-// SocketPath returns the daemon's socket: $KERO_SOCKET, else kerod.sock in
+// SocketPath returns the daemon's socket: $LYS_SOCKET, else kerod.sock in
 // Dir.
 func SocketPath() string {
-	if s := os.Getenv("KERO_SOCKET"); s != "" {
+	if s := os.Getenv("LYS_SOCKET"); s != "" {
 		return s
 	}
 	p := filepath.Join(Dir(), "kerod.sock")

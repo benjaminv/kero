@@ -34,7 +34,7 @@
   build stops with a message that says so, rather than installing a
   server whose sessions fail to start. Thanks @joei4cm
 - Streaming sessions allocate less memory in the app and in kerod, and
-  `KERO_HEAP_PROFILE=1` writes heap profiles to the temporary directory,
+  `LYS_HEAP_PROFILE=1` writes heap profiles to the temporary directory,
   at exit and on `kill -USR1`, for reports of high memory use.
   Thanks @joei4cm
 
@@ -89,7 +89,7 @@
   buttons where the desktop's title bars have none: under tiling
   compositors such as Hyprland and Sway, where the button layout
   (`gtk-decoration-layout`) is empty, as on i3, and under KWin on
-  Wayland, whose title bar has its own. `KERO_WINDOW_CONTROLS=1` or `0`
+  Wayland, whose title bar has its own. `LYS_WINDOW_CONTROLS=1` or `0`
   shows or hides them anyway.
 - `kerod.log` says why a restored pane came back as a shell rather than
   its agent (no agent session recorded, an agent that can't resume, an
@@ -538,7 +538,7 @@
   to install it on a host that has no Kero, and to update it to the app's
   version, signed as the app's updates are. Windows hosts are reached
   over OpenSSH, whose shell may be cmd or PowerShell.
-- `kero -H <host>` and `$KERO_HOST` run commands on a host's sessions; `kero
+- `kero -H <host>` and `$LYS_HOST` run commands on a host's sessions; `kero
   hosts` adds, checks and installs hosts; `kero clients` lists who is
   connected to kerod; `kero daemon install-service` runs kerod as a
   systemd user service, a launchd agent or a Task Scheduler task, and

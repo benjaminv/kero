@@ -15,7 +15,7 @@ func TestSkillLinks(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	adopt := adoptCopies
 	adoptCopies = func() bool { return true }
@@ -108,7 +108,7 @@ func TestSkillLinks(t *testing.T) {
 func TestOMPHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("PI_CONFIG_DIR", filepath.Join(home, "omp"))
 	ts := filepath.Join(home, "omp", "agent", "extensions", "kero.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
@@ -141,7 +141,7 @@ func TestOMPHook(t *testing.T) {
 func TestCodeBuddyHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("CODEBUDDY_CONFIG_DIR", filepath.Join(home, ".codebuddy"))
 	settings := filepath.Join(home, ".codebuddy", "settings.json")
 	os.MkdirAll(filepath.Dir(settings), 0o755)
@@ -183,7 +183,7 @@ func TestCodeBuddyHook(t *testing.T) {
 func TestPiGHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("PIG_HOME", filepath.Join(home, "pig"))
 	ts := filepath.Join(home, "pig", "agent", "extensions", "kero.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
@@ -222,7 +222,7 @@ func TestPiGHook(t *testing.T) {
 func TestSkillUnknownAgent(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	err := skillCmd([]string{"setup", "--agent", "claud"})
 	if err == nil {
