@@ -19,16 +19,17 @@ const (
 )
 
 // keepAwake holds the computer awake, or lets it sleep, as the mode and
-// this machine's sessions ask, and its display on while it holds, if Keep
-// display on asks: a session of another host's working keeps that
-// machine busy, not this one.
+// this machine's sessions and tmux windows ask, and its display on while
+// it holds, if Keep display on asks: a session of another host's working
+// keeps that machine busy, not this one.
 func (a *App) keepAwake() {
 	hold := false
 	switch a.set.KeepAwake {
 	case awakeOn:
 		hold = true
 	case awakeAgents:
-		hold = anyWorking(a.st.Sessions, func(id string) bool { return !a.hostOf(id).remote() })
+		hold = anyWorking(a.st.Sessions, func(id string) bool { return !a.hostOf(id).remote() }) ||
+			anyTmuxWorking(a.local().tmux)
 	}
 	a.awake.hold(hold, a.set.KeepDisplayOn)
 }
@@ -47,6 +48,16 @@ func anyWorking(sessions []proto.Session, local func(id string) bool) bool {
 			if s.Panes[j].Status == proto.Working {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// anyTmuxWorking tells whether an agent in one of the tmux windows works.
+func anyTmuxWorking(ws []proto.TmuxWindow) bool {
+	for _, w := range ws {
+		if w.Status == proto.Working {
+			return true
 		}
 	}
 	return false

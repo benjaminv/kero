@@ -87,3 +87,15 @@ func TestAwakeTrayDisplay(t *testing.T) {
 		t.Errorf("with agents and the display on: disabled %v, checked %v", it.Disabled, it.Checked)
 	}
 }
+
+// An agent working in a tmux window keeps this machine awake too.
+func TestAnyTmuxWorking(t *testing.T) {
+	ws := []proto.TmuxWindow{{Pane: "%1", Status: proto.Idle}, {Pane: "%2"}}
+	if anyTmuxWorking(ws) {
+		t.Error("idle windows hold the computer awake")
+	}
+	ws[1].Status = proto.Working
+	if !anyTmuxWorking(ws) {
+		t.Error("a working window does not hold the computer awake")
+	}
+}
