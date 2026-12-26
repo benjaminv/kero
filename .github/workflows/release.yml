@@ -1,8 +1,8 @@
 name: Release
 
 on:
-  push:
-    tags: ["lys2-v*"]
+  # Not on a tag push yet: the repository has no signing or updater keys,
+  # so releases are built on a Mac. Add push: tags: ["lys2-v*"] with them.
   # Run by hand, it releases mygo.json's version from the branch it runs
   # on, in a new draft: the draft of the version, if there is one, and its
   # tag go, so the release is of this commit. A published release stays.
