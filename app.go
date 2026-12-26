@@ -141,6 +141,9 @@ type App struct {
 	active   bool
 	focused  bool
 	statuses map[string]proto.Status // as last seen, for notifications
+	// The same for tmux windows, by tmuxKey, and those finished unseen.
+	tmuxStatuses map[string]proto.Status
+	tmuxUnread   map[string]bool
 	// idleTime tells how long the user has not used the machine's keyboard
 	// or mouse (mygo.Power.IdleTime), 0 when the system does not tell; nil
 	// in tests.
@@ -424,8 +427,9 @@ func (a *App) notify(first bool) {
 	for i := range a.st.Sessions {
 		s := &a.st.Sessions[i]
 		// A host the app lost shows its sessions as they were: what they
-		// say is old news, which tells nothing.
-		if h := a.hostOf(s.ID); h.remote() && h.conn != connReady {
+		// say is old news, which tells nothing. One showing a tmux window
+		// tells of tmux's screen, not of the agent: the window tells that.
+		if h := a.hostOf(s.ID); h.remote() && h.conn != connReady || a.tmuxHidden(h, s) {
 			continue
 		}
 		prev, seen := a.statuses[s.ID]
@@ -471,6 +475,8 @@ func (a *App) notify(first bool) {
 			delete(a.statuses, id)
 		}
 	}
+	tw, tu := a.notifyTmux(first)
+	waiting, unread = waiting+tw, unread+tu
 	switch a.set.DockBadge {
 	case settings.DockBadgeWaitingUnread:
 		// What finished while the user was away counts as what needs them.
@@ -549,11 +555,22 @@ func (a *App) hostGroups(h *host) []group {
 		}
 		known[p.ID] = true
 		g := group{host: h, project: p}
+		viewers := 0
 		for i := range a.st.Sessions {
+			if a.st.Sessions[i].Project != p.ID {
+				continue
+			}
 			// Sessions that show tmux windows are listed under the tmux groups instead.
-			if a.st.Sessions[i].Project == p.ID && !a.tmuxHidden(h, &a.st.Sessions[i]) {
+			if a.tmuxHidden(h, &a.st.Sessions[i]) {
+				viewers++
+			} else {
 				g.sessions = append(g.sessions, &a.st.Sessions[i])
 			}
+		}
+		// A project holding only those, as kerod makes for a tmux window
+		// on a host without one, is no empty project of the user's.
+		if len(g.sessions) == 0 && viewers > 0 {
+			continue
 		}
 		gs = append(gs, g)
 	}
@@ -621,6 +638,10 @@ func (a *App) watching(id string) bool {
 // reportView tells each host's kerod which of its sessions the user looks
 // at, which it then never marks unread.
 func (a *App) reportView() {
+	// The Dock's badge counts them.
+	if a.readTmux() {
+		a.notify(false)
+	}
 	shown := a.selectedHost()
 	for _, h := range a.hosts {
 		if h.cl == nil {

@@ -271,10 +271,11 @@ func (a *App) tmuxGroupBody(c *ui.Context, pal *palette, h *host, ws []proto.Tmu
 			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
 		}
 	})
+	// Folded, the session hides all its windows, the one shown too.
+	if collapsed {
+		return
+	}
 	for _, w := range ws {
-		if collapsed && w.Pane != shown {
-			continue
-		}
 		a.tmuxRow(c, pal, h, w, w.Pane == shown)
 	}
 }
@@ -421,7 +422,7 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 		status := func() {
 			ui.Box(c.Key("trailing")).Size(20, 20).Shrink(0).Center().Children(func() {
 				if w.Status != "" {
-					statusIcon(c, pal, w.Status, false, 15)
+					statusIcon(c, pal, w.Status, a.tmuxUnread[tmuxKey(h, w)], 15)
 				}
 			})
 		}
@@ -450,7 +451,7 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	if cl == nil {
 		return
 	}
-	p := proto.TmuxShowParams{Session: w.Session, Index: w.Index, Pane: w.Pane, Name: tmuxName(w), Dir: w.Dir}
+	p := proto.TmuxShowParams{Session: w.Session, Index: w.Index, Pane: w.Pane, Name: tmuxName(w), Dir: w.Dir, Bar: tmuxBar(h)}
 	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
 		p.Viewer, p.Project = s.ID, s.Project
 	}

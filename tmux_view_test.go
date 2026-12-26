@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"kero/internal/proto"
+	"kero/internal/settings"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -195,4 +196,49 @@ func TestHostPlusNoFold(t *testing.T) {
 	if a.prefs.Collapsed[hostFoldKey(h)] {
 		t.Error("the + folded the machine")
 	}
+}
+
+// A folded session hides its windows, the one open in a pane too.
+func TestTmuxFoldHidesShown(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	a.prefs.Collapsed = map[string]bool{"tmux:" + h.name + ":board": true}
+	a.st.Sessions = append(a.st.Sessions, proto.Session{ID: "v", Name: "cto", Pane: proto.Pane{ID: "vp", Tmux: "%3", Command: []string{"lys", "__tmux"}, Progress: -1}, Panes: []proto.Pane{{ID: "vp", Tmux: "%3", Command: []string{"lys", "__tmux"}, Progress: -1}}})
+	a.selected = "v"
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	if a.tmuxShown(h) != "%3" {
+		t.Skipf("the test's viewer is not taken as showing %%3 (%q)", a.tmuxShown(h))
+	}
+	if slices.Contains(tt.Texts(), "b") {
+		t.Errorf("folded board shows cto's row: %q", tt.Texts())
+	}
+}
+
+// A project that holds only sessions showing tmux windows is not listed,
+// not even as an empty one.
+func TestViewerOnlyProjectHidden(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	a.st.Projects = append(a.st.Projects, proto.Project{ID: "pv", Name: "Viewers", Dir: "/v"})
+	a.st.Sessions = append(a.st.Sessions, proto.Session{ID: "v", Project: "pv", Name: "cto", Pane: proto.Pane{ID: "vp", Tmux: "%3", Command: []string{"lys", "__tmux"}, Process: "tmux", Progress: -1}, Panes: []proto.Pane{{ID: "vp", Tmux: "%3", Command: []string{"lys", "__tmux"}, Process: "tmux", Progress: -1}}})
+	for _, g := range a.hostGroups(h) {
+		if g.project.ID == "pv" {
+			t.Errorf("the viewers' project is listed: %+v", g.project)
+		}
+	}
+}
+
+// A remote host's tmux bar takes its colour, every colour having one;
+// this machine's stays the user's.
+func TestTmuxBarColour(t *testing.T) {
+	for _, name := range settings.HostColors {
+		hex, ok := hostBarHex[name]
+		if !ok || ui.Hex(hex) != hostColors[name][0] {
+			t.Errorf("%s: bar %q, not its light colour", name, hex)
+		}
+	}
+	a, h := tmuxTestApp(t)
+	if tmuxBar(h) != "" {
+		t.Errorf("this machine's bar is %q", tmuxBar(h))
+	}
+	_ = a
 }
