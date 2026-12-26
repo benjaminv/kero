@@ -79,8 +79,6 @@ func (d *Daemon) forwardLoop() {
 			for _, cancel := range runs {
 				cancel()
 			}
-			// Each ssh's own exit takes its pid off the file, which goes
-			// with the last.
 			return
 		case <-t.C:
 		}
@@ -182,14 +180,33 @@ func portTaken(port int) bool {
 // its port.
 var forwardPIDs = struct {
 	sync.Mutex
-	m map[int]bool
+	m       map[int]bool
+	stopped bool
 }{m: map[int]bool{}}
+
+// stopForwards ends every forward's ssh as kerod exits, before the
+// process can end without its goroutines, and clears the file.
+func stopForwards() {
+	forwardPIDs.Lock()
+	defer forwardPIDs.Unlock()
+	forwardPIDs.stopped = true
+	for pid := range forwardPIDs.m {
+		killForward(pid)
+	}
+	os.Remove(forwardPIDFile())
+}
 
 func forwardPIDFile() string { return filepath.Join(proto.Dir(), "forwards.pid") }
 
 func noteForwardPID(pid int, on bool) {
 	forwardPIDs.Lock()
 	defer forwardPIDs.Unlock()
+	if forwardPIDs.stopped {
+		if on {
+			killForward(pid)
+		}
+		return
+	}
 	if on {
 		forwardPIDs.m[pid] = true
 	} else {

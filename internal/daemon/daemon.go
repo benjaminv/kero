@@ -257,6 +257,7 @@ func Run(opts Options) error {
 	<-d.quit
 	ln.Close()
 	d.net.close()
+	stopForwards()
 	// Do not defer this: a panic or forced exit must leave the marker behind.
 	if err := os.Remove(runMarker); err != nil && !os.IsNotExist(err) {
 		lg.Printf("clearing daemon run marker: %v", err)
