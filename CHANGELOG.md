@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0-alpha.5
+
+- An agent in a tmux window notifies when it finishes, needs you or fails,
+  shows unread until you look at it, and counts in the Dock badge, as
+  Lys sessions do.
+- Inside Lys, a remote machine's tmux status bar takes the machine's colour.
+- Folding a tmux session hides all its windows, the one open too.
+- A project that only held tmux windows' views no longer shows as empty.
+
 ## 2.0.0-alpha.4
 
 - Drag a tmux window's row to reorder it, or onto another session to move

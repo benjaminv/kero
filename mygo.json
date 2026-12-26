@@ -1,7 +1,7 @@
 {
   "name": "Lys Beta",
   "identifier": "sh.lys.v2",
-  "version": "2.0.0-alpha.4",
+  "version": "2.0.0-alpha.5",
   "copyright": "Copyright © 2026 Benjamin Hu. Lys is a modified version of Kero (https://github.com/egoist/kero) by EGOIST, MIT licence.",
   "publisher": "Benjamin Hu",
   "out": "build",
