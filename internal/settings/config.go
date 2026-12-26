@@ -23,8 +23,8 @@ import (
 // Settings window edits it in place, keeping its comments and order.
 
 // ConfigPath returns the configuration file: $LYS_CONFIG, else
-// $XDG_CONFIG_HOME/kero/config, else ~/.config/kero/config; kero-dev in
-// place of kero for a development build (proto.Name).
+// $XDG_CONFIG_HOME/lys/config, else ~/.config/lys/config; lys-dev in
+// place of lys for a development build (proto.Name).
 func ConfigPath() string {
 	if p := os.Getenv("LYS_CONFIG"); p != "" {
 		return p
