@@ -11,8 +11,8 @@ import (
 	"kero/internal/proto"
 )
 
-// label is the agent's: sh.kero.kerod, after the app's identifier.
-func label() string { return "sh.kero." + Name() }
+// label is the agent's: sh.lys.lysd, never Kero's sh.kero.kerod.
+func label() string { return "sh." + proto.Command + "." + Name() }
 
 func file() string {
 	home, _ := os.UserHomeDir()
@@ -26,7 +26,7 @@ func domain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 func plist(exe string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Kero's daemon, which runs the sessions: written by kero daemon install-service. -->
+<!-- Lys's daemon, which runs the sessions: written by lys daemon install-service. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>

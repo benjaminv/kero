@@ -17,11 +17,12 @@ import (
 )
 
 // ErrUnsupported: the system runs no services of a user's that Kero knows.
-var ErrUnsupported = errors.New("kero runs kerod as a service with systemd (Linux), launchd (macOS) or Task Scheduler (Windows)")
+var ErrUnsupported = errors.New("lys runs its server as a service with systemd (Linux), launchd (macOS) or Task Scheduler (Windows)")
 
-// Name is the service's name: kerod, or kerod-dev for a development
-// build (proto.Name), whose kerod is of its own.
-func Name() string { return strings.Replace(proto.Name(), "kero", "kerod", 1) }
+// Name is the service's name: lysd, or lysd-dev for a development build
+// (proto.Name), whose daemon is of its own. Never Kero's kerod, which may
+// run beside it.
+func Name() string { return strings.Replace(proto.Name(), proto.Command, proto.Command+"d", 1) }
 
 // Status is how the service stands.
 type Status struct {

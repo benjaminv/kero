@@ -26,7 +26,7 @@ import (
 // logged on, as launchd's agent does on macOS. conhost --headless runs it
 // without a window, which kero.exe, a console program, would have.
 
-func task() string { return `\Kero\` + Name() }
+func task() string { return `\` + proto.AppName + `\` + Name() }
 
 // file is the task as Install registered it, which tells it is installed
 // without asking Task Scheduler.
@@ -42,7 +42,7 @@ func definition(exe, account string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Kero's daemon, which runs the sessions: written by kero daemon install-service.</Description>
+    <Description>Lys's daemon, which runs the sessions: written by lys daemon install-service.</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>

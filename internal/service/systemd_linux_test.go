@@ -170,3 +170,17 @@ func TestUninstallSaysAUnitItCannotRead(t *testing.T) {
 		t.Errorf("the unit = %q (%v): it was taken away, or never looked at", b, err)
 	}
 }
+
+// systemd's unit is lysd.service, which says it is Lys's.
+func TestUnitIsLys(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if got := filepath.Base(file()); got != Name()+".service" || !strings.HasPrefix(got, "lysd") {
+		t.Errorf("the unit's file is %q", got)
+	}
+	u := unit("/home/me/.local/lib/lys/lys")
+	for _, want := range []string{"Description=Lys sessions (lysd)", "Documentation=https://github.com/benjaminv/lys", "LYS_SERVICE=1"} {
+		if !strings.Contains(u, want) {
+			t.Errorf("no %s in:\n%s", want, u)
+		}
+	}
+}

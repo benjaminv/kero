@@ -22,10 +22,10 @@ func file() string {
 // unit is the unit that runs exe's kerod. It starts kerod again whenever
 // it ends, as after the restart an update asks for (host.restart).
 func unit(exe string) string {
-	return fmt.Sprintf(`# Kero's daemon, which runs the sessions: written by kero daemon install-service.
+	return fmt.Sprintf(`# Lys's daemon, which runs the sessions: written by lys daemon install-service.
 [Unit]
-Description=Kero sessions (kerod)
-Documentation=https://github.com/egoist/kero/blob/main/docs/remote.md
+Description=Lys sessions (lysd)
+Documentation=https://github.com/benjaminv/lys
 
 [Service]
 Type=simple
