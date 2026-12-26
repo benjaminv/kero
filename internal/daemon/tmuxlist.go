@@ -118,7 +118,8 @@ func tmuxStatus(mark, agent, title, screen string, seen bool) proto.Status {
 // dropStaleLinked deletes the sessions Lys linked to show a window
 // (name-lys-ab12) that no client shows: left by a client that died before
 // kerod saw it, or brought back by tmux-resurrect after a restart, without
-// a client. One made in the last minute may wait for its client yet.
+// a client. One made in the last minute may wait for its client yet; one
+// alone in its group, its original gone, holds the windows, and stays.
 func dropStaleLinked() {
 	bin := tmuxBinary(0, nil)
 	if bin == "" {
@@ -126,7 +127,7 @@ func dropStaleLinked() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}")...).Output()
+	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}\t#{session_group_size}")...).Output()
 	if err != nil {
 		return
 	}
@@ -140,7 +141,8 @@ func staleLinked(out string, now time.Time) []string {
 	var names []string
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		f := strings.Split(line, "\t")
-		if len(f) != 3 || f[1] != "0" || !isLysLinked(f[0]) {
+		// Killing the last of a group would kill its windows.
+		if len(f) != 4 || f[1] != "0" || !isLysLinked(f[0]) || f[3] == "" || f[3] == "0" || f[3] == "1" {
 			continue
 		}
 		if created, err := strconv.ParseInt(f[2], 10, 64); err == nil && now.Sub(time.Unix(created, 0)) > time.Minute {
