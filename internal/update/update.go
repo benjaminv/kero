@@ -1,4 +1,4 @@
-// Package update updates the server build of Kero (cmd/kero-server) in
+// Package update updates the server build of Kero (cmd/lys-server) in
 // place: it downloads the archive of a version from Kero's releases,
 // checks it against the key the app's own updates are signed with, and
 // puts it where the running one is, which a restart of kerod then runs.
@@ -35,8 +35,8 @@ import (
 // private key signs the app's updates and the server build's archives.
 const PublicKey = "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ="
 
-// Repo is the GitHub repository of Kero's releases.
-const Repo = "egoist/kero"
+// Repo is the GitHub repository of Lys's releases.
+const Repo = "benjaminv/lys"
 
 // maxArchive bounds an archive's download.
 const maxArchive = 256 << 20
@@ -49,7 +49,7 @@ func Asset(version, goos, goarch string) string {
 	if goos == "windows" {
 		ext = ".zip"
 	}
-	return fmt.Sprintf("kero-server-%s-%s-%s%s", version, goos, goarch, ext)
+	return fmt.Sprintf("%s-server-%s-%s-%s%s", proto.Command, version, goos, goarch, ext)
 }
 
 // Platforms are those the server build is made for.
@@ -130,7 +130,7 @@ func Latest(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if r.Tag == "" {
-		return "", errors.New("no release of Kero is published")
+		return "", errors.New("no release of Lys is published")
 	}
 	return strings.TrimPrefix(r.Tag, "v"), nil
 }
@@ -139,7 +139,7 @@ func Latest(ctx context.Context) (string, error) {
 // itself: install-server.sh's, in ~/.local/lib/kero, which the archives
 // carry. A directory without it is never replaced, as one the user put
 // kero in by hand may hold other files.
-const Marker = ".kero-server"
+const Marker = "." + proto.Command + "-server"
 
 // Managed reports whether dir is an install of the server build that
 // updates itself.
@@ -241,7 +241,7 @@ func comparePre(a, b string) int {
 // other version, platform or file signed with the key.
 func message(archive []byte, version, goos, goarch string) []byte {
 	sum := sha256.Sum256(archive)
-	return []byte("kero-server " + version + " " + goos + "/" + goarch + " " + hex.EncodeToString(sum[:]))
+	return []byte(proto.Command + "-server " + version + " " + goos + "/" + goarch + " " + hex.EncodeToString(sum[:]))
 }
 
 // Verify checks an archive of a version for a platform against its
@@ -253,7 +253,7 @@ func Verify(archive []byte, version, goos, goarch, sig string) error {
 	}
 	s, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
 	if err != nil || !ed25519.Verify(ed25519.PublicKey(key), message(archive, version, goos, goarch), s) {
-		return errors.New("update: the archive's signature is not Kero's for this version")
+		return errors.New("update: the archive's signature is not Lys's for this version")
 	}
 	return nil
 }
@@ -275,10 +275,10 @@ func Sign(archive []byte, version, goos, goarch, privateKey string) (string, err
 func Install(ctx context.Context, version, dir, current string, downgrade bool) error {
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 	if !slices.Contains(Platforms, platform) {
-		return fmt.Errorf("the server build of Kero is not made for %s", platform)
+		return fmt.Errorf("the server build of Lys is not made for %s", platform)
 	}
 	if !Managed(dir) {
-		return fmt.Errorf("Kero in %s was not installed with Kero's install script: update it as you installed it", dir)
+		return fmt.Errorf("Lys in %s was not installed with Lys's install script: update it as you installed it", dir)
 	}
 	version = strings.TrimPrefix(version, "v")
 	if version == "" {
@@ -289,24 +289,24 @@ func Install(ctx context.Context, version, dir, current string, downgrade bool) 
 		version = v
 	}
 	if !ValidVersion(version) {
-		return fmt.Errorf("%q is not a version of Kero", version)
+		return fmt.Errorf("%q is not a version of Lys", version)
 	}
 	if current != "" && ValidVersion(current) {
 		switch c := Compare(version, current); {
 		case c == 0:
 			return nil
 		case c < 0 && !downgrade:
-			return fmt.Errorf("Kero %s is installed, newer than %s: update the app instead", current, version)
+			return fmt.Errorf("Lys %s is installed, newer than %s: update the app instead", current, version)
 		}
 	}
 	name := Asset(version, runtime.GOOS, runtime.GOARCH)
 	archive, err := get(ctx, URL(version, name), maxArchive)
 	if err != nil {
-		return fmt.Errorf("downloading Kero %s: %w", version, err)
+		return fmt.Errorf("downloading Lys %s: %w", version, err)
 	}
 	sig, err := get(ctx, URL(version, name+".sig"), 4096)
 	if err != nil {
-		return fmt.Errorf("downloading the signature of Kero %s: %w", version, err)
+		return fmt.Errorf("downloading the signature of Lys %s: %w", version, err)
 	}
 	if err := Verify(archive, version, runtime.GOOS, runtime.GOARCH, string(sig)); err != nil {
 		return err
@@ -330,7 +330,7 @@ func Replace(archive []byte, dir string) error {
 	}
 	if st, err := os.Stat(filepath.Join(staging, exe(runtime.GOOS))); err != nil || runtime.GOOS != "windows" && st.Mode()&0o111 == 0 || !Managed(staging) {
 		os.RemoveAll(staging)
-		return errors.New("update: the archive is not the server build of Kero")
+		return errors.New("update: the archive is not the server build of Lys")
 	}
 	if runtime.GOOS == "windows" {
 		return replaceFiles(staging, dir)
@@ -348,8 +348,8 @@ func Replace(archive []byte, dir string) error {
 }
 
 // oldSuffix ends the files a Windows update moved aside, as
-// kero.exe.<stamp>.kero-old: its own, which no file of the user's ends with.
-const oldSuffix = ".kero-old"
+// lys.exe.<stamp>.lys-old: its own, which no file of the user's ends with.
+const oldSuffix = "." + proto.Command + "-old"
 
 // replaceFiles puts staging's files in place of dir's, one by one, as
 // Windows takes it: the files kerod runs, kero.exe and its library, and

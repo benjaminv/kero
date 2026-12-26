@@ -169,7 +169,7 @@ jobs:
           for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
             ext=tar.gz
             case "$p" in windows-*) ext=zip ;; esac
-            a="kero-server-$version-$p.$ext"
+            a="lys-server-$version-$p.$ext"
             want="$want $a $a.sig $a.sha256"
           done
           for w in $want; do

@@ -1,5 +1,5 @@
 // Package build tells what build of Kero runs: its version, and whether
-// it is the server build (cmd/kero-server), which runs kerod and the CLI
+// it is the server build (cmd/lys-server), which runs kerod and the CLI
 // alone, with no app, and updates itself.
 package build
 

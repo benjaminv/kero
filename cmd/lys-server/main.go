@@ -6,7 +6,7 @@
 //
 // Its version comes with the build:
 //
-//	go build -ldflags "-X main.version=2.1.0 -X github.com/egoist/mygo.production=1" -o kero ./cmd/kero-server
+//	go build -ldflags "-X main.version=2.1.0 -X github.com/egoist/mygo.production=1" -o lys ./cmd/lys-server
 package main
 
 import (
