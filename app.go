@@ -42,9 +42,9 @@ const (
 // prefs are what the app remembers between runs; the sessions themselves
 // are kerod's.
 type prefs struct {
-	Selected      string          `json:"selected,omitempty"`
+	Selected string `json:"selected,omitempty"`
 	// SSHHosts: the hosts of ~/.ssh/config were added once (sshhosts.go).
-	SSHHosts bool `json:"sshHosts,omitempty"`
+	SSHHosts      bool            `json:"sshHosts,omitempty"`
 	SidebarWidth  float32         `json:"sidebarWidth,omitempty"`
 	SidebarHidden bool            `json:"sidebarHidden,omitempty"`
 	Collapsed     map[string]bool `json:"collapsed,omitempty"`
