@@ -337,6 +337,7 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 			if len(a.st.Sessions) == 0 && local.conn == connReady && len(a.hosts) == 1 {
 				ui.Text(c, locales.SidebarNoSessions()).FontSize(12.5).TextColor(pal.textFaint).Padding(8, 10)
 			}
+			a.tmuxGroups(c, pal, local, &gi, &n)
 		}
 		// Then each host's, flat, tagged with its name: a host has a row
 		// of its own only while it needs one (hostNeedsRow).
@@ -355,6 +356,7 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 				a.groupView(c, pal, g, gi, at, &n)
 				gi++
 			}
+			a.tmuxGroups(c, pal, h, &gi, &n)
 		}
 		if a.set.SessionHistory {
 			a.endedSections(c, pal)

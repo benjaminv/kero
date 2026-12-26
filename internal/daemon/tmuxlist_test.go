@@ -66,3 +66,13 @@ func TestShellQuoteLeadingEquals(t *testing.T) {
 		t.Errorf("shellQuote(a=b) = %s", got)
 	}
 }
+
+func TestTmuxReattach(t *testing.T) {
+	got := tmuxReattach("/new/lys", []string{"/old/lys", "__tmux", "work", "3"})
+	if len(got) != 4 || got[0] != "/new/lys" || got[3] != "3" {
+		t.Errorf("tmuxReattach = %q", got)
+	}
+	if tmuxReattach("/new/lys", []string{"npm", "run", "dev"}) != nil {
+		t.Error("tmuxReattach reruns another command")
+	}
+}

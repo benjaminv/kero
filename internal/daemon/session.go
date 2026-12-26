@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -91,6 +92,7 @@ type pane struct {
 	tmux       tmuxView
 	tmuxAsked  time.Time
 	tmuxAsking bool
+	tmuxKept   string // the linked session whose deletion was set (tmux.go)
 }
 
 // headless connects the daemon's emulator to the program: it reads
@@ -401,7 +403,7 @@ func (s *pane) tick(now time.Time) bool {
 			proc, agent, runtime = nameProc(m)
 		}
 	}
-	tmuxDir := ""
+	tmuxDir, tmuxPane := "", ""
 	if proc == "tmux" {
 		// A tmux client: the program is the one in the tmux pane it shows.
 		s.followTmux(member, now)
@@ -411,7 +413,14 @@ func (s *pane) tick(now time.Time) bool {
 				proc, agent, runtime = nameProc(v.member)
 			}
 			tmuxDir = v.dir
+			if slices.Equal(v.socket, hostTmux()) {
+				tmuxPane = v.pane
+			}
 		}
+	}
+	if tmuxPane != s.info.Tmux {
+		s.info.Tmux = tmuxPane
+		changed = true
 	}
 	if proc == "" && s.info.Process != "" {
 		// The program ended: its live reports go with it, and an agent's

@@ -187,7 +187,7 @@ ambiguous one), 4 kerod unreachable.
 // Commands lists the subcommands, which main sends here.
 var Commands = []string{"ls", "list", "new", "split", "send", "key", "prompt", "read", "capture", "wait", "events", "status", "diff",
 	"history", "resume", "rename", "focus", "close", "kill", "restart", "notify", "report", "projects", "skill", "hook", "daemon", "do", "actions", "config",
-	"browser", "hosts", "clients", "__bridge", "-H", "--host", "help", "--help", "-h", "version", "--version"}
+	"browser", "hosts", "clients", "__bridge", "__tmux", "-H", "--host", "help", "--help", "-h", "version", "--version"}
 
 // IsCommand reports whether an argument starts a command of the CLI, as
 // main tells them from the app's.
@@ -314,6 +314,8 @@ func run(args []string, host string) error {
 	switch cmd {
 	case "__bridge":
 		return bridge(args)
+	case "__tmux":
+		return tmuxAttach(args)
 	case "hosts":
 		return hostsCmd(args)
 	case "help", "--help", "-h":

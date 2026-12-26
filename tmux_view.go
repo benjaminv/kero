@@ -1,0 +1,191 @@
+package main
+
+import (
+	"strings"
+	"time"
+	"unicode"
+
+	"kero/internal/proto"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// The sidebar lists a host's tmux windows under its projects, a group a
+// tmux session: they outlive kerod, and a click shows one in a session
+// (kerod's tmux.show), which changes window as other rows are clicked.
+
+// tmuxGroups shows the host's tmux sessions and their windows.
+func (a *App) tmuxGroups(c *ui.Context, pal *palette, h *host, gi, n *int) {
+	shown := a.tmuxShown(h)
+	for i := 0; i < len(h.tmux); {
+		j := i
+		for j < len(h.tmux) && h.tmux[j].Session == h.tmux[i].Session {
+			j++
+		}
+		a.tmuxGroup(c, pal, h, h.tmux[i:j], shown, *gi)
+		*gi++
+		i = j
+	}
+}
+
+// tmuxShown returns the tmux pane the selected session shows, if it is
+// the host's.
+func (a *App) tmuxShown(h *host) string {
+	s := a.session(a.selected)
+	if s == nil || a.hostOf(s.ID) != h {
+		return ""
+	}
+	if p := s.FocusPane(); p != nil {
+		return p.Tmux
+	}
+	return ""
+}
+
+func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWindow, shown string, gi int) {
+	session := ws[0].Session
+	key := "tmux:" + h.name + ":" + session
+	collapsed := a.prefs.Collapsed[key]
+	top := float32(18)
+	if gi == 0 {
+		top = 2
+	}
+	inset := float32(rowInset)
+	if pal.dark {
+		inset++
+	}
+	hdr := ui.Row(c.Key("tmux-" + key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
+	if hdr.Clicked() {
+		a.toggleProject(key)
+	}
+	needs := 0
+	for _, w := range ws {
+		if w.Status == proto.Waiting {
+			needs++
+		}
+	}
+	hdr.Children(func() {
+		ui.Text(c, session).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Row(c.Key("tmux-tag")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
+			Background(pal.textFaint.Alpha(0.14)).Children(func() {
+			ui.Text(c, "tmux").FontSize(11).FontWeight(500).TextColor(pal.textMuted)
+		})
+		if h.remote() {
+			a.hostTag(c, pal, h)
+		}
+		ui.Spacer(c)
+		if needs > 0 {
+			ui.Textf(c, "%d waiting", needs).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
+		}
+	})
+	for _, w := range ws {
+		if collapsed && w.Pane != shown {
+			continue
+		}
+		a.tmuxRow(c, pal, h, w, w.Pane == shown)
+	}
+}
+
+func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, selected bool) {
+	detailed := a.set.SidebarRows != "compact"
+	height := float32(rowH)
+	if detailed {
+		height = rowH2
+	}
+	row := ui.Row(c.Key("tmux-"+h.name+w.Pane)).Height(height).Padding(0, 10, 0, rowInset).Gap(10).AlignItems(ui.Center).Radius(8).Margin(0, 0, 1, 0)
+	hovered := row.Hovered()
+	if pal.dark {
+		row.Border(1, ui.Transparent)
+	}
+	bg := ui.Transparent
+	switch {
+	case selected:
+		bg = pal.rowSelected
+		chosen(row, pal)
+	case hovered:
+		bg = pal.rowHover
+	}
+	row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
+	if h.remote() && h.conn != connReady {
+		row.Opacity(0.55)
+	}
+	if row.Clicked() && !selected {
+		a.showTmux(h, w)
+	}
+	where := w.Session + ":" + itoa(w.Index)
+	pointerTooltip(c, row, "tip-tmux-"+h.name+w.Pane, where+" · "+h.shortDir(w.Dir))
+	pane := proto.Pane{Process: w.Process, Agent: w.Agent}
+	row.Children(func() {
+		size := float32(14)
+		if detailed {
+			size = 16
+		}
+		ui.Icon(c, programIcon(&pane)).Size(size, size).TextColor(programColor(pal, &pane)).Shrink(0)
+		name := func() {
+			ui.Text(c, tmuxName(w)).FontSize(13.5).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).TextColor(pal.text)
+		}
+		status := func() {
+			ui.Box(c.Key("trailing")).Size(20, 20).Shrink(0).Center().Children(func() {
+				if w.Status != "" {
+					statusIconP(c, pal, w.Status, false, 0, 15)
+				}
+			})
+		}
+		if detailed {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					name()
+					ui.Spacer(c)
+					ui.Text(c, where).FontSize(12.5).TextColor(pal.textFaint).FontFeatures("tnum").SingleLine().Shrink(0)
+					status()
+				})
+				ui.Text(c, h.shortDir(w.Dir)).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0)
+			})
+			return
+		}
+		name()
+		ui.Spacer(c)
+		status()
+	})
+}
+
+// showTmux shows a tmux window in a session of its host: the selected
+// one if it shows the host's tmux, else another that does, else a new
+// one.
+func (a *App) showTmux(h *host, w proto.TmuxWindow) {
+	cl := h.cl
+	if cl == nil {
+		return
+	}
+	p := proto.TmuxShowParams{Session: w.Session, Index: w.Index, Pane: w.Pane, Name: tmuxName(w), Dir: w.Dir}
+	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
+		p.Viewer, p.Project = s.ID, s.Project
+	}
+	go func() {
+		var s proto.Session
+		err := cl.Call("tmux.show", p, &s)
+		a.update(func() {
+			if err != nil {
+				a.toast(err.Error())
+				return
+			}
+			a.addPending(h, s)
+			a.selectSession(s.ID)
+		})
+	}()
+}
+
+// tmuxName is a window's name in the sidebar: the title its agent sets,
+// without the mark of its state (✳, or a spinner's frame); else, as a
+// shell's title is the host's name, the window's name.
+func tmuxName(w proto.TmuxWindow) string {
+	t := strings.TrimLeftFunc(w.Title, func(r rune) bool {
+		return r == '✳' || r >= 0x2800 && r <= 0x28FF || unicode.IsSpace(r)
+	})
+	if w.Agent != "" && t != "" {
+		return t
+	}
+	if w.Name != "" {
+		return w.Name
+	}
+	return w.Session
+}

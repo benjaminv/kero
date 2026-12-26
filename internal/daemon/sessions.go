@@ -27,6 +27,9 @@ type session struct {
 	layout        *proto.Layout
 	focus, zoomed string
 	worktree      *proto.Worktree // made for it (proto.Session.Worktree)
+	// tmuxName is the name tmux.show gave it, of the tmux window it shows:
+	// while it has it, the name follows the window it changes to.
+	tmuxName string
 }
 
 // state returns what the subscribers see.

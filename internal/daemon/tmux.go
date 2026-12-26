@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kero/internal/shell"
 )
 
 // A pane whose program is a tmux client shows what tmux shows: the
@@ -121,15 +123,7 @@ func tmuxBinary(clientPID int, args []string) string {
 			return args[0]
 		}
 	}
-	if p, err := exec.LookPath("tmux"); err == nil {
-		return p
-	}
-	for _, p := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux", "/home/linuxbrew/.linuxbrew/bin/tmux"} {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p
-		}
-	}
-	return ""
+	return shell.Tmux()
 }
 
 // foregroundOf returns a process of the foreground job of the terminal
@@ -164,6 +158,13 @@ func (s *pane) followTmux(member int, now time.Time) {
 		s.tmuxAsking = false
 		if !ok {
 			return
+		}
+		if v.session != s.tmuxKept && isLysLinked(v.session) {
+			// A session Lys linked to show a window: tmux deletes it once
+			// no client shows it, set now that this one does (set before
+			// a client attached, tmux would delete it at once).
+			s.tmuxKept = v.session
+			go keepLinked(v.bin, v.socket, v.session)
 		}
 		if v.screen != s.tmux.screen || v.title != s.tmux.title {
 			// What the screen shows may have changed: look again.

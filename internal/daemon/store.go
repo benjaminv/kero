@@ -270,7 +270,10 @@ func (d *Daemon) restorePane(sid string, sp savedPane, when string, resumeAgents
 	}
 	var command []string
 	var reason string
-	if resumeAgents || sp.Agent == nil {
+	if c := tmuxReattach(d.exe, sp.Command); c != nil {
+		// A tmux window's, which outlived the daemon: shown again.
+		command = c
+	} else if resumeAgents || sp.Agent == nil {
 		command, reason = resumeCommandWithReason(sp.Agent)
 	} else {
 		sp.Agent = nil
@@ -311,6 +314,16 @@ func (d *Daemon) restorePane(sid string, sp savedPane, when string, resumeAgents
 		d.log.Printf("pane %s restored as shell: %s", sp.ID, reason)
 	}
 	return p
+}
+
+// tmuxReattach is the command that shows a pane's tmux window again
+// (tmux.show's lys __tmux), with this Lys's executable, as an update may
+// have moved it; nil for another command.
+func tmuxReattach(exe string, command []string) []string {
+	if len(command) < 2 || command[1] != "__tmux" {
+		return nil
+	}
+	return append([]string{exe}, command[1:]...)
 }
 
 // resumeCommand is the command that resumes an agent's session, nil for

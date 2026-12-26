@@ -188,6 +188,9 @@ type Pane struct {
 	// ProcessDir is the foreground program's working directory, as a
 	// worktree a coding agent went into, while it is not the shell's.
 	ProcessDir string `json:"processDir,omitempty"`
+	// Tmux is the tmux pane (%3) of State.Tmux the pane shows, while its
+	// program is a client of that server.
+	Tmux string `json:"tmux,omitempty"`
 	// Agent names the coding agent running in the foreground, when known.
 	Agent string `json:"agent,omitempty"`
 	// Runtime names the interpreter of a foreground script, as "node",

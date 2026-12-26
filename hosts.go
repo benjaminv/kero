@@ -57,6 +57,8 @@ type host struct {
 	// busy is what the app does on the host for the user: install, update
 	// or restart.
 	busy string
+	// tmux is the host's tmux windows, as its kerod last told.
+	tmux []proto.TmuxWindow
 }
 
 func (h *host) remote() bool { return h.name != "" }

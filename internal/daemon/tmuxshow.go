@@ -4,8 +4,6 @@ package daemon
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"os/exec"
 	"slices"
@@ -14,6 +12,7 @@ import (
 	"time"
 
 	"kero/internal/proto"
+	"kero/internal/shell"
 )
 
 // tmuxShow shows a tmux window in a session (proto.TmuxShowParams), as
@@ -24,41 +23,70 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 	if p.Session == "" {
 		return proto.Session{}, errors.New("tmux.show: which tmux session?")
 	}
-	if sess, v, ok := d.tmuxViewer(p.Viewer); ok {
-		if err := switchTmux(v, p); err != nil {
-			return proto.Session{}, err
-		}
-		return sess, nil
-	}
-	bin := tmuxBinary(0, nil)
-	if bin == "" {
-		return proto.Session{}, errors.New("tmux is not installed")
-	}
-	linked := linkedName(p.Session)
-	cmd := append(append([]string{bin}, hostTmux()...), "new-session", "-t", "="+p.Session, "-s", linked,
-		";", "select-window", "-t", "="+linked+":"+strconv.Itoa(p.Index))
-	if p.Pane != "" {
-		cmd = append(cmd, ";", "select-pane", "-t", p.Pane)
-	}
 	name := p.Name
 	if name == "" {
 		name = p.Session
 	}
-	s, err := d.create(proto.CreateParams{Project: p.Project, Name: name, Dir: p.Dir, Command: cmd})
+	if sess, pn, v, ok := d.tmuxViewer(p.Viewer); ok {
+		if err := switchTmux(v, p); err != nil {
+			return proto.Session{}, err
+		}
+		d.tmuxRename(sess.ID, "", name)
+		// A restore shows the window shown last.
+		pn.mu.Lock()
+		if len(pn.info.Command) > 1 && pn.info.Command[1] == "__tmux" {
+			pn.info.Command = d.tmuxCommand(p)
+		}
+		pn.mu.Unlock()
+		d.save()
+		return sess, nil
+	}
+	if tmuxBinary(0, nil) == "" {
+		return proto.Session{}, errors.New("tmux is not installed")
+	}
+	// lys __tmux names the linked session anew each run, as a restored
+	// session runs its command again.
+	s, err := d.create(proto.CreateParams{Project: p.Project, Name: name, Dir: p.Dir, Command: d.tmuxCommand(p)})
 	if err != nil {
 		return proto.Session{}, err
 	}
-	go keepLinked(bin, hostTmux(), linked)
+	d.tmuxRename(s.ID, name, name)
 	return s, nil
+}
+
+// tmuxCommand is the command of a pane that shows p's window.
+func (d *Daemon) tmuxCommand(p proto.TmuxShowParams) []string {
+	cmd := append([]string{d.exe, "__tmux"}, hostTmux()...)
+	cmd = append(cmd, p.Session, strconv.Itoa(p.Index))
+	if p.Pane != "" {
+		cmd = append(cmd, p.Pane)
+	}
+	return cmd
+}
+
+// tmuxRename names a session showing a tmux window after it: as given,
+// when from is not "", else only while the session has the name tmux.show
+// gave it, so that a name the user chose stays.
+func (d *Daemon) tmuxRename(id, from, name string) {
+	d.mu.Lock()
+	s := d.findSessionLocked(id)
+	if s == nil || from == "" && (s.tmuxName == "" || s.name != s.tmuxName) {
+		d.mu.Unlock()
+		return
+	}
+	s.name, s.tmuxName = name, name
+	d.mu.Unlock()
+	d.changed()
 }
 
 // tmuxViewer returns a session whose pane is a client of the default
 // tmux server, and what it shows: viewer's first.
-func (d *Daemon) tmuxViewer(viewer string) (proto.Session, tmuxView, bool) {
+func (d *Daemon) tmuxViewer(viewer string) (proto.Session, *pane, tmuxView, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	now := time.Now()
 	var found *session
+	var foundPane *pane
 	var view tmuxView
 	for _, s := range d.sessions {
 		for _, pn := range s.panes {
@@ -70,14 +98,14 @@ func (d *Daemon) tmuxViewer(viewer string) (proto.Session, tmuxView, bool) {
 				continue
 			}
 			if found == nil || s.id == viewer {
-				found, view = s, v
+				found, foundPane, view = s, pn, v
 			}
 		}
 	}
 	if found == nil {
-		return proto.Session{}, tmuxView{}, false
+		return proto.Session{}, nil, tmuxView{}, false
 	}
-	return d.sessionInfo(found), view, true
+	return d.sessionInfo(found), foundPane, view, true
 }
 
 // switchTmux changes the window the client of v shows to p's. A client
@@ -90,11 +118,10 @@ func switchTmux(v tmuxView, p proto.TmuxShowParams) error {
 	// session gone since the list makes a new, empty group of the name.
 	args := append([]string{}, v.socket...)
 	args = append(args, "has-session", "-t", "="+p.Session)
-	linked := ""
 	if v.clients == 1 && isLinkedTo(v.session, p.Session) {
 		args = append(args, ";", "select-window", "-t", "="+v.session+":"+strconv.Itoa(p.Index))
 	} else {
-		linked = linkedName(p.Session)
+		linked := shell.TmuxLinked(p.Session)
 		args = append(args,
 			";", "new-session", "-d", "-t", "="+p.Session, "-s", linked,
 			";", "select-window", "-t", "="+linked+":"+strconv.Itoa(p.Index),
@@ -107,40 +134,28 @@ func switchTmux(v tmuxView, p proto.TmuxShowParams) error {
 	if out, err := exec.CommandContext(ctx, v.bin, args...).CombinedOutput(); err != nil {
 		return errors.New(strings.TrimSpace(string(out)))
 	}
-	if linked != "" {
-		go keepLinked(v.bin, v.socket, linked)
-	}
 	return nil
 }
 
-// keepLinked has tmux delete a linked session once no client shows it,
-// set once a client does: set before, tmux deletes it at once. keep-group
-// (tmux 3.4) keeps it while it is the last of its group; older tmux takes
-// on.
+// keepLinked has tmux delete a linked session once no client shows it.
+// keep-group (tmux 3.4) keeps it while it is the last of its group; older
+// tmux takes on.
 func keepLinked(bin string, socket []string, linked string) {
-	for range 20 {
-		time.Sleep(250 * time.Millisecond)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		out, err := exec.CommandContext(ctx, bin, append(append([]string{}, socket...), "display-message", "-p", "-t", "="+linked+":", "#{session_attached}")...).Output()
-		if err == nil && strings.TrimSpace(string(out)) != "0" {
-			set := func(v string) error {
-				return exec.CommandContext(ctx, bin, append(append([]string{}, socket...), "set-option", "-t", "="+linked+":", "destroy-unattached", v)...).Run()
-			}
-			if set("keep-group") != nil {
-				set("on")
-			}
-			cancel()
-			return
-		}
-		cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	set := func(v string) error {
+		return exec.CommandContext(ctx, bin, append(append([]string{}, socket...), "set-option", "-t", "="+linked+":", "destroy-unattached", v)...).Run()
+	}
+	if set("keep-group") != nil {
+		set("on")
 	}
 }
 
-// linkedName names a new session linked to session's: session-lys-ab12.
-func linkedName(session string) string {
-	b := make([]byte, 2)
-	rand.Read(b)
-	return session + "-lys-" + hex.EncodeToString(b)
+// isLysLinked reports whether a session is one Lys linked to another's
+// (name-lys-ab12), which tmux.show makes.
+func isLysLinked(name string) bool {
+	i := strings.LastIndex(name, "-lys-")
+	return i > 0 && isLinkedSession(name)
 }
 
 // isLinkedTo reports whether name is a session Lys or Kero linked to
