@@ -44,7 +44,7 @@ func TestSkillStatesSayAFileTheyCannotRead(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	dir := filepath.Join(home, ".claude", "skills", "kero")
+	dir := filepath.Join(home, ".claude", "skills", "lys")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

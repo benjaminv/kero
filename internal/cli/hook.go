@@ -127,13 +127,13 @@ func contextCmd(agent, session string, wait bool) error {
 func hookContext(c *client.Client, pane, sid string, away bool) string {
 	var b strings.Builder
 	if away {
-		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s. "+
-			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent. "+
-			"Your commands don't run in your pane and don't have its $LYS_SESSION and $LYS_PANE: give kero your pane as the target, "+
-			"as in `kero split %s --down -- npm run dev`.", sid, pane, pane)
+		fmt.Fprintf(&b, "You are running in Lys, a terminal for coding agents: session %s, pane %s. "+
+			"The `lys` command (see the lys skill) runs things beside you, such as a dev server, tests or another agent. "+
+			"Your commands don't run in your pane and don't have its $LYS_SESSION and $LYS_PANE: give lys your pane as the target, "+
+			"as in `lys split %s --down -- npm run dev`.", sid, pane, pane)
 	} else {
-		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s ($LYS_SESSION and $LYS_PANE). "+
-			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent, "+
+		fmt.Fprintf(&b, "You are running in Lys, a terminal for coding agents: session %s, pane %s ($LYS_SESSION and $LYS_PANE). "+
+			"The `lys` command (see the lys skill) runs things beside you, such as a dev server, tests or another agent, "+
 			"and tells the user what you are doing.", sid, pane)
 	}
 	if c == nil {
@@ -177,10 +177,10 @@ type agentHook struct {
 func (h agentHook) name() string { return h.agent }
 func (h agentHook) path() string { return h.file }
 
-// kero is the kero command of Kero's own directory (package clilink),
-// which stays where it is as Kero updates.
+// kero is the lys command of Lys's own directory (package clilink),
+// which stays where it is as Lys updates.
 func kero() string {
-	exe := filepath.Join(proto.Dir(), "bin", "kero")
+	exe := filepath.Join(proto.Dir(), "bin", proto.Command)
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
@@ -216,10 +216,11 @@ func anyShell(path string) string {
 	return filepath.ToSlash(path)
 }
 
-// ours tells kero's hook commands, of this kero or another's: the
-// command of a program named kero, for this agent. A command of another
-// program that has "kero" in its name is not kero's, and the user's own
-// hook is not kero's to take away.
+// ours tells Lys's hook commands, of this Lys or another's: the command
+// of a program named lys, for this agent. A command of another program
+// that has "lys" in its name is not Lys's, and the user's own hook is not
+// Lys's to take away. Neither is Kero's: Lys is a fork that runs beside
+// it, so a program named kero is Kero's, and its hook stays.
 func (h agentHook) ours(command string) bool {
 	suffix := " hook " + h.agent
 	if !strings.HasSuffix(command, suffix) {
@@ -237,7 +238,7 @@ func (h agentHook) ours(command string) bool {
 	if i := strings.LastIndexAny(program, `/\`); i >= 0 {
 		program = program[i+1:]
 	}
-	return program == "kero" || program == "kero.exe"
+	return program == proto.Command || program == proto.Command+".exe"
 }
 
 // state is "current", "outdated" (kero's hook, of another command line),
@@ -551,10 +552,10 @@ func agentHooks(agent string) []integration {
 		{"claude", claude, agentHook{"claude", filepath.Join(claude, "settings.json")}},
 		{"codebuddy", codebuddy, agentHook{"codebuddy", filepath.Join(codebuddy, "settings.json")}},
 		{"codex", codex, agentHook{"codex", filepath.Join(codex, "hooks.json")}},
-		{"pi", pi, agentPlugin{agent: "pi", dir: filepath.Join(pi, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"omp", omp, agentPlugin{agent: "omp", dir: filepath.Join(omp, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"pig", pig, agentPlugin{agent: "pig", dir: filepath.Join(pig, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"opencode", opencode, agentPlugin{agent: "opencode", dir: filepath.Join(opencode, "plugins", "kero"), own: true, files: map[string]string{
+		{"pi", pi, agentPlugin{agent: "pi", dir: filepath.Join(pi, "extensions"), files: map[string]string{"lys.ts": "agents/pi.ts"}}},
+		{"omp", omp, agentPlugin{agent: "omp", dir: filepath.Join(omp, "extensions"), files: map[string]string{"lys.ts": "agents/pi.ts"}}},
+		{"pig", pig, agentPlugin{agent: "pig", dir: filepath.Join(pig, "extensions"), files: map[string]string{"lys.ts": "agents/pi.ts"}}},
+		{"opencode", opencode, agentPlugin{agent: "opencode", dir: filepath.Join(opencode, "plugins", proto.Command), own: true, files: map[string]string{
 			"package.json": "agents/opencode/package.json", "index.js": "agents/opencode/index.js", "tui.js": "agents/opencode/tui.js",
 		}}},
 	}

@@ -58,7 +58,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 	if i, j, k := strings.Index(got, `"model"`), strings.Index(got, `"hooks"`), strings.Index(got, `"env"`); !(i < j && j < k) {
 		t.Fatalf("keys out of order:\n%s", got)
 	}
-	for _, want := range []string{`"say done"`, `"echo hi"`, `"matcher": "startup"`, `"timeout": 10`, "kero home/bin/kero' hook claude"} {
+	for _, want := range []string{`"say done"`, `"echo hi"`, `"matcher": "startup"`, `"timeout": 10`, "kero home/bin/lys' hook claude"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("no %s in:\n%s", want, got)
 		}
@@ -73,7 +73,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	removed := read(t, h.file)
-	if strings.Contains(removed, "kero") || !strings.Contains(removed, `"echo hi"`) || !strings.Contains(removed, `"say done"`) {
+	if strings.Contains(removed, "bin/lys") || !strings.Contains(removed, `"echo hi"`) || !strings.Contains(removed, `"say done"`) {
 		t.Fatalf("after remove:\n%s", removed)
 	}
 	if h.state() != "missing" {
@@ -84,7 +84,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 // Another kero's hook, as of a moved LYS_HOME, is outdated, and setup
 // replaces it.
 func TestHookReplacesOutdated(t *testing.T) {
-	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "'/old/kero/bin/kero' hook claude", "timeout": 10}]}]}}`)
+	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "'/old/lys/bin/lys' hook claude", "timeout": 10}]}]}}`)
 	if st := h.state(); st != "outdated" {
 		t.Fatalf("state %s, want outdated", st)
 	}
@@ -92,8 +92,32 @@ func TestHookReplacesOutdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, h.file)
-	if strings.Contains(got, "/old/kero") || strings.Count(got, "hook claude") != 1 {
+	if strings.Contains(got, "/old/lys") || strings.Count(got, "hook claude") != 1 {
 		t.Fatalf("after install:\n%s", got)
+	}
+}
+
+// Kero's hook is not Lys's: Lys installs its own beside it, and removing
+// Lys's leaves Kero's where it was.
+func TestHookLeavesKeros(t *testing.T) {
+	const keros = "'/Users/me/Library/Application Support/kero/bin/kero' hook claude"
+	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "`+keros+`", "timeout": 10}]}]}}`)
+	if st := h.state(); st != "missing" {
+		t.Fatalf("state %s with only Kero's hook, want missing", st)
+	}
+	if err := h.install(); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, h.file)
+	if !strings.Contains(got, keros) || !strings.Contains(got, "/bin/lys' hook claude") {
+		t.Fatalf("after install, Kero's and Lys's hooks:\n%s", got)
+	}
+	if err := h.remove(); err != nil {
+		t.Fatal(err)
+	}
+	got = read(t, h.file)
+	if !strings.Contains(got, keros) || strings.Contains(got, "/bin/lys'") {
+		t.Fatalf("after remove, Kero's hook alone:\n%s", got)
 	}
 }
 
@@ -193,7 +217,7 @@ func TestAgentPlugins(t *testing.T) {
 		p := it.(agentPlugin)
 		for name := range p.files {
 			b := read(t, filepath.Join(p.dir, name))
-			if strings.Contains(b, "__LYS__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kero", "bin", "kero")) {
+			if strings.Contains(b, "__LYS__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kero", "bin", "lys")) {
 				t.Fatalf("%s/%s runs no kero:\n%s", it.name(), name, b)
 			}
 		}
@@ -204,7 +228,7 @@ func TestAgentPlugins(t *testing.T) {
 			t.Fatalf("%s: %s after remove", it.name(), it.state())
 		}
 	}
-	if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "plugins", "kero")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "plugins", "lys")); !os.IsNotExist(err) {
 		t.Fatal("OpenCode's plugin directory stayed")
 	}
 	if _, err := os.Stat(filepath.Join(home, ".pi", "agent", "extensions")); err != nil {
@@ -245,29 +269,34 @@ func TestHookInstallThroughASymlink(t *testing.T) {
 	}
 }
 
-// A hook of another program is not kero's, even when its name has
-// "kero" in it: the user's own hook is not kero's to take away.
+// A hook of another program is not Lys's, even when its name has "lys"
+// in it: the user's own hook is not Lys's to take away. Kero's hook is
+// Kero's: Lys runs beside it, and leaves it as it is.
 func TestHookOfAnotherProgram(t *testing.T) {
 	h := agentHook{agent: "claude"}
 	for _, c := range []string{
-		"'/usr/local/bin/kero' hook claude",
-		"/usr/local/bin/kero hook claude",
-		"kero hook claude",
-		`"C:\Program Files\Kero\bin\kero.exe" hook claude`,
-		`cmd /d /c "C:\Program Files\Kero\bin\kero.exe" hook claude`,
+		"'/usr/local/bin/lys' hook claude",
+		"/usr/local/bin/lys hook claude",
+		"lys hook claude",
+		`"C:\Program Files\Lys\bin\lys.exe" hook claude`,
+		`cmd /d /c "C:\Program Files\Lys\bin\lys.exe" hook claude`,
 	} {
 		if !h.ours(c) {
-			t.Errorf("%q is kero's hook", c)
+			t.Errorf("%q is not Lys's hook", c)
 		}
 	}
 	for _, c := range []string{
-		"/usr/local/bin/kerouac hook claude",
-		"/opt/kero-notes/hook claude",
-		"my-kero hook claude",
-		"kero hook codex",
+		"/usr/local/bin/lysol hook claude",
+		"/opt/lys-notes/hook claude",
+		"my-lys hook claude",
+		"lys hook codex",
+		"'/Users/me/Library/Application Support/kero/bin/kero' hook claude",
+		"/usr/local/bin/kero hook claude",
+		"kero hook claude",
+		`"C:\Users\me\AppData\Roaming\kero\bin\kero.exe" hook claude`,
 	} {
 		if h.ours(c) {
-			t.Errorf("%q is not kero's hook", c)
+			t.Errorf("%q is Lys's hook", c)
 		}
 	}
 }

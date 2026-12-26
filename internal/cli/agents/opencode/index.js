@@ -20,7 +20,7 @@ function lookup(sessionID, wait) {
 }
 
 export default {
-  id: "kero",
+  id: "lys",
   async setup(ctx) {
     // What each session is told, once Kero knows it; a session it doesn't
     // know is asked about a few times, as its pane may not have told yet.

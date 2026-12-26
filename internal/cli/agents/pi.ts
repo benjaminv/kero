@@ -67,7 +67,7 @@ export default function (pi: any) {
     // Pi keeps prompt sections; OMP has none and replaces the prompt array.
     const sections = event?.systemPromptOptions?.sections;
     if (sections) {
-      sections.kero = context;
+      sections.lys = context;
       return;
     }
     if (Array.isArray(event?.systemPrompt)) {

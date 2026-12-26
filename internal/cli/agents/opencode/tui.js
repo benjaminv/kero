@@ -13,7 +13,7 @@ function report(sessionID) {
 }
 
 export default {
-  id: "kero",
+  id: "lys",
   setup(context) {
     if (!process.env.LYS_PANE) return
     // The session shown, or the one a subagent's session belongs to.

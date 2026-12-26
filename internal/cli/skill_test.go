@@ -84,11 +84,11 @@ func TestSkillLinks(t *testing.T) {
 	pi := filepath.Join(home, ".pi", "agent")
 	t.Setenv("PI_CODING_AGENT_DIR", pi)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	ts := filepath.Join(pi, "extensions", "kero.ts")
+	ts := filepath.Join(pi, "extensions", "lys.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
-	os.WriteFile(ts, []byte(`run("/elsewhere/kero-dev/bin/kero")`), 0o644)
+	os.WriteFile(ts, []byte(`run("/elsewhere/lys-dev/bin/lys")`), 0o644)
 	SyncSkill()
-	if b, _ := os.ReadFile(ts); string(b) != `run("/elsewhere/kero-dev/bin/kero")` {
+	if b, _ := os.ReadFile(ts); string(b) != `run("/elsewhere/lys-dev/bin/lys")` {
 		t.Errorf("another Kero's plugin taken: %q", b)
 	}
 	os.WriteFile(ts, append([]byte("// older\nrun("), append(marshal(kero()), ')')...), 0o644)
@@ -110,7 +110,7 @@ func TestOMPHook(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("PI_CONFIG_DIR", filepath.Join(home, "omp"))
-	ts := filepath.Join(home, "omp", "agent", "extensions", "kero.ts")
+	ts := filepath.Join(home, "omp", "agent", "extensions", "lys.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
 	var plugin agentPlugin
 	for _, it := range agentHooks("omp") {
@@ -130,7 +130,7 @@ func TestOMPHook(t *testing.T) {
 	if plugin.state() != "current" {
 		t.Errorf("state %s", plugin.state())
 	}
-	if dir := skillDirs("omp")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kero") {
+	if dir := skillDirs("omp")["agents"]; dir != filepath.Join(home, ".agents", "skills", "lys") {
 		t.Errorf("skill %q", dir)
 	}
 }
@@ -165,7 +165,7 @@ func TestCodeBuddyHook(t *testing.T) {
 	if hook.state() != "current" {
 		t.Errorf("state %s", hook.state())
 	}
-	if dir := skillDirs("codebuddy")["codebuddy"]; dir != filepath.Join(home, ".codebuddy", "skills", "kero") {
+	if dir := skillDirs("codebuddy")["codebuddy"]; dir != filepath.Join(home, ".codebuddy", "skills", "lys") {
 		t.Errorf("skill %q", dir)
 	}
 	// Its skill goes nowhere when CodeBuddy Code is not installed.
@@ -185,7 +185,7 @@ func TestPiGHook(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("LYS_HOME", filepath.Join(home, "kero"))
 	t.Setenv("PIG_HOME", filepath.Join(home, "pig"))
-	ts := filepath.Join(home, "pig", "agent", "extensions", "kero.ts")
+	ts := filepath.Join(home, "pig", "agent", "extensions", "lys.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
 	var plugin agentPlugin
 	for _, it := range agentHooks("pig") {
@@ -205,7 +205,7 @@ func TestPiGHook(t *testing.T) {
 	if plugin.state() != "current" {
 		t.Errorf("state %s", plugin.state())
 	}
-	if dir := skillDirs("pig")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kero") {
+	if dir := skillDirs("pig")["agents"]; dir != filepath.Join(home, ".agents", "skills", "lys") {
 		t.Errorf("skill %q", dir)
 	}
 	// PiG reads neither Pi's directory nor Pi's environment.
@@ -232,8 +232,8 @@ func TestSkillUnknownAgent(t *testing.T) {
 		t.Errorf("error %v, want a usage error", err)
 	}
 	for _, dir := range []string{
-		filepath.Join(home, ".claude", "skills", "kero"),
-		filepath.Join(home, ".agents", "skills", "kero"),
+		filepath.Join(home, ".claude", "skills", "lys"),
+		filepath.Join(home, ".agents", "skills", "lys"),
 	} {
 		if _, err := os.Stat(dir); err == nil {
 			t.Errorf("installed the skill at %s for an agent not asked for", dir)
