@@ -114,6 +114,7 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 		inset++
 	}
 	hdr := ui.Row(c.Key("tmux-"+key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
+	hovered := hdr.Hovered()
 	sesKey := h.name + ":" + session
 	renaming := a.tmuxRenamingSes == sesKey
 	if hdr.Clicked() && !renaming {
@@ -215,6 +216,13 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 			return
 		}
 		ui.Text(c, session).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		if a.set.SidebarCount {
+			ui.Textf(c, "%d", len(ws)).FontSize(12.5).TextColor(pal.textFaint).FontFeatures("tnum")
+		}
+		// As a project's: shown on hover, and while folded.
+		chev := ui.Icon(c, chevronIcon).Size(11, 11).TextColor(pal.textFaint)
+		turn := chev.AnimateTo("turn", 90*(1-b2f(collapsed)), ui.Snappy)
+		chev.Rotate(turn).Opacity(chev.Animate("shown", b2f(hovered || collapsed), 120*time.Millisecond))
 		ui.Spacer(c)
 		if needs > 0 {
 			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,7 +105,7 @@ func (d *Daemon) tmuxNew(p proto.TmuxNewParams) (proto.Session, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	tmux := func(a ...string) (string, error) {
-		out, err := exec.CommandContext(ctx, bin, append(hostTmux(), a...)...).CombinedOutput()
+		out, err := tmuxCommand(ctx, bin, append(hostTmux(), a...)...).CombinedOutput()
 		return strings.TrimSpace(string(out)), err
 	}
 	const format = "#{window_index}\t#{pane_id}"
@@ -172,7 +171,7 @@ func (d *Daemon) tmuxWindow(p proto.TmuxWindowParams) error {
 func (d *Daemon) runTmux(bin string, args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if out, err := exec.CommandContext(ctx, bin, append(hostTmux(), args...)...).CombinedOutput(); err != nil {
+	if out, err := tmuxCommand(ctx, bin, append(hostTmux(), args...)...).CombinedOutput(); err != nil {
 		return fmt.Errorf("tmux: %s", strings.TrimSpace(string(out)))
 	}
 	ws := listTmux()
@@ -204,7 +203,7 @@ func (d *Daemon) tmuxSession(p proto.TmuxSessionParams) error {
 		// The linked sessions Lys shows its windows in hold them too:
 		// they go with it.
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_group}")...).Output()
+		out, err := tmuxCommand(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_group}")...).Output()
 		cancel()
 		if err != nil {
 			return fmt.Errorf("tmux: %v", err)
@@ -305,7 +304,7 @@ func switchTmux(v tmuxView, p proto.TmuxShowParams) error {
 		// Selecting a pane changes its window's, never a session's window.
 		args = append(args, ";", "select-pane", "-t", p.Pane)
 	}
-	if out, err := exec.CommandContext(ctx, v.bin, args...).CombinedOutput(); err != nil {
+	if out, err := tmuxCommand(ctx, v.bin, args...).CombinedOutput(); err != nil {
 		return errors.New(strings.TrimSpace(string(out)))
 	}
 	return nil
@@ -318,7 +317,7 @@ func keepLinked(bin string, socket []string, linked string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	set := func(v string) error {
-		return exec.CommandContext(ctx, bin, append(append([]string{}, socket...), "set-option", "-t", "="+linked+":", "destroy-unattached", v)...).Run()
+		return tmuxCommand(ctx, bin, append(append([]string{}, socket...), "set-option", "-t", "="+linked+":", "destroy-unattached", v)...).Run()
 	}
 	if set("keep-group") != nil {
 		set("on")

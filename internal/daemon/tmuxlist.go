@@ -4,7 +4,6 @@ package daemon
 
 import (
 	"context"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,7 +58,7 @@ func listTmux() []proto.TmuxWindow {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-panes", "-a", "-F", tmuxListFormat)...).Output()
+	out, err := tmuxCommand(ctx, bin, append(hostTmux(), "list-panes", "-a", "-F", tmuxListFormat)...).Output()
 	if err != nil {
 		return nil
 	}
@@ -77,7 +76,7 @@ func listTmux() []proto.TmuxWindow {
 	}
 	screens := map[string]string{}
 	if len(args) > 0 {
-		if out, err := exec.CommandContext(ctx, bin, append(hostTmux(), args...)...).Output(); err == nil {
+		if out, err := tmuxCommand(ctx, bin, append(hostTmux(), args...)...).Output(); err == nil {
 			screens = splitScreens(string(out))
 		}
 	}
@@ -128,12 +127,12 @@ func dropStaleLinked() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}\t#{session_group}")...).Output()
+	out, err := tmuxCommand(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}\t#{session_group}")...).Output()
 	if err != nil {
 		return
 	}
 	for _, name := range staleLinked(string(out), time.Now()) {
-		exec.CommandContext(ctx, bin, append(hostTmux(), "kill-session", "-t", "="+name)...).Run()
+		tmuxCommand(ctx, bin, append(hostTmux(), "kill-session", "-t", "="+name)...).Run()
 	}
 }
 

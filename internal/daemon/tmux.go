@@ -82,7 +82,7 @@ func probeTmux(clientPID int, args []string) (tmuxView, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	tmux := func(a ...string) (string, error) {
-		out, err := exec.CommandContext(ctx, bin, append(tmuxSocket(args), a...)...).Output()
+		out, err := tmuxCommand(ctx, bin, append(tmuxSocket(args), a...)...).Output()
 		return string(out), err
 	}
 	out, err := tmux("list-clients", "-F", "#{client_pid}\t#{pane_id}\t#{pane_pid}\t#{client_tty}\t#{session_name}\t#{session_attached}\t#{pane_current_path}\t#{pane_title}")

@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"kero/internal/proto"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTmuxName(t *testing.T) {
@@ -37,5 +39,32 @@ func TestDirName(t *testing.T) {
 		if got := dirName(in); got != want {
 			t.Errorf("dirName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A tmux session's heading has the arrow a project's has: shown while the
+// session is folded, and on hover.
+func TestTmuxHeaderChevron(t *testing.T) {
+	a := testApp(t)
+	st := a.st
+	st.Tmux = []proto.TmuxWindow{
+		{Session: "work", Index: 1, Name: "api", Pane: "%1", Dir: "/w"},
+		{Session: "work", Index: 2, Name: "web", Pane: "%2", Dir: "/w"},
+		{Session: "board", Index: 1, Name: "cto", Pane: "%3", Dir: "/b"},
+	}
+	a.mergeState(a.local(), st)
+	a.local().tmux = st.Tmux
+	a.prefs.Collapsed = map[string]bool{"tmux:" + a.local().name + ":board": true}
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	if w, ok := tt.Find("work"); ok {
+		tt.Move(w.X+5, w.Y+5)
+	}
+	for range 10 {
+		tt.Frame()
+	}
+	shot(t, tt, "tmux-header-chevron")
+	if tt.HasText("cto") {
+		t.Errorf("a folded session shows its windows: %q", tt.Texts())
 	}
 }
