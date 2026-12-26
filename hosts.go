@@ -32,19 +32,24 @@ type host struct {
 	cfg  settings.Host // a remote host's, as configured
 	addr remote.Addr
 
-	rc        *remote.Conn // a remote host's connection, nil while there is none
-	cl        *client.Client
-	conn      connState
-	err       string // why the last connection failed
-	errKind   error  // remote.ErrNotInstalled, remote.ErrAuth, else nil
-	daemonApp string // the version of Kero kerod runs
-	daemonFP  string // what its code is made of (proto.Welcome.Build)
-	info      proto.HostInfo
-	retries   int
-	gen       int    // connection attempts: the results of one another followed are dropped
-	dialing   bool   // a connection attempt is under way
-	kerod     string // which kerod it is (kerodID), once connected
-	loaded    bool   // a state came
+	rc *remote.Conn // a remote host's connection, nil while there is none
+	// A tmux window being shown (showTmux): since when, and the one
+	// clicked meanwhile, shown next.
+	tmuxShowing bool
+	tmuxSince   time.Time
+	tmuxNext    *proto.TmuxWindow
+	cl          *client.Client
+	conn        connState
+	err         string // why the last connection failed
+	errKind     error  // remote.ErrNotInstalled, remote.ErrAuth, else nil
+	daemonApp   string // the version of Kero kerod runs
+	daemonFP    string // what its code is made of (proto.Welcome.Build)
+	info        proto.HostInfo
+	retries     int
+	gen         int    // connection attempts: the results of one another followed are dropped
+	dialing     bool   // a connection attempt is under way
+	kerod       string // which kerod it is (kerodID), once connected
+	loaded      bool   // a state came
 	// convs are the conversations the host's kerod remembers, for the
 	// sidebar, as of its count of their changes convGen; convAsked tells
 	// that they're asked for, and convAt when they were asked for last.

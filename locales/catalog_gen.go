@@ -7223,3 +7223,23 @@ func SetImageLimitDetail() string { return In(i18n.Locale()).SetImageLimitDetail
 func (msgs Messages) SetImageLimitDetail() string {
 	return Catalog.Format(msgs.locale, "setImageLimitDetail", nil)
 }
+
+// ToastTmuxHostOffline says "{host} isn’t connected."
+// in the language the app shows.
+func ToastTmuxHostOffline(host string) string { return In(i18n.Locale()).ToastTmuxHostOffline(host) }
+
+// ToastTmuxHostOffline says "{host} isn’t connected."
+// in the language of msgs.
+func (msgs Messages) ToastTmuxHostOffline(host string) string {
+	return Catalog.Format(msgs.locale, "toastTmuxHostOffline", map[string]any{"host": host})
+}
+
+// ToastTmuxHostSlow says "{host} isn’t answering. It may be asleep."
+// in the language the app shows.
+func ToastTmuxHostSlow(host string) string { return In(i18n.Locale()).ToastTmuxHostSlow(host) }
+
+// ToastTmuxHostSlow says "{host} isn’t answering. It may be asleep."
+// in the language of msgs.
+func (msgs Messages) ToastTmuxHostSlow(host string) string {
+	return Catalog.Format(msgs.locale, "toastTmuxHostSlow", map[string]any{"host": host})
+}

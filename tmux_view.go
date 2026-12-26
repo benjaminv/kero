@@ -448,9 +448,31 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 // one (kerod's tmux.show).
 func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	cl := h.cl
+	if h.remote() && h.conn != connReady {
+		a.toast(locales.ToastTmuxHostOffline(h.label()))
+		return
+	}
+	// One at a time: a host slow to answer, as one asleep, takes the
+	// window clicked last once it does, never one session a click.
+	if h.tmuxShowing {
+		h.tmuxNext = &w
+		if time.Since(h.tmuxSince) > tmuxSlow {
+			a.toast(locales.ToastTmuxHostSlow(h.label()))
+		}
+		return
+	}
 	if cl == nil {
 		return
 	}
+	h.tmuxShowing, h.tmuxSince, h.tmuxNext = true, time.Now(), nil
+	gen := h.gen
+	time.AfterFunc(tmuxSlow, func() {
+		a.update(func() {
+			if h.tmuxShowing && h.gen == gen && time.Since(h.tmuxSince) >= tmuxSlow {
+				a.toast(locales.ToastTmuxHostSlow(h.label()))
+			}
+		})
+	})
 	p := proto.TmuxShowParams{Session: w.Session, Index: w.Index, Pane: w.Pane, Name: tmuxName(w), Dir: w.Dir, Bar: tmuxBar(h)}
 	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
 		p.Viewer, p.Project = s.ID, s.Project
@@ -459,15 +481,25 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 		var s proto.Session
 		err := cl.Call("tmux.show", p, &s)
 		a.update(func() {
+			h.tmuxShowing = false
+			next := h.tmuxNext
+			h.tmuxNext = nil
 			if err != nil {
 				a.toast(err.Error())
 				return
 			}
 			a.addPending(h, s)
 			a.selectSession(s.ID)
+			if next != nil && next.Pane != w.Pane {
+				a.showTmux(h, *next)
+			}
 		})
 	}()
 }
+
+// tmuxSlow is how long a host may take to show a window before the user
+// hears it is not answering.
+const tmuxSlow = 5 * time.Second
 
 // tmuxChip marks a pane that shows a tmux window, with the window: what
 // runs in it outlives Lys, in tmux.
@@ -504,7 +536,10 @@ func (a *App) tmuxHidden(h *host, s *proto.Session) bool {
 		return false
 	}
 	for _, p := range s.Panes {
-		if p.Tmux != "" || p.Process == "tmux" {
+		// One still starting, as on a host slow to attach, is no
+		// terminal of the user's either. One whose client ended shows,
+		// with what it said.
+		if p.Tmux != "" || p.Process == "tmux" || p.Status != proto.Exited && p.Status != proto.Failed {
 			return true
 		}
 	}

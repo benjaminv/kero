@@ -718,5 +718,7 @@
   "setShortcutGlobal": "在任何应用中都可用",
   "commonUnlimited": "无限制",
   "setImageLimit": "图片上限",
-  "setImageLimitDetail": "每个窗格中程序显示的图片最多占用多少。"
+  "setImageLimitDetail": "每个窗格中程序显示的图片最多占用多少。",
+  "toastTmuxHostOffline": "{host} 未连接。",
+  "toastTmuxHostSlow": "{host} 没有响应，可能处于睡眠状态。"
 }

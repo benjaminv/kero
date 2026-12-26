@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,14 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 	if tmuxBinary(0, nil) == "" {
 		return proto.Session{}, errors.New("tmux is not installed")
 	}
+	// A view that never became a client, as on a host too slow or asleep
+	// to attach yet, or whose client failed or left, gives way to this
+	// one: clicks then never stack up sessions.
+	for _, id := range d.idleTmuxViews() {
+		if err := d.removeSession(id); err != nil {
+			log.Printf("tmux.show: closing view %s: %v", id, err)
+		}
+	}
 	// lys __tmux names the linked session anew each run, as a restored
 	// session runs its command again.
 	// The sidebar lists the window in its tmux group, not in a project:
@@ -62,6 +71,32 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 	}
 	d.tmuxRename(s.ID, name, name)
 	return s, nil
+}
+
+// idleTmuxViews are the sessions tmux.show started (every pane lys
+// __tmux) that are no client of State.Tmux's server now.
+func (d *Daemon) idleTmuxViews() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := time.Now()
+	var ids []string
+	for _, s := range d.sessions {
+		view := len(s.panes) > 0
+		for _, pn := range s.panes {
+			pn.mu.Lock()
+			_, client := pn.tmuxShown(now)
+			cmd := pn.info.Command
+			pn.mu.Unlock()
+			if client || len(cmd) < 2 || cmd[1] != "__tmux" {
+				view = false
+				break
+			}
+		}
+		if view {
+			ids = append(ids, s.id)
+		}
+	}
+	return ids
 }
 
 // tmuxCommand is the command of a pane that shows p's window.

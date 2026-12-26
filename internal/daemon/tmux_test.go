@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"kero/internal/proto"
 )
@@ -73,5 +74,22 @@ func TestTmuxCommandBar(t *testing.T) {
 	cmd = strings.Join(d.tmuxCommand(proto.TmuxShowParams{Session: "Dc", Index: 2, Bar: "x;y"}), " ")
 	if strings.Contains(cmd, "--bar") {
 		t.Errorf("a bar that is no colour: %q", cmd)
+	}
+}
+
+// A view tmux.show started that is no client gives way; one that is, and
+// any session of the user's, stay.
+func TestIdleTmuxViews(t *testing.T) {
+	view := []string{"lys", "__tmux", "Dc", "1"}
+	attached := &pane{info: proto.Pane{ID: "b", Command: view}}
+	attached.tmux.at = time.Now()
+	d := &Daemon{sessions: []*session{
+		{id: "idle", panes: []*pane{{info: proto.Pane{ID: "a", Command: view}}}},
+		{id: "shown", panes: []*pane{attached}},
+		{id: "shell", panes: []*pane{{info: proto.Pane{ID: "c"}}}},
+		{id: "mixed", panes: []*pane{{info: proto.Pane{ID: "d", Command: view}}, {info: proto.Pane{ID: "e"}}}},
+	}}
+	if got := d.idleTmuxViews(); !slices.Equal(got, []string{"idle"}) {
+		t.Errorf("idle views %q, want only idle", got)
 	}
 }

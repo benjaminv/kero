@@ -718,5 +718,7 @@
   "setShortcutGlobal": "どのアプリでも使えます",
   "commonUnlimited": "無制限",
   "setImageLimit": "画像の上限",
-  "setImageLimitDetail": "各ペインでプログラムが表示する画像が占める最大量。"
+  "setImageLimitDetail": "各ペインでプログラムが表示する画像が占める最大量。",
+  "toastTmuxHostOffline": "{host} に接続されていません。",
+  "toastTmuxHostSlow": "{host} が応答しません。スリープ中かもしれません。"
 }

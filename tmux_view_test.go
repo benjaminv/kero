@@ -245,3 +245,42 @@ func TestTmuxBarColour(t *testing.T) {
 		t.Errorf("box's bar is %q, want green's", got)
 	}
 }
+
+// A click while a window is being shown waits for it, the last clicked
+// shown next; a host not connected says so and sends nothing.
+func TestShowTmuxOneAtATime(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	h.tmuxShowing, h.tmuxSince = true, time.Now()
+	a.showTmux(h, h.tmux[0])
+	a.showTmux(h, h.tmux[1])
+	if h.tmuxNext == nil || h.tmuxNext.Pane != "%2" || a.pendingToast != "" {
+		t.Fatalf("next %v, toast %q", h.tmuxNext, a.pendingToast)
+	}
+	h.tmuxSince = time.Now().Add(-tmuxSlow - time.Second)
+	a.showTmux(h, h.tmux[0])
+	if a.pendingToast == "" {
+		t.Error("a slow host is not said to be slow")
+	}
+	box := &host{name: "box", conn: connFailed}
+	a.pendingToast = ""
+	a.showTmux(box, h.tmux[0])
+	if a.pendingToast == "" || box.tmuxShowing {
+		t.Errorf("box, not connected: toast %q, showing %v", a.pendingToast, box.tmuxShowing)
+	}
+}
+
+// A view still starting is kept out of the projects, one whose client
+// ended is not.
+func TestTmuxStartingViewHidden(t *testing.T) {
+	_, h := tmuxTestApp(t)
+	cmd := []string{"lys", "__tmux", "work", "1"}
+	s := proto.Session{ID: "v", Panes: []proto.Pane{{ID: "vp", Command: cmd, Status: proto.Idle}}}
+	a := &App{}
+	if !a.tmuxHidden(h, &s) {
+		t.Error("a starting view is listed")
+	}
+	s.Panes[0].Status = proto.Exited
+	if a.tmuxHidden(h, &s) {
+		t.Error("an ended view is hidden")
+	}
+}

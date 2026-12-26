@@ -1286,5 +1286,7 @@
   "setShortcutGlobal": "Works in every app",
   "commonUnlimited": "Unlimited",
   "setImageLimit": "Image Limit",
-  "setImageLimitDetail": "The most the images programs show take in a pane."
+  "setImageLimitDetail": "The most the images programs show take in a pane.",
+  "toastTmuxHostOffline": "{host} isn’t connected.",
+  "toastTmuxHostSlow": "{host} isn’t answering. It may be asleep."
 }
