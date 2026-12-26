@@ -94,3 +94,36 @@ func TestTmuxUnreadKept(t *testing.T) {
 		t.Fatal("box, removed, is remembered")
 	}
 }
+
+// A host back from a lost connection marks what finished meanwhile
+// unread, quietly, and notifies again after.
+func TestTmuxReconnectQuiet(t *testing.T) {
+	a, _ := tmuxTestApp(t)
+	a.set.NotifyDone, a.set.BounceDock = true, false
+	var told []string
+	a.tmuxNotice = func(title string) { told = append(told, title) }
+	box := &host{name: "box", conn: connReady, tmux: []proto.TmuxWindow{{Session: "s", Index: 1, Pane: "%1", Status: proto.Working, Agent: "claude"}}}
+	a.hosts = append(a.hosts, box)
+	a.notifyTmux(true)
+	if !a.tmuxReady["box"] {
+		t.Fatal("box, connected, is not ready")
+	}
+	box.conn = connFailed
+	a.notifyTmux(false)
+	if a.tmuxReady["box"] {
+		t.Fatal("box, lost, is ready")
+	}
+	box.conn, box.tmux[0].Status = connReady, proto.Idle
+	a.notifyTmux(false)
+	if !a.tmuxUnread["box|%1"] || !a.tmuxReady["box"] || len(told) != 0 {
+		t.Fatalf("unread %v, ready %v, told %q", a.tmuxUnread, a.tmuxReady, told)
+	}
+	// Connected, a finish notifies.
+	box.tmux[0].Status = proto.Working
+	a.notifyTmux(false)
+	box.tmux[0].Status = proto.Idle
+	a.notifyTmux(false)
+	if len(told) != 1 {
+		t.Fatalf("told %q, want one", told)
+	}
+}
