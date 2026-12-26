@@ -40,10 +40,10 @@ struct TerminalHostView: NSViewRepresentable {
         // Kero's visual insets live inside the backend as window padding (see
         // KeroTerminalView+Ghostty), so that a padding-color of `extend` can
         // flood them with the content's background and padding balance keeps
-        // the prompt near the pane's bottom edge. The surface keeps a hairline
-        // inset of pane background so a full-screen TUI's fill stops just
-        // short of the pane edges.
-        let frameInset: CGFloat = 2
+        // the prompt near the pane's bottom edge. The surface runs to the pane
+        // card's edges, as in Kero v2: a full-width row such as tmux's status
+        // bar meets the card's rounded corners instead of stopping short of them.
+        let frameInset: CGFloat = 0
         terminal.translatesAutoresizingMaskIntoConstraints = false
         scrollbar.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(terminal)

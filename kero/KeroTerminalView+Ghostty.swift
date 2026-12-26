@@ -78,17 +78,14 @@ extension KeroTerminalView {
             // Kero's insets around the grid live inside ghostty as
             // window-padding so that window-padding-color=extend can flood
             // them with the nearest cell's background — full-screen TUIs
-            // fill the surface while text keeps its breathing room (the
-            // host adds a 2pt pane-background frame around the surface, so
-            // the fill stops just short of the pane edges; these values plus
-            // that frame put the text at least 12pt from the sides and 10pt
-            // from the top/bottom). Balance splits sub-cell remainder across
+            // fill the surface, out to the pane card's edges, while text
+            // stays at least 12pt from the sides and 10pt from the top/bottom. Balance splits sub-cell remainder across
             // both edges instead of leaving what looks like a reserved strip
             // below the final row. Git context is cached per terminal root so
             // tab selection no longer resizes through an intermediate toolbar
             // state and makes that balanced origin move twice.
-            builder.withWindowPaddingX(10)
-            builder.withWindowPaddingY(8)
+            builder.withWindowPaddingX(12)
+            builder.withWindowPaddingY(10)
             builder.withCustom("window-padding-balance", "true")
             builder.withCustom("window-padding-color", "extend")
             // Kero owns the app-level command map. Leaving Ghostty's defaults
