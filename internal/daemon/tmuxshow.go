@@ -125,6 +125,11 @@ func (d *Daemon) tmuxNew(p proto.TmuxNewParams) (proto.Session, error) {
 	if err != nil {
 		return proto.Session{}, fmt.Errorf("tmux: %s", out)
 	}
+	if run := strings.TrimSpace(p.Run); run != "" {
+		if out, err := tmux("send-keys", "-t", pane, "-l", "--", run, ";", "send-keys", "-t", pane, "Enter"); err != nil {
+			return proto.Session{}, fmt.Errorf("tmux: %s", out)
+		}
+	}
 	return d.tmuxShow(proto.TmuxShowParams{Session: session, Index: i, Pane: pane, Name: session, Dir: dir, Project: p.Project, Viewer: p.Viewer})
 }
 
@@ -149,21 +154,82 @@ func (d *Daemon) tmuxWindow(p proto.TmuxWindowParams) error {
 		args = []string{"rename-window", "-t", p.Pane, "--", name}
 	case "close":
 		args = []string{"kill-window", "-t", p.Pane}
+	case "move":
+		to := strings.TrimSpace(p.Name)
+		if to == "" {
+			return errors.New("tmux.window: no session to move to")
+		}
+		// To the end of the session, at the next free index.
+		args = []string{"move-window", "-s", p.Pane, "-t", "=" + to + ":"}
 	default:
-		return fmt.Errorf("tmux.window: no action %q (rename, close)", p.Action)
+		return fmt.Errorf("tmux.window: no action %q (rename, close, move)", p.Action)
 	}
+	return d.runTmux(bin, args)
+}
+
+// runTmux runs a tmux command on State.Tmux's server, then lists its
+// windows anew, for the sidebar to show the change at once.
+func (d *Daemon) runTmux(bin string, args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if out, err := exec.CommandContext(ctx, bin, append(hostTmux(), args...)...).CombinedOutput(); err != nil {
 		return fmt.Errorf("tmux: %s", strings.TrimSpace(string(out)))
 	}
-	// The list shows it at once, not at its next pass.
 	ws := listTmux()
 	d.mu.Lock()
 	d.tmuxWindows = ws
 	d.mu.Unlock()
 	d.changed()
 	return nil
+}
+
+// tmuxSession renames or kills a tmux session of State.Tmux's server
+// (proto.TmuxSessionParams).
+func (d *Daemon) tmuxSession(p proto.TmuxSessionParams) error {
+	bin := tmuxBinary(0, nil)
+	if bin == "" {
+		return errors.New("tmux is not installed")
+	}
+	if strings.TrimSpace(p.Session) == "" {
+		return errors.New("tmux.session: no session")
+	}
+	switch p.Action {
+	case "rename":
+		name := tmuxSessionName(p.Name)
+		if strings.TrimSpace(p.Name) == "" {
+			return errors.New("tmux.session: no name")
+		}
+		return d.runTmux(bin, []string{"rename-session", "-t", "=" + p.Session, "--", name})
+	case "kill":
+		// The linked sessions Lys shows its windows in hold them too:
+		// they go with it.
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_group}")...).Output()
+		cancel()
+		if err != nil {
+			return fmt.Errorf("tmux: %v", err)
+		}
+		group := ""
+		names := map[string]string{}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			n, g, _ := strings.Cut(line, "\t")
+			names[n] = g
+			if n == p.Session {
+				group = g
+			}
+		}
+		if _, ok := names[p.Session]; !ok {
+			return fmt.Errorf("tmux: no session %s", p.Session)
+		}
+		args := []string{"kill-session", "-t", "=" + p.Session}
+		for n, g := range names {
+			if n != p.Session && group != "" && g == group && isLinkedSession(n) {
+				args = append(args, ";", "kill-session", "-t", "="+n)
+			}
+		}
+		return d.runTmux(bin, args)
+	}
+	return fmt.Errorf("tmux.session: no action %q (rename, kill)", p.Action)
 }
 
 // tmuxSessionName makes a name tmux takes for a session: it gives . and :

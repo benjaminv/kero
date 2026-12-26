@@ -65,6 +65,13 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		}
 		return d.tmuxSetup(p)
 
+	case "tmux.session":
+		var p proto.TmuxSessionParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.tmuxSession(p)
+
 	case "tmux.window":
 		var p proto.TmuxWindowParams
 		if err := decode(&p); err != nil {

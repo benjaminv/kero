@@ -794,7 +794,15 @@ type (
 	TmuxWindowParams struct {
 		Pane   string `json:"pane"`
 		Action string `json:"action"`
-		Name   string `json:"name,omitempty"`
+		Name   string `json:"name,omitempty"` // rename's name, move's session
+	}
+	// TmuxSessionParams act on a tmux session of the host's server:
+	// Action "rename" names it Name; "kill" ends it with its windows,
+	// and the sessions grouped with it.
+	TmuxSessionParams struct {
+		Session string `json:"session"`
+		Action  string `json:"action"`
+		Name    string `json:"name,omitempty"`
 	}
 	// TmuxNewParams make a window in the host's tmux, in Dir, in the tmux
 	// session Session (made if there is none), and show it as tmux.show
@@ -802,6 +810,8 @@ type (
 	TmuxNewParams struct {
 		Session string `json:"session"`
 		Dir     string `json:"dir,omitempty"`
+		// Run is typed into the window's shell, which stays after it.
+		Run     string `json:"run,omitempty"`
 		Project string `json:"project,omitempty"`
 		Viewer  string `json:"viewer,omitempty"`
 	}

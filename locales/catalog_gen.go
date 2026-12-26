@@ -1154,6 +1154,96 @@ func (msgs Messages) TmuxCloseLastWindow(session string) string {
 	return Catalog.Format(msgs.locale, "tmuxCloseLastWindow", map[string]any{"session": session})
 }
 
+// TmuxNewClaude says "New Claude Agent"
+// in the language the app shows.
+func TmuxNewClaude() string { return In(i18n.Locale()).TmuxNewClaude() }
+
+// TmuxNewClaude says "New Claude Agent"
+// in the language of msgs.
+func (msgs Messages) TmuxNewClaude() string {
+	return Catalog.Format(msgs.locale, "tmuxNewClaude", nil)
+}
+
+// TmuxMoveTo says "Move to Session"
+// in the language the app shows.
+func TmuxMoveTo() string { return In(i18n.Locale()).TmuxMoveTo() }
+
+// TmuxMoveTo says "Move to Session"
+// in the language of msgs.
+func (msgs Messages) TmuxMoveTo() string {
+	return Catalog.Format(msgs.locale, "tmuxMoveTo", nil)
+}
+
+// TmuxHideSession says "Hide Session"
+// in the language the app shows.
+func TmuxHideSession() string { return In(i18n.Locale()).TmuxHideSession() }
+
+// TmuxHideSession says "Hide Session"
+// in the language of msgs.
+func (msgs Messages) TmuxHideSession() string {
+	return Catalog.Format(msgs.locale, "tmuxHideSession", nil)
+}
+
+// TmuxShowSession says "Show Session"
+// in the language the app shows.
+func TmuxShowSession() string { return In(i18n.Locale()).TmuxShowSession() }
+
+// TmuxShowSession says "Show Session"
+// in the language of msgs.
+func (msgs Messages) TmuxShowSession() string {
+	return Catalog.Format(msgs.locale, "tmuxShowSession", nil)
+}
+
+// TmuxKillSessionMenu says "Kill Session…"
+// in the language the app shows.
+func TmuxKillSessionMenu() string { return In(i18n.Locale()).TmuxKillSessionMenu() }
+
+// TmuxKillSessionMenu says "Kill Session…"
+// in the language of msgs.
+func (msgs Messages) TmuxKillSessionMenu() string {
+	return Catalog.Format(msgs.locale, "tmuxKillSessionMenu", nil)
+}
+
+// TmuxKillSession says "Kill Session"
+// in the language the app shows.
+func TmuxKillSession() string { return In(i18n.Locale()).TmuxKillSession() }
+
+// TmuxKillSession says "Kill Session"
+// in the language of msgs.
+func (msgs Messages) TmuxKillSession() string {
+	return Catalog.Format(msgs.locale, "tmuxKillSession", nil)
+}
+
+// TmuxKillSessionTitle says "Kill the tmux session {name}?"
+// in the language the app shows.
+func TmuxKillSessionTitle(name string) string { return In(i18n.Locale()).TmuxKillSessionTitle(name) }
+
+// TmuxKillSessionTitle says "Kill the tmux session {name}?"
+// in the language of msgs.
+func (msgs Messages) TmuxKillSessionTitle(name string) string {
+	return Catalog.Format(msgs.locale, "tmuxKillSessionTitle", map[string]any{"name": name})
+}
+
+// TmuxKillSessionDetail says "{count, plural, one {Its window ends, with what runs in it.} other {Its # windows end, with what runs in them.}}"
+// in the language the app shows.
+func TmuxKillSessionDetail(count int) string { return In(i18n.Locale()).TmuxKillSessionDetail(count) }
+
+// TmuxKillSessionDetail says "{count, plural, one {Its window ends, with what runs in it.} other {Its # windows end, with what runs in them.}}"
+// in the language of msgs.
+func (msgs Messages) TmuxKillSessionDetail(count int) string {
+	return Catalog.Format(msgs.locale, "tmuxKillSessionDetail", map[string]any{"count": count})
+}
+
+// SidebarHiddenTmux says "{count, plural, one {# hidden tmux session} other {# hidden tmux sessions}}"
+// in the language the app shows.
+func SidebarHiddenTmux(count int) string { return In(i18n.Locale()).SidebarHiddenTmux(count) }
+
+// SidebarHiddenTmux says "{count, plural, one {# hidden tmux session} other {# hidden tmux sessions}}"
+// in the language of msgs.
+func (msgs Messages) SidebarHiddenTmux(count int) string {
+	return Catalog.Format(msgs.locale, "sidebarHiddenTmux", map[string]any{"count": count})
+}
+
 // SetTmuxSetup says "tmux setup"
 // in the language the app shows.
 func SetTmuxSetup() string { return In(i18n.Locale()).SetTmuxSetup() }

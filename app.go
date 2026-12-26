@@ -43,6 +43,9 @@ const (
 // are kerod's.
 type prefs struct {
 	Selected string `json:"selected,omitempty"`
+	// TmuxHidden are the tmux sessions the sidebar folds away, by
+	// host:session.
+	TmuxHidden map[string]bool `json:"tmuxHidden,omitempty"`
 	// SSHHosts: the hosts of ~/.ssh/config were added once (sshhosts.go).
 	SSHHosts      bool            `json:"sshHosts,omitempty"`
 	SidebarWidth  float32         `json:"sidebarWidth,omitempty"`
@@ -142,6 +145,7 @@ type App struct {
 	renamingProject string
 	renameBuf       string
 	tmuxRenaming    string      // the tmux pane whose window's name is edited
+	tmuxRenamingSes string      // the host:session whose tmux session's name is edited
 	projMove        projectMove // the project dragged in the sidebar
 
 	renameFrames int

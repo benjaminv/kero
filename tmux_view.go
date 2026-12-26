@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -16,17 +17,62 @@ import (
 // (kerod's tmux.show), which changes window as other rows are clicked.
 
 // tmuxGroups shows the host's tmux sessions and their windows.
+// The sessions the user hid fold under a line of their count.
 func (a *App) tmuxGroups(c *ui.Context, pal *palette, h *host, gi, n *int) {
 	shown := a.tmuxShown(h)
+	var hidden [][]proto.TmuxWindow
 	for i := 0; i < len(h.tmux); {
 		j := i
 		for j < len(h.tmux) && h.tmux[j].Session == h.tmux[i].Session {
 			j++
 		}
-		a.tmuxGroup(c, pal, h, h.tmux[i:j], shown, *gi)
-		*gi++
+		if a.prefs.TmuxHidden[h.name+":"+h.tmux[i].Session] {
+			hidden = append(hidden, h.tmux[i:j])
+		} else {
+			a.tmuxGroup(c, pal, h, h.tmux[i:j], shown, *gi)
+			*gi++
+		}
 		i = j
 	}
+	if len(hidden) == 0 {
+		return
+	}
+	key := "tmuxhidden:" + h.name
+	open := a.prefs.Collapsed[key] // folded unless unfolded
+	inset := float32(rowInset)
+	if pal.dark {
+		inset++
+	}
+	line := ui.Row(c.Key("hidden-"+h.name)).Height(24).Margin(14, 0, 2, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
+	if line.Clicked() {
+		a.toggleProject(key)
+	}
+	line.Children(func() {
+		ui.Text(c, locales.SidebarHiddenTmux(len(hidden))).FontSize(12).TextColor(pal.textFaint).SingleLine()
+		chev := ui.Icon(c, chevronIcon).Size(10, 10).TextColor(pal.textFaint)
+		chev.Rotate(chev.AnimateTo("turn", 90*b2f(open), ui.Snappy))
+	})
+	*gi++
+	if !open {
+		return
+	}
+	for _, ws := range hidden {
+		a.tmuxGroup(c, pal, h, ws, shown, *gi)
+		*gi++
+	}
+}
+
+// hideTmux hides or shows a tmux session in the sidebar.
+func (a *App) hideTmux(h *host, session string, hide bool) {
+	if a.prefs.TmuxHidden == nil {
+		a.prefs.TmuxHidden = map[string]bool{}
+	}
+	if hide {
+		a.prefs.TmuxHidden[h.name+":"+session] = true
+	} else {
+		delete(a.prefs.TmuxHidden, h.name+":"+session)
+	}
+	a.savePrefs()
 }
 
 // tmuxShown returns the tmux pane the selected session shows, if it is
@@ -55,9 +101,46 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 		inset++
 	}
 	hdr := ui.Row(c.Key("tmux-"+key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
-	if hdr.Clicked() {
+	sesKey := h.name + ":" + session
+	renaming := a.tmuxRenamingSes == sesKey
+	if hdr.Clicked() && !renaming {
 		a.toggleProject(key)
 	}
+	if hdr.DoubleClicked() {
+		a.tmuxRenamingSes, a.renameBuf, a.renameFrames = sesKey, session, 0
+	}
+	hiddenNow := a.prefs.TmuxHidden[sesKey]
+	hdr.ContextMenu(func(m *ui.Menu) {
+		if m.Item(locales.TmuxNewWindow()).Chosen() {
+			a.newTmuxWindowIn(h, ws[0])
+		}
+		if m.Item(locales.TmuxNewClaude()).Chosen() {
+			a.newClaudeIn(h, ws[0])
+		}
+		if m.Item(locales.SessionRename()).Chosen() {
+			a.tmuxRenamingSes, a.renameBuf, a.renameFrames = sesKey, session, 0
+		}
+		if hiddenNow {
+			if m.Item(locales.TmuxShowSession()).Chosen() {
+				a.hideTmux(h, session, false)
+			}
+		} else if m.Item(locales.TmuxHideSession()).Chosen() {
+			a.hideTmux(h, session, true)
+		}
+		m.Separator()
+		if m.Item(locales.TmuxKillSessionMenu()).Chosen() {
+			a.confirm = &confirmation{
+				open:    true,
+				title:   locales.TmuxKillSessionTitle(session),
+				detail:  locales.TmuxKillSessionDetail(len(ws)),
+				action:  locales.TmuxKillSession(),
+				destroy: true,
+				run: func() {
+					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "kill"}, nil)
+				},
+			}
+		}
+	})
 	needs := 0
 	for _, w := range ws {
 		if w.Status == proto.Waiting {
@@ -65,6 +148,25 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 		}
 	}
 	hdr.Children(func() {
+		if renaming {
+			in := ui.TextInputBase(c.Key("rename"), &a.renameBuf).Grow(1).MinWidth(0).FontSize(12.5).FontWeight(600).AutoFocus()
+			switch {
+			case in.Shortcut(0, ui.KeyEscape):
+				a.tmuxRenamingSes = ""
+				a.focusTerminal()
+			case in.Submitted() || !in.Focused() && !in.Pressed() && in.Valid() && a.renameStarted(c):
+				a.tmuxRenamingSes = ""
+				if nm := strings.TrimSpace(a.renameBuf); nm != "" && nm != session {
+					a.callOn(h, "tmux.session", proto.TmuxSessionParams{Session: session, Action: "rename", Name: nm}, nil)
+					if hiddenNow {
+						a.hideTmux(h, session, false)
+						a.hideTmux(h, nm, true)
+					}
+				}
+				a.focusTerminal()
+			}
+			return
+		}
 		ui.Text(c, session).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 		ui.Spacer(c)
 		if needs > 0 {
@@ -115,6 +217,24 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 		}
 		if m.Item(locales.TmuxNewWindow()).Chosen() {
 			a.newTmuxWindowIn(h, w)
+		}
+		if m.Item(locales.TmuxNewClaude()).Chosen() {
+			a.newClaudeIn(h, w)
+		}
+		var others []string
+		for _, o := range h.tmux {
+			if o.Session != w.Session && !slices.Contains(others, o.Session) {
+				others = append(others, o.Session)
+			}
+		}
+		if len(others) > 0 {
+			m.Submenu(locales.TmuxMoveTo(), func(m *ui.Menu) {
+				for _, o := range others {
+					if m.Item(o).Chosen() {
+						a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "move", Name: o}, nil)
+					}
+				}
+			})
 		}
 		m.Separator()
 		if m.Item(locales.TmuxCloseWindow()).Chosen() {
@@ -309,6 +429,16 @@ func (a *App) newTmuxWindow(h *host, p proto.CreateParams) {
 // directory, and shows it.
 func (a *App) newTmuxWindowIn(h *host, w proto.TmuxWindow) {
 	tp := proto.TmuxNewParams{Session: w.Session, Dir: w.Dir}
+	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
+		tp.Project, tp.Viewer = s.Project, s.ID
+	}
+	a.callTmuxNew(h, tp)
+}
+
+// newClaudeIn starts Claude Code in a new window of w's tmux session, in
+// w's folder: typed into its shell, which stays after Claude.
+func (a *App) newClaudeIn(h *host, w proto.TmuxWindow) {
+	tp := proto.TmuxNewParams{Session: w.Session, Dir: w.Dir, Run: "claude"}
 	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
 		tp.Project, tp.Viewer = s.Project, s.ID
 	}
