@@ -538,7 +538,7 @@ func (a *App) hostGroups(h *host) []group {
 		known[p.ID] = true
 		g := group{host: h, project: p}
 		for i := range a.st.Sessions {
-			// What shows tmux windows, the tmux groups list.
+			// Sessions that show tmux windows are listed under the tmux groups instead.
 			if a.st.Sessions[i].Project == p.ID && !a.tmuxHidden(h, &a.st.Sessions[i]) {
 				g.sessions = append(g.sessions, &a.st.Sessions[i])
 			}
