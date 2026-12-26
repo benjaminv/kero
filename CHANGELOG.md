@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0-alpha.4
+
+- Drag a tmux window's row to reorder it, or onto another session to move
+  it there. Drag a tmux session's heading to reorder the sessions.
+- Click a machine's heading to fold or unfold everything under it.
+- A tmux window whose agent is working shows the turning ring.
+- Restart on This Computer's heading restarts the Lys server on this Mac.
+- The menu bar logo has the icon's three arcs of light.
+
 ## 2.0.0-alpha.3
 
 - This computer's tmux sessions show in the sidebar when Lys is opened
