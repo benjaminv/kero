@@ -468,7 +468,7 @@ run_apply() {
   for s in $SCRIPTS; do
     # A newer copy (from a newer Kero or align-setup) is never replaced by an older one.
     if [ -f "$BIN/$s" ] && ! cmp -s "$here/bin/$s" "$BIN/$s" && [ "$BIN/$s" -nt "$here/bin/$s" ]; then
-      say "script:$s" newer "installed copy is newer than Kero's; left as it is"; continue
+      say "script:$s" newer "installed copy is newer than Lys's; left as it is"; continue
     fi
     install_file "$BIN/$s" "$here/bin/$s" 755 && say "script:$s" ok
   done
