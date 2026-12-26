@@ -137,7 +137,7 @@
   "setForwardsNoneDetail": "Add one below.",
   "setForwardAdd": "Add a Forward",
   "setForwardName": "Name",
-  "setForwardHost": "Host: oracle",
+  "setForwardHost": "Host: myserver",
   "setForwardPort": "Port",
   "setForwardTarget": "Target: localhost:3000",
   "setForwardLocal": "Local",

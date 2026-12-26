@@ -116,7 +116,7 @@
   "setForwardsNoneDetail": "下で追加できます。",
   "setForwardAdd": "フォワードを追加",
   "setForwardName": "名前",
-  "setForwardHost": "ホスト: oracle",
+  "setForwardHost": "ホスト: myserver",
   "setForwardPort": "ポート",
   "setForwardTarget": "ターゲット: localhost:3000",
   "setForwardLocal": "ローカル",

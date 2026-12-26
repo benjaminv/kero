@@ -1224,11 +1224,11 @@ func (msgs Messages) SetForwardName() string {
 	return Catalog.Format(msgs.locale, "setForwardName", nil)
 }
 
-// SetForwardHost says "Host: oracle"
+// SetForwardHost says "Host: myserver"
 // in the language the app shows.
 func SetForwardHost() string { return In(i18n.Locale()).SetForwardHost() }
 
-// SetForwardHost says "Host: oracle"
+// SetForwardHost says "Host: myserver"
 // in the language of msgs.
 func (msgs Messages) SetForwardHost() string {
 	return Catalog.Format(msgs.locale, "setForwardHost", nil)

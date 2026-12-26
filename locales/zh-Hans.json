@@ -116,7 +116,7 @@
   "setForwardsNoneDetail": "可以在下方添加。",
   "setForwardAdd": "添加转发",
   "setForwardName": "名称",
-  "setForwardHost": "主机: oracle",
+  "setForwardHost": "主机: myserver",
   "setForwardPort": "端口",
   "setForwardTarget": "目标: localhost:3000",
   "setForwardLocal": "本地",
