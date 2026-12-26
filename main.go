@@ -83,7 +83,7 @@ func runApp() {
 	mygo.Use(native.Plugin)
 	a := newApp()
 	a.addSSHHosts()
-	// A prerelease build, as Lys Beta's alphas, takes the next prerelease.
+	// A prerelease build, as Lys 2's alphas, takes the next prerelease.
 	if strings.Contains(mygo.App.Version(), "-") {
 		mygo.Updater.SetPrereleases(true)
 	}
