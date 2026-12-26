@@ -24,4 +24,4 @@ jobs:
             echo "::error::$tag has no draft release to publish"
             exit 1
           fi
-          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false

@@ -143,6 +143,26 @@ type State struct {
 	// anew (the conversations method) rather than have them in every
 	// state.
 	Conversations uint64 `json:"conversations,omitempty"`
+	// Tmux is the host's tmux windows, of its default server, with the
+	// agent each runs and its status: sessions that run in tmux, Lys's
+	// own and others, which outlive kerod and are reached by attaching.
+	Tmux []TmuxWindow `json:"tmux,omitempty"`
+}
+
+// TmuxWindow is a window of a tmux session on the host, as of its active
+// pane.
+type TmuxWindow struct {
+	Session string `json:"session"`
+	Index   int    `json:"index"`
+	Name    string `json:"name,omitempty"`  // the window's
+	Pane    string `json:"pane"`            // tmux's id of the active pane, as %3
+	Title   string `json:"title,omitempty"` // the pane's, as the agent sets it
+	Dir     string `json:"dir,omitempty"`
+	Process string `json:"process,omitempty"`
+	Agent   string `json:"agent,omitempty"`
+	Status  Status `json:"status,omitempty"`
+	// Attached tells that a client shows the window's session.
+	Attached bool `json:"attached,omitempty"`
 }
 
 // Project groups sessions, usually those of one repository.

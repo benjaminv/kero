@@ -110,7 +110,9 @@ function Install-Lys {
 		# This script, run from the repository: the latest release.
 		[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 		# The newest tagged lys2-v: the repository also holds Lys 1.x's releases.
-		$v = ([string]((Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases?per_page=50") | Where-Object { $_.tag_name -match '^lys2-v[0-9]' } | Select-Object -First 1).tag_name).Substring(6)
+		$tag = [string]((Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases?per_page=50") | Where-Object { $_.tag_name -match '^lys2-v[0-9]' -and -not $_.prerelease } | Select-Object -First 1).tag_name
+		if (-not $tag) { Fail "could not find Lys's latest release" }
+		$v = $tag.Substring(6)
 	}
 	if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') { Fail "$v is not a version of Lys" }
 

@@ -15,3 +15,5 @@ type tmuxView struct {
 func (s *pane) followTmux(int, time.Time) {}
 
 func (s *pane) tmuxShown(time.Time) (tmuxView, bool) { return tmuxView{}, false }
+
+func (d *Daemon) tmuxLoop() {}

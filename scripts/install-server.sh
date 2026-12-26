@@ -168,7 +168,11 @@ main() {
 	@*) # This script, run from the repository: the latest release.
 		# The newest tagged lys2-v: the repository also holds Lys 1.x's
 		# releases (lys-v1.5.3), which ship no server.
-		version="$(fetch "https://api.github.com/repos/$repo/releases?per_page=50" | sed -n 's/.*"tag_name": *"lys2-v\([0-9][^"]*\)".*/\1/p' | head -n 1)"
+		# Not a pre-release, as the app's updater offers none: a release's
+		# "prerelease" comes after its "tag_name".
+		version="$(fetch "https://api.github.com/repos/$repo/releases?per_page=50" | tr ',' '\n' | awk '
+			/"tag_name": *"/ { t = $0; sub(/.*"tag_name": *"/, "", t); sub(/".*/, "", t) }
+			/"prerelease": *false/ && t ~ /^lys2-v[0-9]/ { sub(/^lys2-v/, "", t); print t; exit }')"
 		[ -n "$version" ] || fail "could not find Lys's latest release"
 		;;
 	esac

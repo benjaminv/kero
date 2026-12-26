@@ -55,6 +55,8 @@ type Daemon struct {
 	unrestored []savedSession
 	panes      map[string]*pane
 	subs       map[*controlConn]struct{}
+	// tmuxWindows is the host's tmux windows, as tmuxLoop last saw them.
+	tmuxWindows []proto.TmuxWindow
 	// watchers are the connections that follow the state and notices,
 	// as kero events does, but are no app: no action, select or browser
 	// call goes to them, nor do they count as an app being open.
@@ -230,6 +232,7 @@ func Run(opts Options) error {
 	go d.broadcastLoop()
 	go d.saveLoop()
 	go d.tickLoop()
+	go d.tmuxLoop()
 	go d.git.loop()
 	uid := os.Getuid()
 	go func() {

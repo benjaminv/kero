@@ -144,15 +144,17 @@ func Latest(ctx context.Context) (string, error) {
 // releases, newest first, whose tag is TagPrefix and a version.
 func latestTag(list []byte) (string, error) {
 	var rs []struct {
-		Tag   string `json:"tag_name"`
-		Draft bool   `json:"draft"`
+		Tag        string `json:"tag_name"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
 	}
 	if err := json.Unmarshal(list, &rs); err != nil {
 		return "", err
 	}
 	for _, r := range rs {
 		v, ok := strings.CutPrefix(r.Tag, TagPrefix)
-		if !r.Draft && ok && v != "" && v[0] >= '0' && v[0] <= '9' {
+		// Not a pre-release: the app's updater (mygo's) offers none.
+		if !r.Draft && !r.Prerelease && ok && v != "" && v[0] >= '0' && v[0] <= '9' {
 			return v, nil
 		}
 	}
