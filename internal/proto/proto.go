@@ -845,6 +845,9 @@ type (
 		Dir     string `json:"dir,omitempty"`
 		Project string `json:"project,omitempty"`
 		Viewer  string `json:"viewer,omitempty"`
+		// Bar colours tmux's status bar where Lys shows the window, as
+		// #rrggbb: the host's colour in the sidebar.
+		Bar string `json:"bar,omitempty"`
 	}
 	// CloseParams closes a session; RemoveWorktree removes the worktree
 	// kero made for it too, unless another session works in it, and

@@ -67,6 +67,9 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 // tmuxCommand is the command of a pane that shows p's window.
 func (d *Daemon) tmuxCommand(p proto.TmuxShowParams) []string {
 	cmd := append([]string{d.exe, "__tmux"}, hostTmux()...)
+	if shell.TmuxBar(p.Bar) != "" {
+		cmd = append(cmd, "--bar", p.Bar)
+	}
 	cmd = append(cmd, p.Session, strconv.Itoa(p.Index))
 	if p.Pane != "" {
 		cmd = append(cmd, p.Pane)
@@ -325,14 +328,18 @@ func switchTmux(v tmuxView, p proto.TmuxShowParams) error {
 	// session gone since the list makes a new, empty group of the name.
 	args := append([]string{}, v.socket...)
 	args = append(args, "has-session", "-t", "="+p.Session)
+	target := v.session
 	if v.clients == 1 && isLinkedTo(v.session, p.Session) {
 		args = append(args, ";", "select-window", "-t", "="+v.session+":"+strconv.Itoa(p.Index))
 	} else {
-		linked := shell.TmuxLinked(p.Session)
+		target = shell.TmuxLinked(p.Session)
 		args = append(args,
-			";", "new-session", "-d", "-t", "="+p.Session, "-s", linked,
-			";", "select-window", "-t", "="+linked+":"+strconv.Itoa(p.Index),
-			";", "switch-client", "-c", v.tty, "-t", "="+linked)
+			";", "new-session", "-d", "-t", "="+p.Session, "-s", target,
+			";", "select-window", "-t", "="+target+":"+strconv.Itoa(p.Index),
+			";", "switch-client", "-c", v.tty, "-t", "="+target)
+	}
+	if style := shell.TmuxBar(p.Bar); style != "" {
+		args = append(args, ";", "set-option", "-t", "="+target+":", "status-style", style)
 	}
 	if p.Pane != "" {
 		// Selecting a pane changes its window's, never a session's window.

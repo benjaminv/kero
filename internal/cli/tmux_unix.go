@@ -10,17 +10,22 @@ import (
 	"kero/internal/shell"
 )
 
-// tmuxAttach is `lys __tmux [-L server] <session> <index> [pane]`, which a
-// session kerod's tmux.show starts runs: it shows the window through a new
-// session of tmux's linked to session's, named anew each run, so that the
-// window's other clients stay on theirs.
+// tmuxAttach is `lys __tmux [-L server] [--bar #rrggbb] <session> <index>
+// [pane]`, which a session kerod's tmux.show starts runs: it shows the
+// window through a new session of tmux's linked to session's, named anew
+// each run, so that the window's other clients stay on theirs. --bar
+// colours that session's status bar, the user's others keeping theirs.
 func tmuxAttach(args []string) error {
 	var socket []string
 	if len(args) >= 2 && args[0] == "-L" {
 		socket, args = args[:2], args[2:]
 	}
+	style := ""
+	if len(args) >= 2 && args[0] == "--bar" {
+		style, args = shell.TmuxBar(args[1]), args[2:]
+	}
 	if len(args) < 2 {
-		return usageErr("lys __tmux [-L server] <session> <index> [pane]")
+		return usageErr("lys __tmux [-L server] [--bar #rrggbb] <session> <index> [pane]")
 	}
 	bin := shell.Tmux()
 	if bin == "" {
@@ -34,6 +39,9 @@ func tmuxAttach(args []string) error {
 	argv = append(argv, "has-session", "-t", "="+session,
 		";", "new-session", "-t", "="+session, "-s", linked,
 		";", "select-window", "-t", "="+linked+":"+index)
+	if style != "" {
+		argv = append(argv, ";", "set-option", "-t", "="+linked+":", "status-style", style)
+	}
 	if len(args) > 2 {
 		argv = append(argv, ";", "select-pane", "-t", args[2])
 	}

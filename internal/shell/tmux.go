@@ -29,3 +29,15 @@ func TmuxLinked(session string) string {
 	rand.Read(b)
 	return session + "-lys-" + hex.EncodeToString(b)
 }
+
+// TmuxBar is the status-style of a tmux status bar coloured c, #rrggbb,
+// with white text; "" for anything else, which tmux is never given.
+func TmuxBar(c string) string {
+	if len(c) != 7 || c[0] != '#' {
+		return ""
+	}
+	if _, err := hex.DecodeString(c[1:]); err != nil {
+		return ""
+	}
+	return "bg=" + c + ",fg=#ffffff"
+}

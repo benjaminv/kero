@@ -24,6 +24,22 @@ var hostColors = map[string][2]ui.Color{
 	"pink":   {ui.Hex("#cf4c7c"), ui.Hex("#f58fb5")},
 }
 
+// tmuxBar is the colour of tmux's status bar where Lys shows a host's
+// window, #rrggbb: the host's colour, deep enough for white text. This
+// machine has none, and its bar stays the user's.
+func tmuxBar(h *host) string {
+	if !h.remote() {
+		return ""
+	}
+	return hostBarHex[hostColorName(h)]
+}
+
+// hostBarHex are the light colours of hostColors, as text.
+var hostBarHex = map[string]string{
+	"red": "#d9453b", "orange": "#dc6a1f", "amber": "#b8860b", "green": "#3a8f47",
+	"teal": "#13897b", "blue": "#3b6cf6", "purple": "#8257e6", "pink": "#cf4c7c",
+}
+
 // hostColorName is a host's color: its own, else the one its name picks,
 // which stays the same from run to run.
 func hostColorName(h *host) string {
