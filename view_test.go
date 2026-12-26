@@ -490,7 +490,7 @@ func TestRestartStaleDaemon(t *testing.T) {
 		t.Fatalf("no chip to restart kerod: %v; texts %q", err, tt.Texts())
 	}
 	tt.Frame()
-	if a.confirm == nil || !strings.Contains(a.confirm.detail, "Kero 1.9.0") {
+	if a.confirm == nil || !strings.Contains(a.confirm.detail, "Lys 1.9.0") {
 		t.Fatalf("no question before the restart: %+v", a.confirm)
 	}
 

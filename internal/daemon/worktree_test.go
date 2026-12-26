@@ -46,7 +46,7 @@ func TestWorktreeSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(repo, ".kero", "worktrees", "fix-login")
+	want := filepath.Join(repo, ".lys", "worktrees", "fix-login")
 	wt := s.Worktree
 	if wt == nil || wt.Path != want || wt.Branch != "fix/login" || wt.Base != "main" || wt.Main != repo || s.Project != "pr" {
 		t.Fatalf("session %+v, worktree %+v", s, wt)
@@ -150,7 +150,7 @@ func TestWorktreeGoneWhenPaneFails(t *testing.T) {
 	if _, err := d.create(proto.CreateParams{Dir: repo, Worktree: "fix/login"}); err == nil {
 		t.Fatal("made a session whose pane cannot start")
 	}
-	path := filepath.Join(repo, ".kero", "worktrees", "fix-login")
+	path := filepath.Join(repo, ".lys", "worktrees", "fix-login")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("the worktree of the session that never started stays: %v", err)
 	}
