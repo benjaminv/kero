@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0-alpha.3
+
+- This computer's tmux sessions show in the sidebar when Lys is opened
+  from Finder or the Dock.
+- A tmux session's heading has a collapse arrow and a window count, as a
+  project's does.
+- The menu bar shows the Lys logo.
+- Lys Beta updates itself from Settings › General › Check for Updates, and
+  updates the Lys server on other machines from Settings › Hosts.
+
 ## 2.1.36
 
 - **New sessions start in** in Settings › General takes a folder of your
