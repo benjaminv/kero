@@ -27,7 +27,7 @@ final class AlacrittyTerminalView: NSView, TerminalBackendSurface, NSUserInterfa
 
     /// Matches the window padding Kero's Ghostty panes use, so a pane looks
     /// the same whichever backend drew it.
-    private static let padding = CGPoint(x: 10, y: 8)
+    private static let padding = CGPoint(x: 12, y: 10)
     private static let scrollbackLines = 10_000
 
     private var handle: OpaquePointer?
