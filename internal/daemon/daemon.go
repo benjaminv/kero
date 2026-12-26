@@ -537,6 +537,9 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 			k == "ITERM_SESSION_ID", k == "WINDOWID", k == "KITTY_WINDOW_ID", k == "LC_TERMINAL", k == "LC_TERMINAL_VERSION",
 			k == "LYS_SESSION", k == "LYS_PANE", k == "LYS_HOST", k == "LYS_ZDOTDIR", k == takeoverEnv, k == "LYS_SERVICE", k == "INVOCATION_ID", k == "MYGO_GHOSTTY_VT", k == "TMUX", k == "TMUX_PANE",
 			strings.HasPrefix(k, "CLAUDE_CODE_"), strings.HasPrefix(k, "GHOSTTY_"),
+			// Kero's own, from a Lys started in a Kero pane: Kero's hooks
+			// and CLI in a Lys pane would take it for one of Kero's.
+			strings.HasPrefix(k, "KERO"),
 			strings.HasPrefix(k, "VSCODE_"), strings.HasPrefix(k, "__CF"), k == "XPC_SERVICE_NAME":
 			continue
 		}
