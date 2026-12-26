@@ -33,7 +33,7 @@ import (
 
 // PublicKey checks Kero's releases: mygo.json's updates.publicKey, whose
 // private key signs the app's updates and the server build's archives.
-const PublicKey = "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ="
+const PublicKey = "99leuX9yGvCpR5FuwnUcxgWvvzZSq95GUkSQxmUYGqc="
 
 // Repo is the GitHub repository of Lys's releases.
 const Repo = "benjaminv/lys"
