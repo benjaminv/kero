@@ -6,7 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"kero/internal/proto"
 )
 
 func TestTmuxSocket(t *testing.T) {
@@ -57,5 +60,18 @@ func TestTmuxBinaryWithAServicePath(t *testing.T) {
 	}
 	if got := tmuxBinary(0, []string{"tmux"}); got == "" {
 		t.Errorf("tmuxBinary found no tmux, want one such as %s", want)
+	}
+}
+
+// A pane showing a window keeps the host's bar colour for a restore.
+func TestTmuxCommandBar(t *testing.T) {
+	d := &Daemon{exe: "lys"}
+	cmd := strings.Join(d.tmuxCommand(proto.TmuxShowParams{Session: "Dc", Index: 2, Bar: "#3a8f47"}), " ")
+	if !strings.Contains(cmd, "__tmux") || !strings.Contains(cmd, "--bar #3a8f47 Dc 2") {
+		t.Errorf("command %q", cmd)
+	}
+	cmd = strings.Join(d.tmuxCommand(proto.TmuxShowParams{Session: "Dc", Index: 2, Bar: "x;y"}), " ")
+	if strings.Contains(cmd, "--bar") {
+		t.Errorf("a bar that is no colour: %q", cmd)
 	}
 }

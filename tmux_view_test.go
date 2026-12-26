@@ -236,9 +236,12 @@ func TestTmuxBarColour(t *testing.T) {
 			t.Errorf("%s: bar %q, not its light colour", name, hex)
 		}
 	}
-	a, h := tmuxTestApp(t)
+	_, h := tmuxTestApp(t)
 	if tmuxBar(h) != "" {
 		t.Errorf("this machine's bar is %q", tmuxBar(h))
 	}
-	_ = a
+	box := &host{name: "box", cfg: settings.Host{Name: "box", Color: "green"}}
+	if got := tmuxBar(box); got != "#3a8f47" {
+		t.Errorf("box's bar is %q, want green's", got)
+	}
 }

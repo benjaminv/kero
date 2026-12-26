@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	"kero/internal/proto"
 	"kero/locales"
 
@@ -8,9 +10,33 @@ import (
 )
 
 // tmuxKey names a tmux window for notifications by its host and its pane,
-// which tmux keeps while the window lives, whatever it is moved or renamed to.
+// which tmux keeps while the window lives, whatever it is moved or renamed
+// to. A pane's id (%3) has no "|", so the host is all before the last.
 func tmuxKey(h *host, w proto.TmuxWindow) string {
-	return h.name + "\x00" + w.Pane
+	return h.name + "|" + w.Pane
+}
+
+// tmuxKeyHost is the host's name in a tmuxKey.
+func tmuxKeyHost(k string) string {
+	return k[:strings.LastIndex(k, "|")]
+}
+
+// tmuxInSessions is the tmux panes a host's own sessions show, where the
+// user attached tmux by hand: the session tells of their agents already.
+func (a *App) tmuxInSessions(h *host) map[string]bool {
+	in := map[string]bool{}
+	for i := range a.st.Sessions {
+		s := &a.st.Sessions[i]
+		if a.hostOf(s.ID) != h || a.tmuxHidden(h, s) {
+			continue
+		}
+		for _, p := range s.Panes {
+			if p.Tmux != "" {
+				in[p.Tmux] = true
+			}
+		}
+	}
+	return in
 }
 
 // tmuxWatching reports whether the user looks at a tmux window: it is in
@@ -42,18 +68,23 @@ func (a *App) notifyTmux(first bool) (waiting, unread int) {
 	if a.tmuxStatuses == nil {
 		a.tmuxStatuses, a.tmuxUnread = map[string]proto.Status{}, map[string]bool{}
 	}
-	live := map[string]bool{}
+	live, listed := map[string]bool{}, map[string]bool{}
 	for _, h := range a.hosts {
-		// What a lost host's windows said is old news.
+		listed[h.name] = false
+		// What a lost host's windows said is old news. Its marks stay for
+		// when it is back.
 		if h.remote() && h.conn != connReady {
 			continue
 		}
+		// A list that failed is empty: it tells no window went.
+		listed[h.name] = len(h.tmux) > 0
+		inSessions := a.tmuxInSessions(h)
 		for _, w := range h.tmux {
-			if w.Status == "" {
-				continue
-			}
 			k := tmuxKey(h, w)
 			live[k] = true
+			if w.Status == "" || inSessions[w.Pane] {
+				continue
+			}
 			prev, seen := a.tmuxStatuses[k]
 			a.tmuxStatuses[k] = w.Status
 			watching := a.tmuxWatching(h, w)
@@ -92,8 +123,11 @@ func (a *App) notifyTmux(first bool) (waiting, unread int) {
 			a.showTmuxNotification(h, w, k, title, body)
 		}
 	}
+	// Forget the windows gone from a host's list, and every one of a
+	// host removed.
 	for k := range a.tmuxStatuses {
-		if !live[k] {
+		host := tmuxKeyHost(k)
+		if on, known := listed[host]; !known || on && !live[k] {
 			delete(a.tmuxStatuses, k)
 			delete(a.tmuxUnread, k)
 		}

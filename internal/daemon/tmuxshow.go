@@ -338,12 +338,13 @@ func switchTmux(v tmuxView, p proto.TmuxShowParams) error {
 			";", "select-window", "-t", "="+target+":"+strconv.Itoa(p.Index),
 			";", "switch-client", "-c", v.tty, "-t", "="+target)
 	}
-	if style := shell.TmuxBar(p.Bar); style != "" {
-		args = append(args, ";", "set-option", "-t", "="+target+":", "status-style", style)
-	}
 	if p.Pane != "" {
 		// Selecting a pane changes its window's, never a session's window.
 		args = append(args, ";", "select-pane", "-t", p.Pane)
+	}
+	// Last, so that tmux stops at nothing that matters should it fail.
+	if style := shell.TmuxBar(p.Bar); style != "" {
+		args = append(args, ";", "set-option", "-t", "="+target+":", "status-style", style)
 	}
 	if out, err := tmuxCommand(ctx, v.bin, args...).CombinedOutput(); err != nil {
 		return errors.New(strings.TrimSpace(string(out)))

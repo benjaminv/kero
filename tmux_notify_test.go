@@ -43,7 +43,54 @@ func TestTmuxUnread(t *testing.T) {
 	// A window gone is forgotten.
 	h.tmux = h.tmux[1:]
 	a.notifyTmux(false)
-	if _, ok := a.tmuxStatuses[":%1"]; ok || len(a.tmuxStatuses) != 2 {
+	if _, ok := a.tmuxStatuses["|%1"]; ok || len(a.tmuxStatuses) != 2 {
 		t.Fatalf("statuses %v", a.tmuxStatuses)
+	}
+}
+
+// A window shown in a session of the user's, where they attached tmux by
+// hand, is that session's to tell of: counted once.
+func TestTmuxInSessionCountsOnce(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	a.set.NotifyDone, a.set.NotifyWaiting = false, false
+	a.st.Sessions = append(a.st.Sessions, proto.Session{ID: "own", Name: "shell", Pane: proto.Pane{ID: "op", Tmux: "%2", Progress: -1}, Panes: []proto.Pane{{ID: "op", Tmux: "%2", Progress: -1}}})
+	a.mergeState(h, a.st)
+	h.tmux[1].Status = proto.Waiting
+	if w, _ := a.notifyTmux(true); w != 0 {
+		t.Errorf("waiting %d: the session counts web already", w)
+	}
+}
+
+// A lost host keeps its windows' unread marks, and a list that failed
+// forgets none.
+func TestTmuxUnreadKept(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	a.set.NotifyDone, a.set.NotifyWaiting = false, false
+	h.tmux[0].Status = proto.Working
+	a.notifyTmux(true)
+	h.tmux[0].Status = proto.Idle
+	a.notifyTmux(false)
+	k := tmuxKey(h, h.tmux[0])
+	if !a.tmuxUnread[k] {
+		t.Fatal("api is not unread")
+	}
+	ws := h.tmux
+	h.tmux = nil
+	a.notifyTmux(false)
+	if !a.tmuxUnread[k] {
+		t.Fatal("an empty list forgot api's mark")
+	}
+	h.tmux = ws
+	box := &host{name: "box"}
+	a.hosts = append(a.hosts, box)
+	a.tmuxUnread["box|%9"], a.tmuxStatuses["box|%9"] = true, proto.Idle
+	a.notifyTmux(false)
+	if !a.tmuxUnread["box|%9"] {
+		t.Fatal("box, not connected, lost its mark")
+	}
+	a.hosts = a.hosts[:len(a.hosts)-1]
+	a.notifyTmux(false)
+	if _, ok := a.tmuxStatuses["box|%9"]; ok {
+		t.Fatal("box, removed, is remembered")
 	}
 }
