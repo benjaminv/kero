@@ -45,7 +45,9 @@ const ClientHeader = "Lys-Client"
 // in order: a server install, the command line tool a desktop install
 // links, the PATH, the apps. The last are of Windows, whose sh, as Git's,
 // has its home in the user's profile. None is Kero's: a host may run Kero
-// too, and Lys never attaches to its kerod.
+// too, and Lys never attaches to its kerod. No app path either: Lys 1.x is
+// /Applications/Lys.app, whose bundle has a `lys` too, and disks that
+// ignore case would find it for this app's name.
 var BridgeLocations = []string{
 	`$HOME/.local/bin/lys`,
 	`$HOME/.config/lys/bin/lys`,
@@ -53,7 +55,6 @@ var BridgeLocations = []string{
 	`lys`,
 	`/usr/local/bin/lys`,
 	`/usr/bin/lys`,
-	`/Applications/Lys.app/Contents/MacOS/Lys`,
 	`$HOME/AppData/Local/Programs/lys-server/lys`,
 	`$HOME/AppData/Roaming/lys/bin/lys`,
 }
