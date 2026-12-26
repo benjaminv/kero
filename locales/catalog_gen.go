@@ -1154,6 +1154,220 @@ func (msgs Messages) TmuxCloseLastWindow(session string) string {
 	return Catalog.Format(msgs.locale, "tmuxCloseLastWindow", map[string]any{"session": session})
 }
 
+// PageForwards says "Port Forwarding"
+// in the language the app shows.
+func PageForwards() string { return In(i18n.Locale()).PageForwards() }
+
+// PageForwards says "Port Forwarding"
+// in the language of msgs.
+func (msgs Messages) PageForwards() string {
+	return Catalog.Format(msgs.locale, "pageForwards", nil)
+}
+
+// SetForwards says "Forwards"
+// in the language the app shows.
+func SetForwards() string { return In(i18n.Locale()).SetForwards() }
+
+// SetForwards says "Forwards"
+// in the language of msgs.
+func (msgs Messages) SetForwards() string {
+	return Catalog.Format(msgs.locale, "setForwards", nil)
+}
+
+// SetForwardsDetail says "The Lys server on this computer keeps these open over ssh, also while Lys is closed, and opens them again after sleep…"
+// in the language the app shows.
+func SetForwardsDetail() string { return In(i18n.Locale()).SetForwardsDetail() }
+
+// SetForwardsDetail says "The Lys server on this computer keeps these open over ssh, also while Lys is closed, and opens them again after sleep…"
+// in the language of msgs.
+func (msgs Messages) SetForwardsDetail() string {
+	return Catalog.Format(msgs.locale, "setForwardsDetail", nil)
+}
+
+// SetForwardsNone says "No forwards"
+// in the language the app shows.
+func SetForwardsNone() string { return In(i18n.Locale()).SetForwardsNone() }
+
+// SetForwardsNone says "No forwards"
+// in the language of msgs.
+func (msgs Messages) SetForwardsNone() string {
+	return Catalog.Format(msgs.locale, "setForwardsNone", nil)
+}
+
+// SetForwardsNoneDetail says "Add one below."
+// in the language the app shows.
+func SetForwardsNoneDetail() string { return In(i18n.Locale()).SetForwardsNoneDetail() }
+
+// SetForwardsNoneDetail says "Add one below."
+// in the language of msgs.
+func (msgs Messages) SetForwardsNoneDetail() string {
+	return Catalog.Format(msgs.locale, "setForwardsNoneDetail", nil)
+}
+
+// SetForwardAdd says "Add a Forward"
+// in the language the app shows.
+func SetForwardAdd() string { return In(i18n.Locale()).SetForwardAdd() }
+
+// SetForwardAdd says "Add a Forward"
+// in the language of msgs.
+func (msgs Messages) SetForwardAdd() string {
+	return Catalog.Format(msgs.locale, "setForwardAdd", nil)
+}
+
+// SetForwardName says "Name"
+// in the language the app shows.
+func SetForwardName() string { return In(i18n.Locale()).SetForwardName() }
+
+// SetForwardName says "Name"
+// in the language of msgs.
+func (msgs Messages) SetForwardName() string {
+	return Catalog.Format(msgs.locale, "setForwardName", nil)
+}
+
+// SetForwardHost says "Host: oracle"
+// in the language the app shows.
+func SetForwardHost() string { return In(i18n.Locale()).SetForwardHost() }
+
+// SetForwardHost says "Host: oracle"
+// in the language of msgs.
+func (msgs Messages) SetForwardHost() string {
+	return Catalog.Format(msgs.locale, "setForwardHost", nil)
+}
+
+// SetForwardPort says "Port"
+// in the language the app shows.
+func SetForwardPort() string { return In(i18n.Locale()).SetForwardPort() }
+
+// SetForwardPort says "Port"
+// in the language of msgs.
+func (msgs Messages) SetForwardPort() string {
+	return Catalog.Format(msgs.locale, "setForwardPort", nil)
+}
+
+// SetForwardTarget says "Target: localhost:3000"
+// in the language the app shows.
+func SetForwardTarget() string { return In(i18n.Locale()).SetForwardTarget() }
+
+// SetForwardTarget says "Target: localhost:3000"
+// in the language of msgs.
+func (msgs Messages) SetForwardTarget() string {
+	return Catalog.Format(msgs.locale, "setForwardTarget", nil)
+}
+
+// SetForwardLocal says "Local"
+// in the language the app shows.
+func SetForwardLocal() string { return In(i18n.Locale()).SetForwardLocal() }
+
+// SetForwardLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) SetForwardLocal() string {
+	return Catalog.Format(msgs.locale, "setForwardLocal", nil)
+}
+
+// SetForwardRemote says "Remote"
+// in the language the app shows.
+func SetForwardRemote() string { return In(i18n.Locale()).SetForwardRemote() }
+
+// SetForwardRemote says "Remote"
+// in the language of msgs.
+func (msgs Messages) SetForwardRemote() string {
+	return Catalog.Format(msgs.locale, "setForwardRemote", nil)
+}
+
+// SetForwardNeedsFields says "Fill in the host, the port and the target."
+// in the language the app shows.
+func SetForwardNeedsFields() string { return In(i18n.Locale()).SetForwardNeedsFields() }
+
+// SetForwardNeedsFields says "Fill in the host, the port and the target."
+// in the language of msgs.
+func (msgs Messages) SetForwardNeedsFields() string {
+	return Catalog.Format(msgs.locale, "setForwardNeedsFields", nil)
+}
+
+// SetForwardLocalLine says "localhost:{port} → {target}, through {host}"
+// in the language the app shows.
+func SetForwardLocalLine(port string, target string, host string) string {
+	return In(i18n.Locale()).SetForwardLocalLine(port, target, host)
+}
+
+// SetForwardLocalLine says "localhost:{port} → {target}, through {host}"
+// in the language of msgs.
+func (msgs Messages) SetForwardLocalLine(port string, target string, host string) string {
+	return Catalog.Format(msgs.locale, "setForwardLocalLine", map[string]any{"port": port, "target": target, "host": host})
+}
+
+// SetForwardRemoteLine says "{host}:{port} → {target} on this computer"
+// in the language the app shows.
+func SetForwardRemoteLine(host string, port string, target string) string {
+	return In(i18n.Locale()).SetForwardRemoteLine(host, port, target)
+}
+
+// SetForwardRemoteLine says "{host}:{port} → {target} on this computer"
+// in the language of msgs.
+func (msgs Messages) SetForwardRemoteLine(host string, port string, target string) string {
+	return Catalog.Format(msgs.locale, "setForwardRemoteLine", map[string]any{"host": host, "port": port, "target": target})
+}
+
+// ForwardOpen says "Open"
+// in the language the app shows.
+func ForwardOpen() string { return In(i18n.Locale()).ForwardOpen() }
+
+// ForwardOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) ForwardOpen() string {
+	return Catalog.Format(msgs.locale, "forwardOpen", nil)
+}
+
+// ForwardConnecting says "Connecting…"
+// in the language the app shows.
+func ForwardConnecting() string { return In(i18n.Locale()).ForwardConnecting() }
+
+// ForwardConnecting says "Connecting…"
+// in the language of msgs.
+func (msgs Messages) ForwardConnecting() string {
+	return Catalog.Format(msgs.locale, "forwardConnecting", nil)
+}
+
+// ForwardBusy says "Port {port} is in use on this computer: it opens once the port is free"
+// in the language the app shows.
+func ForwardBusy(port string) string { return In(i18n.Locale()).ForwardBusy(port) }
+
+// ForwardBusy says "Port {port} is in use on this computer: it opens once the port is free"
+// in the language of msgs.
+func (msgs Messages) ForwardBusy(port string) string {
+	return Catalog.Format(msgs.locale, "forwardBusy", map[string]any{"port": port})
+}
+
+// ForwardFailed says "Failed: {reason}"
+// in the language the app shows.
+func ForwardFailed(reason string) string { return In(i18n.Locale()).ForwardFailed(reason) }
+
+// ForwardFailed says "Failed: {reason}"
+// in the language of msgs.
+func (msgs Messages) ForwardFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "forwardFailed", map[string]any{"reason": reason})
+}
+
+// ForwardOff says "Off"
+// in the language the app shows.
+func ForwardOff() string { return In(i18n.Locale()).ForwardOff() }
+
+// ForwardOff says "Off"
+// in the language of msgs.
+func (msgs Messages) ForwardOff() string {
+	return Catalog.Format(msgs.locale, "forwardOff", nil)
+}
+
+// ForwardRemove says "Remove forward"
+// in the language the app shows.
+func ForwardRemove() string { return In(i18n.Locale()).ForwardRemove() }
+
+// ForwardRemove says "Remove forward"
+// in the language of msgs.
+func (msgs Messages) ForwardRemove() string {
+	return Catalog.Format(msgs.locale, "forwardRemove", nil)
+}
+
 // TmuxNewClaude says "New Claude Agent"
 // in the language the app shows.
 func TmuxNewClaude() string { return In(i18n.Locale()).TmuxNewClaude() }

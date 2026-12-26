@@ -89,6 +89,8 @@ func settingsIndex() []searchEntry {
 		{"agents", locales.SetProgramStatus(), "osc 7501 report progress"},
 
 		{"hosts", locales.SetHosts(), "host hosts remote server ssh tailscale tailnet wsl machine linux devbox -H lys hosts"},
+		{"forwards", locales.SetForwards(), "port forward forwarding tunnel ssh -L -R local remote"},
+		{"forwards", locales.SetForwardAdd(), "add forward tunnel port"},
 		{"hosts", locales.SetHostAdd(), "add host address ssh wsl https"},
 		{"hosts", locales.SetHostRemoteControl(), "remote-control host lys do focus"},
 		{"hosts", locales.SetListen(), "listen tailnet tailscale share this computer host port 7373 listen-allow"},
@@ -174,6 +176,7 @@ var pageWords = map[string]string{
 	"keyboard":      "shortcuts keybindings keys hotkeys",
 	"agents":        "claude codex ai skill cli remote control",
 	"hosts":         "remote ssh server machine tailscale wsl",
+	"forwards":      "port forward tunnel ssh",
 	"advanced":      "config file daemon kerod log reset",
 }
 

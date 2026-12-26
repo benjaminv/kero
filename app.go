@@ -46,6 +46,8 @@ type prefs struct {
 	// TmuxHidden are the tmux sessions the sidebar folds away, by
 	// host:session.
 	TmuxHidden map[string]bool `json:"tmuxHidden,omitempty"`
+	// Forwards: Lys 1.x's port forwards were added once (forwards.go).
+	Forwards bool `json:"forwards,omitempty"`
 	// SSHHosts: the hosts of ~/.ssh/config were added once (sshhosts.go).
 	SSHHosts      bool            `json:"sshHosts,omitempty"`
 	SidebarWidth  float32         `json:"sidebarWidth,omitempty"`
@@ -350,6 +352,7 @@ func (a *App) setState(h *host, st proto.State) {
 	first, hostFirst := !a.loaded, !h.loaded
 	h.loaded = true
 	h.tmux = st.Tmux
+	h.forwards = st.Forwards
 	if st.Conversations != h.convGen || hostFirst {
 		h.convGen, h.convKnown = st.Conversations, false
 	}

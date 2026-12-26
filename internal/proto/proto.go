@@ -147,6 +147,17 @@ type State struct {
 	// agent each runs and its status: sessions that run in tmux, Lys's
 	// own and others, which outlive kerod and are reached by attaching.
 	Tmux []TmuxWindow `json:"tmux,omitempty"`
+	// Forwards are the port forwards kerod keeps open (the configuration's
+	// forward), each by its line, with how it stands.
+	Forwards []ForwardState `json:"forwards,omitempty"`
+}
+
+// ForwardState is how a port forward stands: State "connecting", "open",
+// "busy" (its port is taken here) or "failed", with what to say of it.
+type ForwardState struct {
+	Line   string `json:"line"`
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // TmuxWindow is a window of a tmux session on the host, as of its active

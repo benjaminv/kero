@@ -83,6 +83,7 @@ func runApp() {
 	mygo.Use(native.Plugin)
 	a := newApp()
 	a.addSSHHosts()
+	a.addV1Forwards()
 	loadFonts()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.set.Appearance))
 	mygo.App.SetLocale(localeTag(a.set.Language))

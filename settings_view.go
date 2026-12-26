@@ -52,6 +52,7 @@ var settingsPages = []settingsPage{
 	{"keyboard", locales.PageKeyboard, glyph("f7-keyboard"), false},
 	{"agents", locales.PageAgents, glyph("f7-sparkles"), false},
 	{"hosts", locales.PageHosts, hostIcon, true},
+	{"forwards", locales.PageForwards, swapIcon, false},
 	{"advanced", locales.PageAdvanced, glyph("f7-slider-horizontal-3"), false},
 }
 
@@ -87,6 +88,7 @@ type settingsState struct {
 	problems        []string                   // what the configuration file got wrong
 	scrolls         map[string]*ui.ScrollState // each page's, for its scroll edge
 	host            hostDraft                  // the Hosts page's form
+	forward         forwardDraft               // the Port Forwarding page's form
 	hostEdit        hostDraft                  // a host's, as the user edits it
 	tailnet         tailnetLook                // this machine on the tailnet, for the Hosts page
 	confirm         *confirmation              // a question, asked in this window
@@ -312,6 +314,8 @@ func (a *App) settingsView(c *ui.Context) {
 								a.agentsPage(c, pal)
 							case "hosts":
 								a.hostsPage(c, pal)
+							case "forwards":
+								a.forwardsPage(c, pal)
 							case "advanced":
 								a.advancedPage(c, pal)
 							}

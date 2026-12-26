@@ -49,6 +49,7 @@ func (d *Daemon) stateLocked() proto.State {
 		// The conversations' lock comes after d.mu.
 		Conversations: d.convs.generation(),
 		Tmux:          slices.Clone(d.tmuxWindows),
+		Forwards:      slices.Clone(d.forwards),
 	}
 	for _, s := range d.sessions {
 		st.Sessions = append(st.Sessions, d.sessionInfo(s))

@@ -401,6 +401,30 @@ var keys = []key{
 			}
 			return nil
 		}},
+	{name: "forward", doc: "a port forward kept open over ssh, as name=host local|remote port target-host:port: local listens on this machine's port and reaches the target from the host, remote the other way; add off to keep it closed; repeat it", list: true,
+		get: func(s *Settings) []string {
+			var out []string
+			for _, f := range s.Forwards {
+				out = append(out, f.Line())
+			}
+			return out
+		},
+		set: func(s *Settings, v []string) error {
+			s.Forwards = nil
+			var bad []string
+			for _, line := range v {
+				f, err := ParseForward(line)
+				if err != nil {
+					bad = append(bad, err.Error())
+					continue
+				}
+				s.Forwards = append(s.Forwards, f)
+			}
+			if bad != nil {
+				return fmt.Errorf("%s", strings.Join(bad, "; "))
+			}
+			return nil
+		}},
 	{name: "listen", doc: "let Lys on other machines reach this one's sessions: tailnet://:7373 on its Tailscale addresses, tailnet-serve:// for Tailscale Serve; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.Listen) },
 		set: func(s *Settings, v []string) error {

@@ -59,6 +59,9 @@ func agentLine(out []byte) string {
 	return string(sock)
 }
 
+// SSHEnv is the environment ssh runs in, for other packages' ssh.
+func SSHEnv() []string { return sshEnv() }
+
 // sshEnv is the environment ssh runs in: this process's, with the login
 // shell's SSH agent where it names another.
 func sshEnv() []string {

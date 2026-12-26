@@ -118,6 +118,9 @@ type Settings struct {
 	// Hosts are other machines' kerods, which the app shows beside this
 	// one's and the CLI reaches with -H.
 	Hosts []Host `json:"hosts,omitempty"`
+	// Forwards are the port forwards this machine's kerod keeps open over
+	// ssh, as Lys 1.x's Port Forwarding did.
+	Forwards []Forward `json:"forwards,omitempty"`
 	// Listen are kerod's network listeners, for clients on other machines
 	// (tailnet://:7373, tailnet-serve://), and ListenAllow who may connect
 	// besides the machine's owner: tailnet logins, tag:name, or *.
@@ -510,6 +513,7 @@ func clone(s Settings) Settings {
 	s.FontFeatures = slices.Clone(s.FontFeatures)
 	s.AdLists = slices.Clone(s.AdLists)
 	s.Hosts = slices.Clone(s.Hosts)
+	s.Forwards = slices.Clone(s.Forwards)
 	s.Listen = slices.Clone(s.Listen)
 	s.ListenAllow = slices.Clone(s.ListenAllow)
 	if s.Shortcuts != nil {
