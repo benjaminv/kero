@@ -255,6 +255,13 @@ func (a *App) tmuxMode(h *host) bool {
 	return a.set.TmuxSessions
 }
 
+// tmuxHidden reports whether a session only shows the host's tmux
+// windows, which the sidebar's tmux groups list: it stays out of the
+// projects, whether or not the host is in tmux mode.
+func (a *App) tmuxHidden(h *host, s *proto.Session) bool {
+	return len(h.tmux) > 0 && tmuxViewer(s)
+}
+
 // tmuxViewer reports whether a session only shows tmux windows for the
 // sidebar (kerod's tmux.show starts it): one with a pane of its own too
 // stays in its project.

@@ -47,7 +47,17 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 	}
 	// lys __tmux names the linked session anew each run, as a restored
 	// session runs its command again.
-	s, err := d.create(proto.CreateParams{Project: p.Project, Name: name, Dir: p.Dir, Command: d.tmuxCommand(p)})
+	// The sidebar lists the window in its tmux group, not in a project:
+	// a project made for its folder would show empty after.
+	project := p.Project
+	if project == "" {
+		d.mu.Lock()
+		if len(d.projects) > 0 {
+			project = d.projects[0].ID
+		}
+		d.mu.Unlock()
+	}
+	s, err := d.create(proto.CreateParams{Project: project, Name: name, Dir: p.Dir, Command: d.tmuxCommand(p)})
 	if err != nil {
 		return proto.Session{}, err
 	}

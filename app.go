@@ -537,26 +537,17 @@ func (a *App) hostGroups(h *host) []group {
 		}
 		known[p.ID] = true
 		g := group{host: h, project: p}
-		hidden := 0
 		for i := range a.st.Sessions {
-			if a.st.Sessions[i].Project == p.ID {
-				if a.tmuxMode(h) && tmuxViewer(&a.st.Sessions[i]) {
-					hidden++
-					continue
-				}
+			// What shows tmux windows, the tmux groups list.
+			if a.st.Sessions[i].Project == p.ID && !a.tmuxHidden(h, &a.st.Sessions[i]) {
 				g.sessions = append(g.sessions, &a.st.Sessions[i])
 			}
-		}
-		// A project that holds only what shows tmux windows, which the
-		// tmux groups list, has nothing to show.
-		if hidden > 0 && len(g.sessions) == 0 {
-			continue
 		}
 		gs = append(gs, g)
 	}
 	other := group{host: h, project: proto.Project{ID: "", Name: locales.SidebarOtherProject()}}
 	for i := range a.st.Sessions {
-		if s := &a.st.Sessions[i]; !known[s.Project] && a.hostOf(s.ID) == h && !(a.tmuxMode(h) && tmuxViewer(s)) {
+		if s := &a.st.Sessions[i]; !known[s.Project] && a.hostOf(s.ID) == h && !a.tmuxHidden(h, s) {
 			other.sessions = append(other.sessions, s)
 		}
 	}
