@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -77,6 +78,59 @@ func (d *Daemon) tmuxRename(id, from, name string) {
 	s.name, s.tmuxName = name, name
 	d.mu.Unlock()
 	d.changed()
+	d.save()
+}
+
+// tmuxNew makes a window in a tmux session of the host, the session too
+// if there is none, and shows it (proto.TmuxNewParams).
+func (d *Daemon) tmuxNew(p proto.TmuxNewParams) (proto.Session, error) {
+	bin := tmuxBinary(0, nil)
+	if bin == "" {
+		return proto.Session{}, errors.New("tmux is not installed")
+	}
+	session := tmuxSessionName(p.Session)
+	dir := expandHome(p.Dir)
+	if dir == "" {
+		dir = proto.Home()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	tmux := func(a ...string) (string, error) {
+		out, err := exec.CommandContext(ctx, bin, append(hostTmux(), a...)...).CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	const format = "#{window_index}\t#{pane_id}"
+	var out string
+	var err error
+	if _, has := tmux("has-session", "-t", "="+session); has == nil {
+		out, err = tmux("new-window", "-d", "-P", "-F", format, "-t", "="+session+":", "-c", dir)
+	} else {
+		out, err = tmux("new-session", "-d", "-P", "-F", format, "-s", session, "-c", dir)
+	}
+	if err != nil {
+		return proto.Session{}, fmt.Errorf("tmux: %s", out)
+	}
+	index, pane, _ := strings.Cut(out, "\t")
+	i, err := strconv.Atoi(index)
+	if err != nil {
+		return proto.Session{}, fmt.Errorf("tmux: %s", out)
+	}
+	return d.tmuxShow(proto.TmuxShowParams{Session: session, Index: i, Pane: pane, Name: session, Dir: dir, Project: p.Project, Viewer: p.Viewer})
+}
+
+// tmuxSessionName makes a name tmux takes for a session: it gives . and :
+// meanings of their own.
+func tmuxSessionName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r == '.' || r == ':' || r < ' ' {
+			return '-'
+		}
+		return r
+	}, strings.TrimSpace(name))
+	if name == "" {
+		return "lys"
+	}
+	return name
 }
 
 // tmuxViewer returns a session whose pane is a client of State.Tmux's

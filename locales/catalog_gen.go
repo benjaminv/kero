@@ -2450,6 +2450,26 @@ func (msgs Messages) SetQuitEndsSessionsDetail() string {
 	return Catalog.Format(msgs.locale, "setQuitEndsSessionsDetail", nil)
 }
 
+// SetTmuxSessions says "Run sessions in tmux"
+// in the language the app shows.
+func SetTmuxSessions() string { return In(i18n.Locale()).SetTmuxSessions() }
+
+// SetTmuxSessions says "Run sessions in tmux"
+// in the language of msgs.
+func (msgs Messages) SetTmuxSessions() string {
+	return Catalog.Format(msgs.locale, "setTmuxSessions", nil)
+}
+
+// SetTmuxSessionsDetail says "New sessions on this machine start in tmux, where they keep running without Lys. The sidebar lists this machine's tmu…"
+// in the language the app shows.
+func SetTmuxSessionsDetail() string { return In(i18n.Locale()).SetTmuxSessionsDetail() }
+
+// SetTmuxSessionsDetail says "New sessions on this machine start in tmux, where they keep running without Lys. The sidebar lists this machine's tmu…"
+// in the language of msgs.
+func (msgs Messages) SetTmuxSessionsDetail() string {
+	return Catalog.Format(msgs.locale, "setTmuxSessionsDetail", nil)
+}
+
 // SetRestoreSessions says "Restore sessions after a restart"
 // in the language the app shows.
 func SetRestoreSessions() string { return In(i18n.Locale()).SetRestoreSessions() }
@@ -6138,6 +6158,26 @@ func SetHostRemoteControlDetail(host string) string {
 // in the language of msgs.
 func (msgs Messages) SetHostRemoteControlDetail(host string) string {
 	return Catalog.Format(msgs.locale, "setHostRemoteControlDetail", map[string]any{"host": host})
+}
+
+// SetHostTmux says "Run sessions in tmux"
+// in the language the app shows.
+func SetHostTmux() string { return In(i18n.Locale()).SetHostTmux() }
+
+// SetHostTmux says "Run sessions in tmux"
+// in the language of msgs.
+func (msgs Messages) SetHostTmux() string {
+	return Catalog.Format(msgs.locale, "setHostTmux", nil)
+}
+
+// SetHostTmuxDetail says "New sessions on {host} start in tmux, where they keep running without Lys and plain ssh reaches them. The sidebar lis…"
+// in the language the app shows.
+func SetHostTmuxDetail(host string) string { return In(i18n.Locale()).SetHostTmuxDetail(host) }
+
+// SetHostTmuxDetail says "New sessions on {host} start in tmux, where they keep running without Lys and plain ssh reaches them. The sidebar lis…"
+// in the language of msgs.
+func (msgs Messages) SetHostTmuxDetail(host string) string {
+	return Catalog.Format(msgs.locale, "setHostTmuxDetail", map[string]any{"host": host})
 }
 
 // SetListenTitle says "This Computer as a Host"

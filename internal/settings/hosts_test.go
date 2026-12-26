@@ -67,3 +67,10 @@ func TestHostKeyProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestParseHostTmux(t *testing.T) {
+	h, err := ParseHost("pi=pi tmux color=purple")
+	if err != nil || !h.Tmux || h.Color != "purple" {
+		t.Errorf("ParseHost = %+v, %v", h, err)
+	}
+}

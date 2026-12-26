@@ -396,6 +396,8 @@
   "setAskBeforeClosingDetail": "When a pane or session you close has a program other than the shell running.",
   "setQuitEndsSessions": "End sessions when Lys quits",
   "setQuitEndsSessionsDetail": "Quitting also ends this machine's sessions and stops the Lys server. It asks first while a program still runs.",
+  "setTmuxSessions": "Run sessions in tmux",
+  "setTmuxSessionsDetail": "New sessions on this machine start in tmux, where they keep running without Lys. The sidebar lists this machine's tmux windows.",
   "setRestoreSessions": "Restore sessions after a restart",
   "setRestoreSessionsDetail": "If the background service stops, as when the Mac restarts, sessions start again in their folders, under their history.",
   "setResumeAgents": "Resume agents",
@@ -1096,6 +1098,8 @@
   "setHostNeedsAddress": "Type the host's address",
   "setHostRemoteControl": "Remote Control",
   "setHostRemoteControlDetail": "Let programs on {host} show sessions and run the app's actions (lys focus, lys do)",
+  "setHostTmux": "Run sessions in tmux",
+  "setHostTmuxDetail": "New sessions on {host} start in tmux, where they keep running without Lys and plain ssh reaches them. The sidebar lists {host}'s tmux windows.",
   "@setHostRemoteControlDetail": {
     "placeholders": {
       "host": {

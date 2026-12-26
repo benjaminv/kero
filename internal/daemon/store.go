@@ -31,6 +31,7 @@ type savedSession struct {
 	Project    string          `json:"project"`
 	Name       string          `json:"name,omitempty"`
 	AgentNamed bool            `json:"agentNamed,omitempty"`
+	TmuxName   string          `json:"tmuxName,omitempty"`
 	Created    int64           `json:"created"`
 	Layout     *proto.Layout   `json:"layout,omitempty"`
 	Focus      string          `json:"focus,omitempty"`
@@ -109,7 +110,7 @@ func (d *Daemon) saveState() {
 // panes that did not come back this start. d.mu is held.
 func (s *session) saved() savedSession {
 	ss := savedSession{
-		ID: s.id, Project: s.project, Name: s.name, AgentNamed: s.agentNamed,
+		ID: s.id, Project: s.project, Name: s.name, AgentNamed: s.agentNamed, TmuxName: s.tmuxName,
 		Created: s.created, Layout: s.layout, Focus: s.focus, Zoomed: s.zoomed, Worktree: s.worktree,
 	}
 	for _, p := range s.panes {
@@ -214,7 +215,7 @@ func (d *Daemon) restore() {
 	when := time.UnixMilli(st.Saved).Format("Mon Jan 2 15:04")
 	sessions, panes := 0, 0
 	for _, ss := range st.Sessions {
-		s := &session{id: ss.ID, project: ss.Project, name: ss.Name, agentNamed: ss.AgentNamed, created: ss.Created, restored: true, focus: ss.Focus, worktree: ss.Worktree}
+		s := &session{id: ss.ID, project: ss.Project, name: ss.Name, agentNamed: ss.AgentNamed, tmuxName: ss.TmuxName, created: ss.Created, restored: true, focus: ss.Focus, worktree: ss.Worktree}
 		for _, sp := range ss.Panes {
 			if p := d.restorePane(s.id, sp, when, set.ResumeAgents); p != nil {
 				s.panes = append(s.panes, p)

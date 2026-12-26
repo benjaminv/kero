@@ -174,6 +174,62 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	}()
 }
 
+// tmuxMode reports whether a host's new sessions run in tmux: its sidebar
+// lists its tmux windows, and the sessions that show them stay out of its
+// projects.
+func (a *App) tmuxMode(h *host) bool {
+	if h.remote() {
+		return h.cfg.Tmux
+	}
+	return a.set.TmuxSessions
+}
+
+// tmuxViewer reports whether a session shows tmux windows for the sidebar
+// (kerod's tmux.show starts it).
+func tmuxViewer(s *proto.Session) bool {
+	for _, p := range s.Panes {
+		if len(p.Command) > 1 && p.Command[1] == "__tmux" {
+			return true
+		}
+	}
+	return false
+}
+
+// newTmuxWindow makes a window in the host's tmux for a new session p
+// would start: in the tmux session of its project, in its directory.
+func (a *App) newTmuxWindow(h *host, p proto.CreateParams) {
+	cl := h.cl
+	if cl == nil {
+		return
+	}
+	name := proto.DirName(p.Dir)
+	if pr := a.project(p.Project); pr != nil {
+		name = pr.Name
+		if p.Dir == "" {
+			p.Dir = pr.Dir
+		}
+	}
+	if name == "" || name == "." || name == "/" {
+		name = "lys"
+	}
+	tp := proto.TmuxNewParams{Session: name, Dir: p.Dir, Project: p.Project}
+	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
+		tp.Viewer = s.ID
+	}
+	go func() {
+		var s proto.Session
+		err := cl.Call("tmux.new", tp, &s)
+		a.update(func() {
+			if err != nil {
+				a.toast(err.Error())
+				return
+			}
+			a.addPending(h, s)
+			a.selectSession(s.ID)
+		})
+	}()
+}
+
 // tmuxName is a window's name in the sidebar: the title its agent sets,
 // without the mark of its state (✳, or a spinner's frame); else, as a
 // shell's title is the host's name, the window's name.

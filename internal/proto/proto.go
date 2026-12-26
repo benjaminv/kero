@@ -761,6 +761,15 @@ type (
 	IDParams struct {
 		ID string `json:"id"`
 	}
+	// TmuxNewParams make a window in the host's tmux, in Dir, in the tmux
+	// session Session (made if there is none), and show it as tmux.show
+	// does, in Project. The result is the session that shows it.
+	TmuxNewParams struct {
+		Session string `json:"session"`
+		Dir     string `json:"dir,omitempty"`
+		Project string `json:"project,omitempty"`
+		Viewer  string `json:"viewer,omitempty"`
+	}
 	// TmuxShowParams show a window of the host's tmux (State.Tmux) in a
 	// session: Viewer's, or another session's whose pane is a client of
 	// the window's server, changes to the window; else a new session, in

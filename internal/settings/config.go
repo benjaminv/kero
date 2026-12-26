@@ -363,13 +363,17 @@ var keys = []key{
 	boolKey("dock-bounce", "once, when a session comes to need you", func(s *Settings) *bool { return &s.BounceDock }),
 
 	boolKey("remote-control", "lys do, lys focus and lys browser drive the app", func(s *Settings) *bool { return &s.RemoteControl }),
-	{name: "host", doc: "another machine whose sessions the app shows, as name=address: [user@]host or ssh://… over SSH, wsl://distro, http(s)://… for kerod's tailnet listener; add remote-control after it to let its programs drive the app, and color=red, orange, amber, green, teal, blue, purple or pink to mark its sessions; repeat it", list: true,
+	boolKey("tmux-sessions", "run this machine's new sessions in tmux, where they outlive Lys and plain ssh reaches them; the sidebar lists its tmux windows", func(s *Settings) *bool { return &s.TmuxSessions }),
+	{name: "host", doc: "another machine whose sessions the app shows, as name=address: [user@]host or ssh://… over SSH, wsl://distro, http(s)://… for kerod's tailnet listener; add remote-control after it to let its programs drive the app, tmux to run its new sessions in tmux, and color=red, orange, amber, green, teal, blue, purple or pink to mark its sessions; repeat it", list: true,
 		get: func(s *Settings) []string {
 			var out []string
 			for _, h := range s.Hosts {
 				v := h.Name + "=" + h.Addr
 				if h.RemoteControl {
 					v += " remote-control"
+				}
+				if h.Tmux {
+					v += " tmux"
 				}
 				if h.Color != "" {
 					v += " color=" + h.Color

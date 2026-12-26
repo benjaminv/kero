@@ -536,16 +536,26 @@ func (a *App) hostGroups(h *host) []group {
 		}
 		known[p.ID] = true
 		g := group{host: h, project: p}
+		hidden := 0
 		for i := range a.st.Sessions {
 			if a.st.Sessions[i].Project == p.ID {
+				if a.tmuxMode(h) && tmuxViewer(&a.st.Sessions[i]) {
+					hidden++
+					continue
+				}
 				g.sessions = append(g.sessions, &a.st.Sessions[i])
 			}
+		}
+		// A project that holds only what shows tmux windows, which the
+		// tmux groups list, has nothing to show.
+		if hidden > 0 && len(g.sessions) == 0 {
+			continue
 		}
 		gs = append(gs, g)
 	}
 	other := group{host: h, project: proto.Project{ID: "", Name: locales.SidebarOtherProject()}}
 	for i := range a.st.Sessions {
-		if s := &a.st.Sessions[i]; !known[s.Project] && a.hostOf(s.ID) == h {
+		if s := &a.st.Sessions[i]; !known[s.Project] && a.hostOf(s.ID) == h && !(a.tmuxMode(h) && tmuxViewer(s)) {
 			other.sessions = append(other.sessions, s)
 		}
 	}
@@ -1302,6 +1312,10 @@ func (a *App) newSessionOn(h *host, projectID string) {
 	}
 	if p.Project == "" && len(a.projectsOf(h)) == 0 && a.set.NewSessionDir != "custom" {
 		p.Dir = home
+	}
+	if a.tmuxMode(h) {
+		a.newTmuxWindow(h, p)
+		return
 	}
 	a.create(h, p, "")
 }

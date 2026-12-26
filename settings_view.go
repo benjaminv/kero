@@ -571,6 +571,9 @@ func (a *App) generalPage(c *ui.Context, pal *palette) {
 		settingRow(c, pal, locales.SetAskBeforeClosing(), locales.SetAskBeforeClosingDetail(), func() {
 			toggle(c.Key("confirm"), &s.ConfirmClose, pal)
 		})
+		settingRow(c, pal, locales.SetTmuxSessions(), locales.SetTmuxSessionsDetail(), func() {
+			toggle(c.Key("tmux-sessions"), &s.TmuxSessions, pal)
+		})
 		settingRow(c, pal, locales.SetQuitEndsSessions(), locales.SetQuitEndsSessionsDetail(), func() {
 			toggle(c.Key("quit-ends"), &s.QuitEndsSessions, pal)
 		})

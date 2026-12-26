@@ -31,3 +31,7 @@ func (d *Daemon) tmuxLoop() {}
 func (d *Daemon) tmuxShow(proto.TmuxShowParams) (proto.Session, error) {
 	return proto.Session{}, errors.New("tmux is not supported on Windows")
 }
+
+func (d *Daemon) tmuxNew(proto.TmuxNewParams) (proto.Session, error) {
+	return proto.Session{}, errors.New("tmux is not supported on Windows")
+}

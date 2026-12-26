@@ -94,6 +94,8 @@ type Settings struct {
 
 	// Agents
 	RemoteControl bool `json:"remoteControl"` // kero focus and kero do drive the app
+	// TmuxSessions runs this machine's new sessions in tmux (Host.Tmux).
+	TmuxSessions bool `json:"tmuxSessions,omitempty"`
 
 	// Git
 	GitStatus  bool   `json:"gitStatus"`  // each pane's branch and changes, which kerod follows
@@ -139,6 +141,9 @@ type Host struct {
 	// Color marks the host's sessions in the sidebar and its panes: one of
 	// HostColors, "" for the one its name picks.
 	Color string `json:"color,omitempty"`
+	// Tmux runs the host's new sessions in tmux, where they outlive Lys
+	// and plain ssh reaches them: the sidebar lists its tmux windows.
+	Tmux bool `json:"tmux,omitempty"`
 }
 
 // HostColors are the colors a host takes.
@@ -635,7 +640,7 @@ func keroThemeName(bg string) string {
 }
 
 // ParseHost reads a host as the configuration's host key writes it:
-// name=address, then its options: remote-control, color=<one of
+// name=address, then its options: remote-control, tmux, color=<one of
 // HostColors>.
 func ParseHost(line string) (Host, error) {
 	name, rest, ok := strings.Cut(strings.TrimSpace(line), "=")
@@ -656,12 +661,14 @@ func ParseHost(line string) (Host, error) {
 		switch k, v, _ := strings.Cut(o, "="); {
 		case o == "remote-control":
 			h.RemoteControl = true
+		case o == "tmux":
+			h.Tmux = true
 		case k == "color" && slices.Contains(HostColors, v):
 			h.Color = v
 		case k == "color":
 			return Host{}, fmt.Errorf("%s: no color %q (%s)", name, v, strings.Join(HostColors, ", "))
 		default:
-			return Host{}, fmt.Errorf("%s: no option %q (remote-control, color=…)", name, o)
+			return Host{}, fmt.Errorf("%s: no option %q (remote-control, tmux, color=…)", name, o)
 		}
 	}
 	return h, nil

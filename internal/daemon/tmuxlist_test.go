@@ -106,3 +106,11 @@ func TestStaleLinked(t *testing.T) {
 		t.Errorf("staleLinked = %q", got)
 	}
 }
+
+func TestTmuxSessionName(t *testing.T) {
+	for in, want := range map[string]string{"kero": "kero", "lys.sh": "lys-sh", "a:b": "a-b", " ": "lys"} {
+		if got := tmuxSessionName(in); got != want {
+			t.Errorf("tmuxSessionName(%q) = %q", in, got)
+		}
+	}
+}
