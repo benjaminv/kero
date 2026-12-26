@@ -118,8 +118,9 @@ func tmuxStatus(mark, agent, title, screen string, seen bool) proto.Status {
 // dropStaleLinked deletes the sessions Lys linked to show a window
 // (name-lys-ab12) that no client shows: left by a client that died before
 // kerod saw it, or brought back by tmux-resurrect after a restart, without
-// a client. One made in the last minute may wait for its client yet; one
-// alone in its group, its original gone, holds the windows, and stays.
+// a client. One made in the last minute may wait for its client yet. One
+// whose group has no session but Lys's, its original gone, holds the
+// windows, and stays.
 func dropStaleLinked() {
 	bin := tmuxBinary(0, nil)
 	if bin == "" {
@@ -127,7 +128,7 @@ func dropStaleLinked() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}\t#{session_group_size}")...).Output()
+	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}\t#{session_group}")...).Output()
 	if err != nil {
 		return
 	}
@@ -138,11 +139,23 @@ func dropStaleLinked() {
 
 // staleLinked returns the sessions of list-sessions' lines to delete.
 func staleLinked(out string, now time.Time) []string {
-	var names []string
+	var lines [][]string
+	// The groups with a session other than Lys's: killing the last of a
+	// group would kill its windows.
+	held := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		f := strings.Split(line, "\t")
-		// Killing the last of a group would kill its windows.
-		if len(f) != 4 || f[1] != "0" || !isLysLinked(f[0]) || f[3] == "" || f[3] == "0" || f[3] == "1" {
+		if len(f) != 4 {
+			continue
+		}
+		lines = append(lines, f)
+		if !isLysLinked(f[0]) && f[3] != "" {
+			held[f[3]] = true
+		}
+	}
+	var names []string
+	for _, f := range lines {
+		if f[1] != "0" || !isLysLinked(f[0]) || !held[f[3]] {
 			continue
 		}
 		if created, err := strconv.ParseInt(f[2], 10, 64); err == nil && now.Sub(time.Unix(created, 0)) > time.Minute {

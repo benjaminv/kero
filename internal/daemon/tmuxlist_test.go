@@ -94,12 +94,14 @@ func TestTmuxStatusTakesTheMark(t *testing.T) {
 
 func TestStaleLinked(t *testing.T) {
 	now := time.Unix(10000, 0)
-	out := "work\t0\t100\t5\n" + // the user's: stays
-		"work-lys-ab12\t0\t100\t5\n" + // no client, old: goes
-		"work-lys-cd34\t1\t100\t5\n" + // shown: stays
-		"work-lys-ef56\t0\t9990\t5\n" + // new, its client may come: stays
-		"work-kero-ab12\t0\t100\t5\n" + // Kero's: stays
-		"gone-lys-1234\t0\t100\t1\n" // the last of its group, which holds its windows: stays
+	out := "work\t0\t100\twork\n" + // the user's: stays
+		"work-lys-ab12\t0\t100\twork\n" + // no client, old: goes
+		"work-lys-cd34\t1\t100\twork\n" + // shown: stays
+		"work-lys-ef56\t0\t9990\twork\n" + // new, its client may come: stays
+		"work-kero-ab12\t0\t100\twork\n" + // Kero's: stays
+		"gone-lys-1234\t0\t100\tgone\n" + // its group's original gone: they
+		"gone-lys-5678\t0\t100\tgone\n" + // hold its windows, and stay
+		"solo-lys-9abc\t0\t100\t\n" // in no group: stays
 	if got := staleLinked(out, now); len(got) != 1 || got[0] != "work-lys-ab12" {
 		t.Errorf("staleLinked = %q", got)
 	}
