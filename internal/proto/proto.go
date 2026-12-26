@@ -614,19 +614,26 @@ func Home() string {
 	return h
 }
 
-// Name names kero's directories: "kero", or "kero-dev" for a development
+// AppName is the product's name as the user sees it. Lys is a fork of
+// Kero that installs beside it, so every name it owns differs from Kero's.
+const AppName = "Lys"
+
+// Command is the CLI's name, in PATH and in the app's bin directory.
+const Command = "lys"
+
+// Name names Lys's directories: "lys", or "lys-dev" for a development
 // build, so that it runs a daemon, sessions and settings of its own beside
-// the installed Kero.
+// the installed Lys, and never shares Kero's.
 func Name() string {
 	if mygo.IsDev() {
-		return "kero-dev"
+		return Command + "-dev"
 	}
-	return "kero"
+	return Command
 }
 
-// Dir returns kero's directory: $KERO_HOME, else
-// ~/Library/Application Support/kero (~/.config/kero on Linux,
-// %AppData%\kero on Windows), of Name. The app, the daemon and the CLI of
+// Dir returns Lys's directory: $LYS_HOME, else
+// ~/Library/Application Support/lys (~/.config/lys on Linux,
+// %AppData%\lys on Windows), of Name. The app, the daemon and the CLI of
 // a build share it.
 func Dir() string {
 	if d := os.Getenv("KERO_HOME"); d != "" {
@@ -653,16 +660,16 @@ func SocketPath() string {
 		h.Write([]byte(Dir()))
 		if runtime.GOOS == "windows" {
 			// Its temporary directory is the user's.
-			return filepath.Join(os.TempDir(), fmt.Sprintf("kero-%08x.sock", h.Sum32()))
+			return filepath.Join(os.TempDir(), fmt.Sprintf(Command+"-%08x.sock", h.Sum32()))
 		}
-		p = fmt.Sprintf("/tmp/kero-%d-%08x.sock", os.Getuid(), h.Sum32())
+		p = fmt.Sprintf("/tmp/"+Command+"-%d-%08x.sock", os.Getuid(), h.Sum32())
 	}
 	return p
 }
 
 // StopEvent names the event that asks the daemon of a pid to stop on
 // Windows, where it has no signals.
-func StopEvent(pid int) string { return fmt.Sprintf(`Local\kerod-stop-%d`, pid) }
+func StopEvent(pid int) string { return fmt.Sprintf(`Local\lysd-stop-%d`, pid) }
 
 // Ago writes how long ago a time was, as the sidebar shows it: "now",
 // "4m", "2h", "3d".
