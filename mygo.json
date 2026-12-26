@@ -1,7 +1,7 @@
 {
-  "name": "Kero",
-  "identifier": "sh.kero",
-  "version": "2.1.36",
+  "name": "Lys",
+  "identifier": "sh.lys.v2",
+  "version": "2.0.0-alpha.1",
   "out": "build",
   "i18n": {
     "dir": "locales",
@@ -9,18 +9,14 @@
   },
   "updates": {
     "publicKey": "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ=",
-    "github": "egoist/kero"
+    "github": "benjaminv/lys"
   },
   "macos": {
-    "signingIdentity": "Developer ID Application: xinyu zeng (GJE9R5VE87)",
-    "notarize": {
-      "keychainProfile": "NOTARY"
-    },
     "entitlements": "entitlements.plist",
     "infoPlist": {
-      "NSMicrophoneUsageDescription": "A program running in Kero would like to use the microphone.",
-      "NSCameraUsageDescription": "A program running in Kero would like to use the camera.",
-      "NSAppleEventsUsageDescription": "A program running in Kero would like to control another app."
+      "NSMicrophoneUsageDescription": "A program running in Lys would like to use the microphone.",
+      "NSCameraUsageDescription": "A program running in Lys would like to use the camera.",
+      "NSAppleEventsUsageDescription": "A program running in Lys would like to control another app."
     }
   }
 }
