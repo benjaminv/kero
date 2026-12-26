@@ -62,10 +62,10 @@ func ParseAddr(s string) (Addr, error) {
 	if u.User != nil {
 		a.User = u.User.Username()
 		if _, has := u.User.Password(); has {
-			return Addr{}, fmt.Errorf("%q: Kero takes no password in an address", raw)
+			return Addr{}, fmt.Errorf("%q: Lys takes no password in an address", raw)
 		}
 	}
-	a.Kero = u.Query().Get("kero")
+	a.Kero = u.Query().Get("lys")
 	switch a.Scheme {
 	case "ssh":
 		if a.Host == "" {
@@ -78,10 +78,10 @@ func ParseAddr(s string) (Addr, error) {
 			return Addr{}, fmt.Errorf("%q names no host", raw)
 		}
 		if a.Kero != "" {
-			return Addr{}, fmt.Errorf("%q: kero= is for ssh:// and wsl:// addresses", raw)
+			return Addr{}, fmt.Errorf("%q: lys= is for ssh:// and wsl:// addresses", raw)
 		}
 	default:
-		return Addr{}, fmt.Errorf("%q: Kero reaches hosts over ssh://, wsl://, http:// or https://", raw)
+		return Addr{}, fmt.Errorf("%q: Lys reaches hosts over ssh://, wsl://, http:// or https://", raw)
 	}
 	if u.Path != "" && u.Path != "/" {
 		return Addr{}, fmt.Errorf("%q: an address has no path", raw)
@@ -96,7 +96,7 @@ func ParseAddr(s string) (Addr, error) {
 		return Addr{}, fmt.Errorf("%q: a user is a name of letters, digits, dots and dashes", raw)
 	}
 	if a.Kero != "" && !absPath(a.Kero) {
-		return Addr{}, fmt.Errorf("%q: kero= is an absolute path of letters, digits, dots, dashes and slashes, as /opt/kero/kero or C:/kero/kero.exe", raw)
+		return Addr{}, fmt.Errorf("%q: lys= is an absolute path of letters, digits, dots, dashes and slashes, as /opt/lys/lys or C:/lys/lys.exe", raw)
 	}
 	if a.Port != "" {
 		// A port is a number of a port: ssh and a URL say "bad port" for
@@ -128,7 +128,7 @@ func (a Addr) String() string {
 		b.WriteString(":" + a.Port)
 	}
 	if a.Kero != "" {
-		b.WriteString("?kero=" + url.QueryEscape(a.Kero))
+		b.WriteString("?lys=" + url.QueryEscape(a.Kero))
 	}
 	return b.String()
 }
@@ -192,7 +192,7 @@ func plainName(s, extra string) bool {
 	return true
 }
 
-// absPath reports whether p is a path kero= takes: absolute, of Unix, or
+// absPath reports whether p is a path lys= takes: absolute, of Unix, or
 // of Windows with forward slashes, as C:/kero/kero.exe, of characters no
 // shell, sh, cmd or PowerShell, reads as anything else.
 func absPath(p string) bool {

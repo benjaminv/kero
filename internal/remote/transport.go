@@ -27,37 +27,38 @@ import (
 // Errors a dial tells apart, for the app to say what to do.
 var (
 	// ErrNotInstalled: the host answered, but has no kero to run.
-	ErrNotInstalled = errors.New("Kero is not installed on the host")
+	ErrNotInstalled = errors.New("Lys is not installed on the host")
 	// ErrAuth: the host refused us, or its key is not one ssh trusts yet.
 	ErrAuth = errors.New("the host refused the connection")
 )
 
 // MuxPath is where kerod's network listeners take remote connections, as
 // a WebSocket.
-const MuxPath = "/kero/mux"
+const MuxPath = "/lys/mux"
 
 // ClientHeader is the header a client sends with its WebSocket handshake:
 // browsers cannot send one, so that no web page reaches kerod through a
 // browser on the tailnet.
-const ClientHeader = "Kero-Client"
+const ClientHeader = "Lys-Client"
 
-// BridgeLocations are where the bridge command looks for kero on a host,
+// BridgeLocations are where the bridge command looks for lys on a host,
 // in order: a server install, the command line tool a desktop install
 // links, the PATH, the apps. The last are of Windows, whose sh, as Git's,
-// has its home in the user's profile.
+// has its home in the user's profile. None is Kero's: a host may run Kero
+// too, and Lys never attaches to its kerod.
 var BridgeLocations = []string{
-	`$HOME/.local/bin/kero`,
-	`$HOME/.config/kero/bin/kero`,
-	`$HOME/Library/Application Support/kero/bin/kero`,
-	`kero`,
-	`/usr/local/bin/kero`,
-	`/usr/bin/kero`,
-	`/Applications/Kero.app/Contents/MacOS/Kero`,
-	`$HOME/AppData/Local/Programs/kero-server/kero`,
-	`$HOME/AppData/Roaming/kero/bin/kero`,
+	`$HOME/.local/bin/lys`,
+	`$HOME/.config/lys/bin/lys`,
+	`$HOME/Library/Application Support/lys/bin/lys`,
+	`lys`,
+	`/usr/local/bin/lys`,
+	`/usr/bin/lys`,
+	`/Applications/Lys.app/Contents/MacOS/Lys`,
+	`$HOME/AppData/Local/Programs/lys-server/lys`,
+	`$HOME/AppData/Roaming/lys/bin/lys`,
 }
 
-// bridgeNotFound is how the bridge command says there is no kero, as its
+// bridgeNotFound is how the bridge command says there is no lys, as its
 // exit status: a shell's for a command not found.
 const bridgeNotFound = 127
 
@@ -102,12 +103,12 @@ func bridgeCommand(a Addr, shell string) string {
 // the command starts with no quote, which cmd /c would take off.
 func cmdBridge(a Addr) string {
 	const run = " __bridge --via ssh"
-	const missing = `echo kero is not installed on %COMPUTERNAME% 1>&2 & exit /b 127`
-	locs := []string{`%LOCALAPPDATA%\Programs\kero-server\kero.exe`, `%APPDATA%\kero\bin\kero.exe`}
-	// The PATH's kero.exe, the PATH's only, not the directory's, exits as
+	const missing = `echo lys is not installed on %COMPUTERNAME% 1>&2 & exit /b 127`
+	locs := []string{`%LOCALAPPDATA%\Programs\lys-server\lys.exe`, `%APPDATA%\lys\bin\lys.exe`}
+	// The PATH's lys.exe, the PATH's only, not the directory's, exits as
 	// the bridge does, which may be with an error of its own, never taken
-	// for a kero missing.
-	s := `((for %k in (kero.exe) do @if not "%~$PATH:k"=="" ("%~$PATH:k"` + run + ` & exit /b)) & ` + missing + `)`
+	// for a lys missing.
+	s := `((for %k in (lys.exe) do @if not "%~$PATH:k"=="" ("%~$PATH:k"` + run + ` & exit /b)) & ` + missing + `)`
 	if a.Kero != "" {
 		locs, s = []string{a.Kero}, `(`+missing+`)`
 	}
@@ -121,13 +122,13 @@ func cmdBridge(a Addr) string {
 // where cmdBridge does. It has no double quotes, which the SSH server
 // would not keep as it passes the command to PowerShell.
 func powershellBridge(a Addr) string {
-	locs := `($env:LOCALAPPDATA + '\Programs\kero-server\kero.exe'), ($env:APPDATA + '\kero\bin\kero.exe')`
-	path := `if (-not $k) { $k = (Get-Command kero -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source }; `
+	locs := `($env:LOCALAPPDATA + '\Programs\lys-server\lys.exe'), ($env:APPDATA + '\lys\bin\lys.exe')`
+	path := `if (-not $k) { $k = (Get-Command lys -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source }; `
 	if a.Kero != "" {
 		locs, path = shell.PSQuote(a.Kero), ""
 	}
 	return `$k = @(` + locs + `) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1; ` + path +
-		`if (-not $k) { [Console]::Error.WriteLine('kero is not installed on ' + $env:COMPUTERNAME); exit 127 }; ` +
+		`if (-not $k) { [Console]::Error.WriteLine('lys is not installed on ' + $env:COMPUTERNAME); exit 127 }; ` +
 		`& $k __bridge --via ssh; exit $LASTEXITCODE`
 }
 
@@ -172,7 +173,7 @@ type shellError struct {
 func (e *shellError) Error() string { return e.err.Error() }
 func (e *shellError) Unwrap() error { return e.err }
 
-// bridgeScript is the script of sh that finds kero and runs its bridge.
+// bridgeScript is the script of sh that finds lys and runs its bridge.
 func bridgeScript(a Addr, via string) string {
 	run := " __bridge --via " + via
 	var script string
@@ -247,7 +248,7 @@ func transport(ctx context.Context, a Addr, client string) (io.ReadWriteCloser, 
 			scheme = "wss"
 		}
 		if client == "" {
-			client = "Kero"
+			client = "Lys"
 		}
 		h := http.Header{}
 		h.Set(ClientHeader, client)
@@ -321,7 +322,7 @@ func startBridge(cmd *exec.Cmd, ssh bool) (*cmdConn, error) {
 	cmd.Stderr = &c.stderr
 	if err := cmd.Start(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
-			return nil, fmt.Errorf("%s is not installed: Kero reaches the host with it", cmd.Path)
+			return nil, fmt.Errorf("%s is not installed: Lys reaches the host with it", cmd.Path)
 		}
 		return nil, err
 	}
@@ -382,9 +383,9 @@ func (c *cmdConn) failure() error {
 		}
 	}
 	switch {
-	case code == bridgeNotFound || strings.Contains(msg, "kero is not installed"):
+	case code == bridgeNotFound || strings.Contains(msg, "lys is not installed"):
 		if msg == "" {
-			msg = "no kero there"
+			msg = "no lys there"
 		}
 		return fmt.Errorf("%w: %s", ErrNotInstalled, msg)
 	case code == 255 && authFailure(msg):
@@ -477,7 +478,7 @@ func dialTailnet(ctx context.Context, network, addr string) (net.Conn, error) {
 	}
 	ips = slices.DeleteFunc(ips, func(ip netip.Addr) bool { return !tailnetAddr(ip) })
 	if len(ips) == 0 {
-		return nil, fmt.Errorf("%s is not on your tailnet: Kero connects with plain http:// only to Tailscale addresses; use https:// or ssh", host)
+		return nil, fmt.Errorf("%s is not on your tailnet: Lys connects with plain http:// only to Tailscale addresses; use https:// or ssh", host)
 	}
 	var d net.Dialer
 	c, err := d.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
@@ -486,7 +487,7 @@ func dialTailnet(ctx context.Context, network, addr string) (net.Conn, error) {
 	}
 	if ap, err := netip.ParseAddrPort(c.RemoteAddr().String()); err != nil || !tailnetAddr(ap.Addr()) {
 		c.Close()
-		return nil, fmt.Errorf("%s is not on your tailnet: Kero connects with plain http:// only to Tailscale addresses; use https:// or ssh", addr)
+		return nil, fmt.Errorf("%s is not on your tailnet: Lys connects with plain http:// only to Tailscale addresses; use https:// or ssh", addr)
 	}
 	return c, nil
 }

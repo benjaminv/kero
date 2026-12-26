@@ -27,6 +27,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kero/internal/proto"
 )
 
 // PublicKey checks Kero's releases: mygo.json's updates.publicKey, whose
@@ -53,12 +55,12 @@ func Asset(version, goos, goarch string) string {
 // Platforms are those the server build is made for.
 var Platforms = []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64"}
 
-// exe is the name of kero in an archive for goos.
+// exe is the name of lys in an archive for goos.
 func exe(goos string) string {
 	if goos == "windows" {
-		return "kero.exe"
+		return proto.Command + ".exe"
 	}
-	return "kero"
+	return proto.Command
 }
 
 // releases is where the releases are: $LYS_RELEASES, for tests and

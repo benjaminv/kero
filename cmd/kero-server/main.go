@@ -37,7 +37,7 @@ func main() {
 		os.Exit(cli.Run([]string{"help"}))
 	}
 	if !cli.IsCommand(os.Args[1]) {
-		fmt.Fprintf(os.Stderr, "kero: unknown command %q (see kero help)\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "lys: unknown command %q (see lys help)\n", os.Args[1])
 		os.Exit(2)
 	}
 	os.Exit(cli.Run(os.Args[1:]))

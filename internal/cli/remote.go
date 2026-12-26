@@ -38,7 +38,7 @@ func splitHost(args []string) (host string, env bool, rest []string, err error) 
 		switch {
 		case a == "-H" || a == "--host":
 			if len(args) < 2 {
-				return "", false, nil, usageErr("%s needs a host: a name of kero hosts, or an address", a)
+				return "", false, nil, usageErr("%s needs a host: a name of lys hosts, or an address", a)
 			}
 			host, env, args = args[1], false, args[2:]
 		case strings.HasPrefix(a, "--host="):
@@ -52,7 +52,7 @@ func splitHost(args []string) (host string, env bool, rest []string, err error) 
 			return host, env, args, nil
 		}
 	}
-	return "", false, nil, usageErr("kero -H <host> <command> (see kero help)")
+	return "", false, nil, usageErr("lys -H <host> <command> (see lys help)")
 }
 
 // localOnly are the commands of this machine alone, which -H takes
@@ -73,7 +73,7 @@ func versionCmd(host string) error {
 	if build.Server {
 		v += ", server build"
 	}
-	fmt.Printf("kero %s (protocol %d)\n", v, proto.Version)
+	fmt.Printf("lys %s (protocol %d)\n", v, proto.Version)
 	if host == "" {
 		return nil
 	}
@@ -83,7 +83,7 @@ func versionCmd(host string) error {
 	}
 	defer rc.Close()
 	h := rc.Welcome.Host
-	fmt.Printf("%s: kero %s (protocol %d) on %s/%s\n", host, orDash(h.Kero), h.Version, h.OS, h.Arch)
+	fmt.Printf("%s: lys %s (protocol %d) on %s/%s\n", host, orDash(h.Kero), h.Version, h.OS, h.Arch)
 	return nil
 }
 
@@ -97,7 +97,7 @@ func hostAddr(host string) (string, remote.Addr, error) {
 	}
 	a, err := remote.ParseAddr(host)
 	if err != nil {
-		return "", a, fmt.Errorf("%w: %q is no host of kero hosts, nor an address: %v", errNotFound, host, err)
+		return "", a, fmt.Errorf("%w: %q is no host of lys hosts, nor an address: %v", errNotFound, host, err)
 	}
 	return a.Label(), a, nil
 }
@@ -113,7 +113,7 @@ func dialHostWithin(host string, d time.Duration) (*remote.Conn, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	defer cancel()
-	c, err := remote.Dial(ctx, a, remote.Options{App: build.Version(), Client: clientName("kero CLI")})
+	c, err := remote.Dial(ctx, a, remote.Options{App: build.Version(), Client: clientName("lys CLI")})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %v", errUnreachable, host, err)
 	}
@@ -154,7 +154,7 @@ func connectWithin(host string, d time.Duration) (*client.Client, func(), error)
 	if err != nil {
 		rc.Close()
 		if errors.Is(err, client.ErrVersion) {
-			return nil, nil, fmt.Errorf("%w: kerod on %s runs Kero %s: update it, or this one (kero -H %s daemon update)", errUnreachable, host, rc.Welcome.Host.Kero, host)
+			return nil, nil, fmt.Errorf("%w: kerod on %s runs Lys %s: update it, or this one (lys -H %s daemon update)", errUnreachable, host, rc.Welcome.Host.Kero, host)
 		}
 		return nil, nil, fmt.Errorf("%w: %s: %v", errUnreachable, host, err)
 	}
@@ -238,7 +238,7 @@ func hostDaemonState(c *client.Client) {
 		fmt.Printf("kerod: its state: %v\n", err)
 		return
 	}
-	fmt.Printf("kerod: Kero %s, pid %d, %d sessions\n", orDash(c.Welcome.App), c.Welcome.PID, len(st.Sessions))
+	fmt.Printf("kerod: Lys %s, pid %d, %d sessions\n", orDash(c.Welcome.App), c.Welcome.PID, len(st.Sessions))
 }
 
 // hostsCmd manages the hosts the app shows and -H reaches, which the
@@ -263,7 +263,7 @@ func hostsCmd(args []string) error {
 			return printJSON(set.Hosts)
 		}
 		if len(set.Hosts) == 0 {
-			fmt.Println("no hosts (add one with kero hosts add <name> <address>)")
+			fmt.Println("no hosts (add one with lys hosts add <name> <address>)")
 			return nil
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -279,7 +279,7 @@ func hostsCmd(args []string) error {
 
 	case "add":
 		if len(f.pos) != 3 {
-			return usageErr("kero hosts add <name> <address> [--remote-control]")
+			return usageErr("lys hosts add <name> <address> [--remote-control]")
 		}
 		line := f.pos[1] + "=" + f.pos[2]
 		if f.set["rc"] {
@@ -297,12 +297,12 @@ func hostsCmd(args []string) error {
 		if err := settings.Save(set); err != nil {
 			return err
 		}
-		fmt.Printf("added %s (%s): kero -H %s ls\n", h.Name, h.Addr, h.Name)
+		fmt.Printf("added %s (%s): lys -H %s ls\n", h.Name, h.Addr, h.Name)
 		return nil
 
 	case "remove", "rm":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts remove <name>")
+			return usageErr("lys hosts remove <name>")
 		}
 		h := set.Host(f.pos[1])
 		if h == nil {
@@ -314,7 +314,7 @@ func hostsCmd(args []string) error {
 
 	case "check":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts check <name|address>")
+			return usageErr("lys hosts check <name|address>")
 		}
 		start := time.Now()
 		rc, err := dialHost(f.pos[1])
@@ -329,7 +329,7 @@ func hostsCmd(args []string) error {
 		if h.Server {
 			kind = "the server build"
 		}
-		fmt.Printf("kero: %s (protocol %d), %s\n", orDash(h.Kero), h.Version, kind)
+		fmt.Printf("lys: %s (protocol %d), %s\n", orDash(h.Kero), h.Version, kind)
 		if rtt, err := rc.Ping(); err == nil {
 			fmt.Printf("round trip: %s\n", rtt.Round(100*time.Microsecond))
 		}
@@ -343,7 +343,7 @@ func hostsCmd(args []string) error {
 
 	case "install":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts install <name|address> [--version v]")
+			return usageErr("lys hosts install <name|address> [--version v]")
 		}
 		_, a, err := hostAddr(f.pos[1])
 		if err != nil {
@@ -365,7 +365,7 @@ func hostsCmd(args []string) error {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		return cmd.Run()
 	}
-	return usageErr("kero hosts ls|add|remove|check|install")
+	return usageErr("lys hosts ls|add|remove|check|install")
 }
 
 // releasedVersion is this Kero's version, to install the same on a host,
@@ -479,7 +479,7 @@ func bridge(args []string) error {
 	} else if info.Updates {
 		dir := update.InstallDir()
 		// kerod starts from the install, as an update moves this one aside.
-		client.Exe = filepath.Join(dir, "kero")
+		client.Exe = filepath.Join(dir, proto.Command)
 		srv.Update = func(app string) error {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
@@ -549,7 +549,7 @@ func serveCmd(args []string) error {
 		case strings.HasPrefix(a, "--listen="):
 			listen = append(listen, strings.TrimPrefix(a, "--listen="))
 		default:
-			return usageErr("kero daemon serve [--listen tailnet://:7373]…")
+			return usageErr("lys daemon serve [--listen tailnet://:7373]…")
 		}
 	}
 	for _, l := range listen {

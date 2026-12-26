@@ -15,11 +15,11 @@ import (
 	"kero/locales"
 )
 
-// cliBin is the directory of the kero command, which kerod keeps and
+// cliBin is the directory of the lys command, which kerod keeps and
 // sessions have on their PATH.
 func cliBin() string { return filepath.Join(proto.Dir(), "bin") }
 
-// installCLI puts the kero command on the user's PATH, for terminals
+// installCLI puts the lys command on the user's PATH, for terminals
 // started from now on.
 func (a *App) installCLI(fromSettings bool) {
 	exe, err := os.Executable()
@@ -42,13 +42,13 @@ func (a *App) installCLI(fromSettings bool) {
 	}()
 }
 
-// cliInstalled returns where the kero command is installed, and what it
+// cliInstalled returns where the lys command is installed, and what it
 // runs, "" when the user's PATH lacks it.
 func cliInstalled() string {
 	if !onUserPath(cliBin()) {
 		return ""
 	}
-	cmd := filepath.Join(cliBin(), "kero.exe")
+	cmd := filepath.Join(cliBin(), proto.Command+".exe")
 	if t := clilink.Target(cliBin()); t != "" {
 		return proto.ShortDir(cmd) + " → " + proto.ShortDir(t)
 	}

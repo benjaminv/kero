@@ -34,8 +34,8 @@ func TestParseAddr(t *testing.T) {
 		{"wsl://Ubuntu-24.04", "wsl://Ubuntu-24.04", "wsl", "", "Ubuntu-24.04", ""},
 		{"http://build:7373", "http://build:7373", "http", "", "build", "7373"},
 		{"https://build.tail1234.ts.net", "https://build.tail1234.ts.net", "https", "", "build.tail1234.ts.net", ""},
-		{"devbox?kero=/opt/kero/kero", "devbox?kero=%2Fopt%2Fkero%2Fkero", "ssh", "", "devbox", ""},
-		{"devbox?kero=C:/kero/kero.exe", "devbox?kero=C%3A%2Fkero%2Fkero.exe", "ssh", "", "devbox", ""},
+		{"devbox?lys=/opt/kero/kero", "devbox?lys=%2Fopt%2Fkero%2Fkero", "ssh", "", "devbox", ""},
+		{"devbox?lys=C:/kero/kero.exe", "devbox?lys=C%3A%2Fkero%2Fkero.exe", "ssh", "", "devbox", ""},
 	} {
 		a, err := ParseAddr(c.in)
 		if err != nil {
@@ -52,9 +52,9 @@ func TestParseAddr(t *testing.T) {
 			t.Errorf("%q: read back %+v, %v", c.in, b, err)
 		}
 	}
-	for _, bad := range []string{"", "ftp://x", "-oProxyCommand=evil", "ssh://-x", "me:secret@host", "http://", "a b", "devbox/path", "http://x?kero=y", "host:port",
+	for _, bad := range []string{"", "ftp://x", "-oProxyCommand=evil", "ssh://-x", "me:secret@host", "http://", "a b", "devbox/path", "http://x?lys=y", "host:port",
 		"host:0", "host:65536", "host:99999", "http://host:0", "host:99999999999999999999",
-		"dev$(id)box", "ssh://a;b@host", "x@host's", "host?kero=relative/kero", "host?kero=/opt/it's/kero", "wsl://Ubuntu;rm", "host?kero=C:", "host?kero=C:kero.exe", "host?kero=C:/a b/kero.exe", "host?kero=1:/kero"} {
+		"dev$(id)box", "ssh://a;b@host", "x@host's", "host?lys=relative/kero", "host?lys=/opt/it's/kero", "wsl://Ubuntu;rm", "host?lys=C:", "host?lys=C:kero.exe", "host?lys=C:/a b/kero.exe", "host?lys=1:/kero"} {
 		if a, err := ParseAddr(bad); err == nil {
 			t.Errorf("%q read as %+v", bad, a)
 		}
@@ -136,7 +136,7 @@ func fakeSSH() {
 	case shell == "sh" && cmd == "sh -c 'exit 0'":
 		os.Exit(0)
 	case shell == "sh" && sh:
-		fmt.Fprintln(os.Stderr, "kero is not installed on devbox")
+		fmt.Fprintln(os.Stderr, "lys is not installed on devbox")
 		os.Exit(127)
 	case shell == "cmd" && sh:
 		fmt.Fprint(os.Stderr, "'sh' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n")
@@ -145,7 +145,7 @@ func fakeSSH() {
 		fmt.Fprint(os.Stderr, "\x1b[31;1msh: \x1b[31;1mThe term 'sh' is not recognized as a name of a cmdlet.\x1b[0m\r\n")
 		os.Exit(1)
 	case shell == "cmd" && strings.HasPrefix(cmd, "if exist "), shell == "powershell" && strings.HasPrefix(cmd, "$k = @("):
-		fmt.Fprint(os.Stderr, "kero is not installed on DEVBOX\r\n")
+		fmt.Fprint(os.Stderr, "lys is not installed on DEVBOX\r\n")
 		os.Exit(127)
 	}
 	fmt.Fprintln(os.Stderr, "unexpected command")
@@ -410,7 +410,7 @@ func TestMuxOtherVersion(t *testing.T) {
 		sv.Write(append(b, '\n'))
 	}()
 	_, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{})
-	if err == nil || !strings.Contains(err.Error(), "Kero 9.0") {
+	if err == nil || !strings.Contains(err.Error(), "Lys 9.0") {
 		t.Errorf("a host of another mux version: %v", err)
 	}
 	cl, sv = pipes()
@@ -419,7 +419,7 @@ func TestMuxOtherVersion(t *testing.T) {
 		bufio.NewReader(sv).ReadBytes('\n')
 		io.WriteString(sv, strings.Repeat("hello\n", 200))
 	}()
-	if _, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "not Kero") {
+	if _, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "not Lys") {
 		t.Errorf("not Kero: %v", err)
 	}
 }
@@ -465,7 +465,7 @@ func TestTailnetAddr(t *testing.T) {
 	}
 }
 
-// The bridge's sh finds kero where it looks, a path with a space too, and
+// The bridge's sh finds lys where it looks, a path with a space too, and
 // says when there is none.
 func TestBridgeScript(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -475,7 +475,20 @@ func TestBridgeScript(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	for _, loc := range []string{"", ".local/bin/kero", "Library/Application Support/kero/bin/kero"} {
+	// An absolute location this machine has, as an installed app, would
+	// run that app: the case of none is left to a machine without one.
+	installed := false
+	for _, l := range BridgeLocations {
+		if filepath.IsAbs(l) {
+			if _, err := os.Stat(l); err == nil {
+				installed = true
+			}
+		}
+	}
+	for _, loc := range []string{"", ".local/bin/lys", "Library/Application Support/lys/bin/lys"} {
+		if loc == "" && installed {
+			continue
+		}
 		home := t.TempDir()
 		if loc != "" {
 			os.MkdirAll(filepath.Dir(filepath.Join(home, loc)), 0o755)
@@ -487,7 +500,7 @@ func TestBridgeScript(t *testing.T) {
 		if loc == "" {
 			var ee *exec.ExitError
 			if !errors.As(err, &ee) || ee.ExitCode() != bridgeNotFound {
-				t.Errorf("no kero: %q, %v", out, err)
+				t.Errorf("no lys: %q, %v", out, err)
 			}
 			continue
 		}
@@ -571,7 +584,7 @@ func TestHandshakeReadsAWriteToAnEndedBridgeAsItsEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Close() // no reader: a write fails with a broken pipe
-	cmd := exec.Command("sh", "-c", "echo 'kero is not installed on devbox' >&2; exit 127")
+	cmd := exec.Command("sh", "-c", "echo 'lys is not installed on devbox' >&2; exit 127")
 	c := &cmdConn{cmd: cmd, ssh: true, stdin: w, eof: make(chan struct{}), done: make(chan struct{})}
 	cmd.Stderr = &c.stderr
 	runErr := cmd.Run()

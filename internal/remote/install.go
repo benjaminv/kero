@@ -26,7 +26,7 @@ func InstallCommand(a Addr, version string, batch bool) (*exec.Cmd, error) {
 	if version != "" {
 		version = strings.TrimPrefix(version, "v")
 		if !update.ValidVersion(version) {
-			return nil, errors.New(version + " is not a version of Kero")
+			return nil, errors.New(version + " is not a version of Lys")
 		}
 	}
 	var cmd *exec.Cmd
@@ -48,7 +48,7 @@ func InstallCommand(a Addr, version string, batch bool) (*exec.Cmd, error) {
 		}
 		cmd = exec.Command("wsl.exe", append(wa, "--exec", "sh", "-c", shInstall(version))...)
 	default:
-		return nil, errors.New("Kero installs itself on a host over SSH or WSL: install it there with the script of its releases")
+		return nil, errors.New("Lys installs itself on a host over SSH or WSL: install it there with the script of its releases")
 	}
 	hideWindow(cmd)
 	return cmd, nil
@@ -65,7 +65,7 @@ func shInstall(version string) string {
 		`set -e; url=` + shellQuote(update.InstallScript(version)) + `; f="$(mktemp)"; trap 'rm -f "$f"' EXIT; ` +
 		`if command -v curl >/dev/null 2>&1; then curl -fsSL "$url" -o "$f"; ` +
 		`elif command -v wget >/dev/null 2>&1; then wget -qO "$f" "$url"; ` +
-		`else echo "installing Kero needs curl or wget" >&2; exit 1; fi; sh "$f"` + args
+		`else echo "installing Lys needs curl or wget" >&2; exit 1; fi; sh "$f"` + args
 }
 
 // powershellInstall is the script of PowerShell that installs Kero on

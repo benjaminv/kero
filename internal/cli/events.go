@@ -312,9 +312,9 @@ func eventsCmd(c *client.Client, st proto.State, args []string) error {
 	if err := c.Call("watch", nil, nil); err != nil {
 		if strings.Contains(err.Error(), "unknown method") {
 			if onHost != "" {
-				return fmt.Errorf("kerod on %s is too old for kero events: update it (kero -H %s daemon update)", onHost, onHost)
+				return fmt.Errorf("kerod on %s is too old for lys events: update it (lys -H %s daemon update)", onHost, onHost)
 			}
-			return fmt.Errorf("the running kerod is too old for kero events: run `kero daemon restart` (it restarts sessions)")
+			return fmt.Errorf("the running kerod is too old for lys events: run `lys daemon restart` (it restarts sessions)")
 		}
 		return err
 	}

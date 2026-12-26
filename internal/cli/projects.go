@@ -9,7 +9,7 @@ import (
 	"kero/internal/proto"
 )
 
-const moveUsage = "kero projects move <project> <position|top|bottom|up|down>"
+const moveUsage = "lys projects move <project> <position|top|bottom|up|down>"
 
 // moveProject moves a project to another place in the order the app's
 // sidebar lists them in, which kerod keeps.

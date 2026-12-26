@@ -31,14 +31,14 @@ import (
 	"kero/internal/update"
 )
 
-const usage = `kero — terminal sessions that keep running, for you and your agents
+const usage = `lys — terminal sessions that keep running, for you and your agents
 
 Usage:
-  kero                          open the app
-  kero ls [--json]              list sessions and their panes
-      -a, --all                   on this machine and every host of kero
+  lys                          open the app
+  lys ls [--json]              list sessions and their panes
+      -a, --all                   on this machine and every host of lys
                                   hosts, each under the name -H takes
-  kero new [options] [-- cmd…]  start a session, printing its id
+  lys new [options] [-- cmd…]  start a session, printing its id
       -p, --project <name|id>     project to put it in (default: by directory)
       -n, --name <name>           name it
       -d, --dir <dir>             start it there (default: here)
@@ -50,7 +50,7 @@ Usage:
                                   branch from the default branch
       --base <ref>                the branch to start it from instead
       --json                      print the session as JSON
-  kero split [target] [options] [-- cmd…]
+  lys split [target] [options] [-- cmd…]
                                 start a pane beside a pane, printing its id
       --right (default), --down, --left, --up
       -r, --ratio <0..1>          the new pane's share (default 0.5)
@@ -61,23 +61,23 @@ Usage:
       -u, --url <url>             a browser showing url, not a shell, as
                                   a dev server's page: localhost:3000
       --json                      print the session as JSON
-  kero send <target> <text…>    type text into a pane
+  lys send <target> <text…>    type text into a pane
       -e                          interpret \n \r \t \e \xHH escapes
       --enter                     press Enter after it
-  kero key <target> <key…>      press keys: enter, tab, escape, up, down,
+  lys key <target> <key…>      press keys: enter, tab, escape, up, down,
                                 left, right, backspace, ctrl+c, ctrl+d, …
-  kero prompt <target> <text…>  send text and Enter, wait until the pane
+  lys prompt <target> <text…>  send text and Enter, wait until the pane
                                 stops working, then print its screen
-  kero read [target] [-a] [-n lines]
+  lys read [target] [-a] [-n lines]
                                 print the screen (-a with the scrollback)
-  kero wait [target] [--for idle,working,waiting,error,exited]
+  lys wait [target] [--for idle,working,waiting,error,exited]
                                 [--timeout 10m]
                                 wait until the pane stops working (or
                                 reaches one of the statuses), print it
       -x, --exit                  instead wait for the command it started
                                   with to end, exit with its status
       --json                      print the pane as JSON
-  kero events [target] [-p project] [--for statuses] [--json]
+  lys events [target] [-p project] [--for statuses] [--json]
                                 print what happens as it does, a line an
                                 event: panes changing status, sessions
                                 and panes starting and closing, renames,
@@ -88,14 +88,14 @@ Usage:
       --once                      exit after the first event (1 if the
                                   target closes or the timeout comes first)
       -t, --timeout <dur>         stop watching after this long
-  kero status [target] [--json]
-  kero diff [target] [--turn | --branch] [path…]
+  lys status [target] [--json]
+  lys diff [target] [--turn | --branch] [path…]
                                 the changes in the pane's git worktree, as
                                 git diff prints them: since HEAD, untracked
                                 files too; --turn since its agent last
                                 started working; --branch since it left
                                 the default branch
-  kero browser [target] <command> [args…]
+  lys browser [target] <command> [args…]
                                 drive a browser pane's page (needs Remote
                                 Control, in Settings › Agents); the target
                                 is a browser pane, or a session, for its
@@ -120,63 +120,63 @@ Usage:
                                   selector
       --domain <domain>           cookies of a site and its subdomains
       -t, --timeout <dur>         how long to wait (default 10s)
-  kero history [query] [-p project] [-n count] [--json]
+  lys history [query] [-p project] [-n count] [--json]
                                 the agents' conversations panes ran, the
                                 last to run first, to resume
-  kero resume <conversation> [-f] [--json]
+  lys resume <conversation> [-f] [--json]
                                 start a session resuming a conversation
                                 (its id, a prefix of it, or its name), or
                                 show the one running it, printing its id
-  kero rename <session> <name>
-  kero focus <target>           show a session (and pane) in the app
-  kero close <target>           end a session (or, given a pane, the pane)
+  lys rename <session> <name>
+  lys focus <target>           show a session (and pane) in the app
+  lys close <target>           end a session (or, given a pane, the pane)
       --remove-worktree           remove the session's own worktree too,
                                   and its branch once merged
       --force                     even if that loses changes or commits
-  kero restart <target>         start an exited pane's shell again
-  kero notify [target] <message>
+  lys restart <target>         start an exited pane's shell again
+  lys notify [target] <message>
                                 flag the pane as needing you
-  kero report <state> [message] [--kind k] [--progress n] [--app a] [--id i]
+  lys report <state> [message] [--kind k] [--progress n] [--app a] [--id i]
                                 report this program's status (OSC 7501):
                                 idle, working, done, blocked, error, clear
                                 (--kind is of a blocked report; --progress
                                 is 0-100, of a working or blocked one)
-  kero do <action> [key=value…]  run an action of the app, as its menus do
+  lys do <action> [key=value…]  run an action of the app, as its menus do
                                 (needs Remote Control, in Settings › Agents)
-  kero actions                  list the actions kero do runs
-  kero config path|show|edit|check
+  lys actions                  list the actions lys do runs
+  lys config path|show|edit|check
                                 the configuration file: where it is, every
-                                key with its value (--defaults: as kero
+                                key with its value (--defaults: as lys
                                 comes), open it in $VISUAL or $EDITOR, check it
-  kero projects [--json]        list projects, in the sidebar's order
-  kero projects move <project> <position|top|bottom|up|down>
+  lys projects [--json]        list projects, in the sidebar's order
+  lys projects move <project> <position|top|bottom|up|down>
                                 move a project in that order (1 is the
                                 top)
-  kero skill setup|status|show|remove
-                                teach coding agents to use kero
-  kero clients [--json]         list who is connected to kerod
-  kero hosts [ls] [--json]      the other machines Kero reaches
-  kero hosts add <name> <address> [--remote-control]
+  lys skill setup|status|show|remove
+                                teach coding agents to use lys
+  lys clients [--json]         list who is connected to kerod
+  lys hosts [ls] [--json]      the other machines Lys reaches
+  lys hosts add <name> <address> [--remote-control]
                                 save one: [user@]host or ssh://… over SSH,
                                 wsl://distro, http(s)://… for a listener
-  kero hosts remove|check <name>
-  kero hosts install <name|address> [--version v]
-                                install Kero there, over SSH
-  kero daemon status|stop|restart
-  kero daemon serve [--listen tailnet://:7373]…
+  lys hosts remove|check <name>
+  lys hosts install <name|address> [--version v]
+                                install Lys there, over SSH
+  lys daemon status|stop|restart
+  lys daemon serve [--listen tailnet://:7373]…
                                 run kerod in the foreground, never idle,
                                 as a service does
-  kero daemon install-service|uninstall-service
+  lys daemon install-service|uninstall-service
                                 run kerod with the machine (systemd, launchd,
                                 Task Scheduler)
-  kero daemon update [version]  update the server build of Kero
+  lys daemon update [version]  update the server build of Lys
 
 Global options:
   -H, --host <name|address>     act on kerod on another machine: a host of
-                                kero hosts, or an address ($LYS_HOST)
+                                lys hosts, or an address ($LYS_HOST)
 
 A target is a session or a pane: an id, a prefix of it, or a session's
-name; a session stands for its focused pane. Inside kero, $LYS_PANE and
+name; a session stands for its focused pane. Inside lys, $LYS_PANE and
 $LYS_SESSION name the pane and session a command runs in, the default
 target.
 
@@ -218,7 +218,7 @@ func Run(args []string) int {
 		if env {
 			host = ""
 		} else {
-			err = usageErr("kero %s is of this machine: run it on the host itself, without -H", args[0])
+			err = usageErr("lys %s is of this machine: run it on the host itself, without -H", args[0])
 		}
 	}
 	if err == nil {
@@ -232,7 +232,7 @@ func Run(args []string) int {
 	if errors.As(err, &es) {
 		return int(es)
 	}
-	fmt.Fprintln(os.Stderr, "kero:", err)
+	fmt.Fprintln(os.Stderr, "lys:", err)
 	return exitCode(err)
 }
 
@@ -320,7 +320,7 @@ func run(args []string, host string) error {
 		u := usage
 		if build.Server {
 			// No app to open.
-			u = strings.Replace(u, "  kero                          open the app\n", "", 1)
+			u = strings.Replace(u, "  lys                          open the app\n", "", 1)
 		}
 		fmt.Print(u)
 		return nil
@@ -358,7 +358,7 @@ func run(args []string, host string) error {
 	c, done, err := connect(host)
 	if err != nil {
 		if errors.Is(err, client.ErrVersion) {
-			return fmt.Errorf("%w: the running kerod is of another version: run `kero daemon restart` (it restarts sessions)", errUnreachable)
+			return fmt.Errorf("%w: the running kerod is of another version: run `lys daemon restart` (it restarts sessions)", errUnreachable)
 		}
 		if errors.Is(err, errUnreachable) || errors.Is(err, errNotFound) {
 			return err
@@ -395,7 +395,7 @@ func run(args []string, host string) error {
 		case len(f.pos) > 0 && f.pos[0] == "move":
 			return moveProject(c, st, f.pos[1:])
 		case len(f.pos) > 0 && f.pos[0] != "ls" && f.pos[0] != "list":
-			return usageErr("kero projects [ls] [--json] | %s", moveUsage)
+			return usageErr("lys projects [ls] [--json] | %s", moveUsage)
 		}
 		if f.set["json"] {
 			return printJSON(st.Projects)
@@ -423,13 +423,13 @@ func run(args []string, host string) error {
 		}
 		command := append(f.pos, f.rest...)
 		if f.set["wait"] && len(command) == 0 {
-			return usageErr("kero new --wait needs a command: kero new --wait -- cmd…")
+			return usageErr("lys new --wait needs a command: lys new --wait -- cmd…")
 		}
 		if f.vals["url"] != "" && (len(command) > 0 || f.set["wait"]) {
-			return usageErr("kero new --url shows a page, and runs no command")
+			return usageErr("lys new --url shows a page, and runs no command")
 		}
 		if f.vals["base"] != "" && f.vals["worktree"] == "" {
-			return usageErr("kero new --base starts a --worktree's branch")
+			return usageErr("lys new --base starts a --worktree's branch")
 		}
 		dir := f.vals["dir"]
 		// Here, unless the session is of another machine, whose kerod
@@ -482,7 +482,7 @@ func run(args []string, host string) error {
 		for _, d := range []string{"right", "down", "left", "up"} {
 			if f.set[d] {
 				if dir != "" {
-					return usageErr("kero split: one of --right, --down, --left or --up, not several")
+					return usageErr("lys split: one of --right, --down, --left or --up, not several")
 				}
 				dir = d
 			}
@@ -496,10 +496,10 @@ func run(args []string, host string) error {
 		}
 		command := append(f.pos[min(1, len(f.pos)):], f.rest...)
 		if f.set["wait"] && len(command) == 0 {
-			return usageErr("kero split --wait needs a command: kero split --wait -- cmd…")
+			return usageErr("lys split --wait needs a command: lys split --wait -- cmd…")
 		}
 		if f.vals["url"] != "" && (len(command) > 0 || f.set["wait"]) {
-			return usageErr("kero split --url shows a page, and runs no command")
+			return usageErr("lys split --url shows a page, and runs no command")
 		}
 		var s proto.Session
 		if err := c.Call("split", proto.CreateParams{Split: t.ref(), Direction: dir, Ratio: ratio, KeepFocus: !f.set["focus"],
@@ -534,7 +534,7 @@ func run(args []string, host string) error {
 			return err
 		}
 		if len(f.pos) < 1 {
-			return usageErr("kero %s <target> <text…>", cmd)
+			return usageErr("lys %s <target> <text…>", cmd)
 		}
 		t, err := find(st, f.pos[0])
 		if err != nil {
@@ -584,7 +584,7 @@ func run(args []string, host string) error {
 
 	case "key":
 		if len(args) < 2 {
-			return usageErr("kero key <target> <key…>")
+			return usageErr("lys key <target> <key…>")
 		}
 		t, err := find(st, args[0])
 		if err != nil {
@@ -631,7 +631,7 @@ func run(args []string, host string) error {
 		}
 		if f.set["exit"] {
 			if f.vals["for"] != "" {
-				return usageErr("kero wait: --exit or --for, not both")
+				return usageErr("lys wait: --exit or --for, not both")
 			}
 			return waitExit(c, t.ref(), f.vals["timeout"])
 		}
@@ -696,7 +696,7 @@ func run(args []string, host string) error {
 			return err
 		}
 		if f.set["turn"] && f.set["branch"] {
-			return usageErr("kero diff: --turn or --branch, not both")
+			return usageErr("lys diff: --turn or --branch, not both")
 		}
 		// A target first, unless it names none: then every argument is a
 		// path, of the pane the command runs in.
@@ -753,7 +753,7 @@ func run(args []string, host string) error {
 		n := 20
 		if v := f.vals["count"]; v != "" {
 			if n, err = strconv.Atoi(v); err != nil || n < 0 {
-				return usageErr("kero history -n takes a count")
+				return usageErr("lys history -n takes a count")
 			}
 		}
 		if n > 0 && len(list) > n && !f.set["json"] {
@@ -771,7 +771,7 @@ func run(args []string, host string) error {
 			return err
 		}
 		if len(f.pos) == 0 {
-			return usageErr("kero resume <conversation> (see kero history)")
+			return usageErr("lys resume <conversation> (see lys history)")
 		}
 		list, err := conversations(c, st, "", "")
 		if err != nil {
@@ -798,7 +798,7 @@ func run(args []string, host string) error {
 
 	case "rename":
 		if len(args) < 2 {
-			return usageErr("kero rename <session> <name>")
+			return usageErr("lys rename <session> <name>")
 		}
 		t, err := find(st, args[0])
 		if err != nil {
@@ -808,7 +808,7 @@ func run(args []string, host string) error {
 
 	case "focus":
 		if len(args) < 1 {
-			return usageErr("kero focus <target>")
+			return usageErr("lys focus <target>")
 		}
 		t, err := find(st, args[0])
 		if err != nil {
@@ -829,7 +829,7 @@ func run(args []string, host string) error {
 			return err
 		}
 		if len(f.pos) < 1 {
-			return usageErr("kero %s <target>", cmd)
+			return usageErr("lys %s <target>", cmd)
 		}
 		t, err := find(st, f.pos[0])
 		if err != nil {
@@ -858,11 +858,11 @@ func run(args []string, host string) error {
 
 	case "do":
 		if len(args) < 1 {
-			return usageErr("kero do <action> [key=value…] (see kero actions)")
+			return usageErr("lys do <action> [key=value…] (see lys actions)")
 		}
 		a, ok := actions.Find(args[0])
 		if !ok || !a.Remote {
-			return fmt.Errorf("%w: no action %q (see kero actions)", errNotFound, args[0])
+			return fmt.Errorf("%w: no action %q (see lys actions)", errNotFound, args[0])
 		}
 		kv := map[string]string{}
 		for _, arg := range args[1:] {
@@ -895,7 +895,7 @@ func run(args []string, host string) error {
 		}
 		return c.Call("notify", proto.NotifyParams{ID: t.ref(), Title: f.vals["title"], Body: body}, nil)
 	}
-	return usageErr("unknown command %q (see kero help)", cmd)
+	return usageErr("unknown command %q (see lys help)", cmd)
 }
 
 // target is what a command acts on: a session, or one of its panes.
@@ -1032,7 +1032,7 @@ func findOrCurrent(st proto.State, pos []string) (target, error) {
 	if ref := current(); ref != "" {
 		return find(st, ref)
 	}
-	return target{}, usageErr("which session? (outside kero, name one)")
+	return target{}, usageErr("which session? (outside lys, name one)")
 }
 
 // notifyTarget is the pane a notification is for, and the message it
@@ -1056,7 +1056,7 @@ func notifyTarget(st proto.State, f *flags) (target, string, error) {
 	}
 	ref := current()
 	if ref == "" {
-		return target{}, "", usageErr("which pane? run it in Kero, or give --session")
+		return target{}, "", usageErr("which pane? run it in Lys, or give --session")
 	}
 	t, err := find(st, ref)
 	return t, body, err
@@ -1087,7 +1087,7 @@ func daemonCmd(args []string, host string) error {
 			// A kerod the CLI cannot talk to fails the command, as a
 			// host's does: a script sees the same exit status either way.
 			if errors.Is(err, client.ErrVersion) {
-				fmt.Println("kerod is running, of another version: `kero daemon restart` runs this one")
+				fmt.Println("kerod is running, of another version: `lys daemon restart` runs this one")
 			} else if errors.Is(err, client.ErrNotRunning) {
 				fmt.Println("kerod is not running")
 			} else {
@@ -1098,7 +1098,7 @@ func daemonCmd(args []string, host string) error {
 			connErr = exitStatus(4)
 		} else {
 			defer c.Close()
-			running := fmt.Sprintf("kerod %d running (Kero %s, pid %d) for %s", c.Welcome.Version, orDash(c.Welcome.App), c.Welcome.PID,
+			running := fmt.Sprintf("kerod %d running (Lys %s, pid %d) for %s", c.Welcome.Version, orDash(c.Welcome.App), c.Welcome.PID,
 				time.Since(time.UnixMilli(c.Welcome.Started)).Round(time.Second))
 			var st proto.State
 			if err := c.Call("state", nil, &st); err != nil {
@@ -1174,7 +1174,7 @@ func daemonCmd(args []string, host string) error {
 		// of its own outlives. --no-linger takes it as it is.
 		if !f.set["no-linger"] {
 			if err := service.EnableLinger(); err != nil {
-				return fmt.Errorf("%v; without it kerod would stop as you log out (kero daemon install-service --no-linger installs it all the same)", err)
+				return fmt.Errorf("%v; without it kerod would stop as you log out (lys daemon install-service --no-linger installs it all the same)", err)
 			}
 		}
 		if err := service.Install(exe, StopDaemon); err != nil {
@@ -1190,7 +1190,7 @@ func daemonCmd(args []string, host string) error {
 		return nil
 	case "update":
 		if !build.Server {
-			return errors.New("this is Kero's desktop app, which updates itself: kero daemon update is of the server build")
+			return errors.New("this is Lys's desktop app, which updates itself: lys daemon update is of the server build")
 		}
 		version := ""
 		if len(args) > 1 {
@@ -1206,14 +1206,14 @@ func daemonCmd(args []string, host string) error {
 			version = v
 		}
 		if strings.TrimPrefix(version, "v") == build.Version() {
-			fmt.Printf("Kero %s is installed\n", build.Version())
+			fmt.Printf("Lys %s is installed\n", build.Version())
 			return nil
 		}
 		// A version named is the user's to go back to.
 		if err := update.Install(ctx, version, update.InstallDir(), build.Version(), len(args) > 1); err != nil {
 			return err
 		}
-		fmt.Printf("installed Kero %s: kerod runs it as it restarts (kero daemon restart), its sessions with it\n", strings.TrimPrefix(version, "v"))
+		fmt.Printf("installed Lys %s: kerod runs it as it restarts (lys daemon restart), its sessions with it\n", strings.TrimPrefix(version, "v"))
 		return nil
 	}
 	return usageErr("unknown daemon command %q", sub)
@@ -1229,7 +1229,7 @@ func remoteDaemonConnect(connect func() (*client.Client, error), host string) (*
 		return c, nil
 	}
 	if errors.Is(err, client.ErrVersion) {
-		return nil, fmt.Errorf("%w: the running kerod is of another version: run `kero -H %s daemon restart` (it restarts sessions)", errUnreachable, host)
+		return nil, fmt.Errorf("%w: the running kerod is of another version: run `lys -H %s daemon restart` (it restarts sessions)", errUnreachable, host)
 	}
 	return nil, fmt.Errorf("%w: %v", errUnreachable, err)
 }
@@ -1238,7 +1238,7 @@ func remoteDaemonConnect(connect func() (*client.Client, error), host string) (*
 // could not read is said, not counted as none — no sessions would tell
 // the user theirs were gone.
 func remoteDaemonStatus(c *client.Client) {
-	running := fmt.Sprintf("kerod %d running (Kero %s, pid %d) for %s", c.Welcome.Version, orDash(c.Welcome.App), c.Welcome.PID,
+	running := fmt.Sprintf("kerod %d running (Lys %s, pid %d) for %s", c.Welcome.Version, orDash(c.Welcome.App), c.Welcome.PID,
 		time.Since(time.UnixMilli(c.Welcome.Started)).Round(time.Second))
 	var st proto.State
 	if err := c.Call("state", nil, &st); err != nil {
@@ -1261,7 +1261,7 @@ func remoteDaemonCmd(sub string, args []string, host string) error {
 	switch sub {
 	case "status":
 		h := rc.Welcome.Host
-		fmt.Printf("%s: %s (%s/%s), Kero %s (protocol %d)\n", host, h.Hostname, h.OS, h.Arch, orDash(h.Kero), h.Version)
+		fmt.Printf("%s: %s (%s/%s), Lys %s (protocol %d)\n", host, h.Hostname, h.OS, h.Arch, orDash(h.Kero), h.Version)
 		c, err := remoteDaemonConnect(func() (*client.Client, error) { return client.ConnectVia(rc) }, host)
 		if err != nil {
 			return err
@@ -1287,14 +1287,14 @@ func remoteDaemonCmd(sub string, args []string, host string) error {
 			}
 			version = v
 		}
-		fmt.Printf("updating Kero on %s to %s…\n", host, version)
+		fmt.Printf("updating Lys on %s to %s…\n", host, version)
 		if err := rc.Host(ctx, proto.HostRequest{Kind: proto.KindUpdate, App: version}); err != nil {
 			return err
 		}
-		fmt.Printf("installed: kerod on %s runs it as it restarts (kero -H %s daemon restart), its sessions with it\n", host, host)
+		fmt.Printf("installed: kerod on %s runs it as it restarts (lys -H %s daemon restart), its sessions with it\n", host, host)
 		return nil
 	}
-	return usageErr("kero -H <host> daemon status|restart|update [version]")
+	return usageErr("lys -H <host> daemon status|restart|update [version]")
 }
 
 // StopDaemon stops the running daemon, which saves its sessions to start
@@ -1350,7 +1350,7 @@ func conversations(c *client.Client, st proto.State, project, query string) ([]p
 	var list []proto.Conversation
 	if err := c.Call("conversations", nil, &list); err != nil {
 		if strings.Contains(err.Error(), "unknown method") {
-			return nil, errors.New("this kerod remembers no conversations: update it, or run `kero daemon restart`")
+			return nil, errors.New("this kerod remembers no conversations: update it, or run `lys daemon restart`")
 		}
 		return nil, err
 	}
@@ -1393,16 +1393,16 @@ func findConversation(list []proto.Conversation, ref string) (proto.Conversation
 	}
 	switch len(found) {
 	case 0:
-		return proto.Conversation{}, fmt.Errorf("%w: no conversation %q (see kero history)", errNotFound, ref)
+		return proto.Conversation{}, fmt.Errorf("%w: no conversation %q (see lys history)", errNotFound, ref)
 	case 1:
 		return found[0], nil
 	}
-	return proto.Conversation{}, fmt.Errorf("%w: %q could be %d conversations: give more of its id (see kero history)", errNotFound, ref, len(found))
+	return proto.Conversation{}, fmt.Errorf("%w: %q could be %d conversations: give more of its id (see lys history)", errNotFound, ref, len(found))
 }
 
 func listConversations(st proto.State, list []proto.Conversation) {
 	if len(list) == 0 {
-		fmt.Println("no conversations yet (agents' conversations show here once Kero's skill is set up: kero skill setup)")
+		fmt.Println("no conversations yet (agents' conversations show here once Lys's skill is set up: lys skill setup)")
 		return
 	}
 	names := map[string]string{}
@@ -1424,7 +1424,7 @@ func listConversations(st proto.State, list []proto.Conversation) {
 
 func listSessions(st proto.State) {
 	if len(st.Sessions) == 0 {
-		fmt.Println("no sessions (start one with kero new)")
+		fmt.Println("no sessions (start one with lys new)")
 		return
 	}
 	names := map[string]string{}
@@ -1512,7 +1512,7 @@ func parseLines(s string) (int, error) {
 	}
 	n, err := strconv.Atoi(s)
 	if err != nil || n < 0 {
-		return 0, usageErr("kero read -n takes a count of lines, not %q", s)
+		return 0, usageErr("lys read -n takes a count of lines, not %q", s)
 	}
 	return n, nil
 }
@@ -1528,7 +1528,7 @@ func parseRatio(s string) (float64, error) {
 	}
 	r, err := strconv.ParseFloat(s, 64)
 	if err != nil || math.IsNaN(r) || r <= 0 || r >= 1 {
-		return 0, usageErr("kero split -r takes a ratio between 0 and 1, not %q", s)
+		return 0, usageErr("lys split -r takes a ratio between 0 and 1, not %q", s)
 	}
 	return r, nil
 }
@@ -1550,7 +1550,7 @@ func parseStatuses(cmd, v string) ([]string, error) {
 			ok = ok || string(s) == w
 		}
 		if !ok {
-			return nil, usageErr("kero %s: no status %q (idle, working, waiting, error, exited)", cmd, w)
+			return nil, usageErr("lys %s: no status %q (idle, working, waiting, error, exited)", cmd, w)
 		}
 		want = append(want, w)
 	}
@@ -1568,7 +1568,7 @@ func parseProgress(s string) (int, error) {
 	}
 	n, err := strconv.Atoi(s)
 	if err != nil || n < 0 || n > 100 {
-		return 0, usageErr("kero report --progress takes a percentage between 0 and 100, not %q", s)
+		return 0, usageErr("lys report --progress takes a percentage between 0 and 100, not %q", s)
 	}
 	return n, nil
 }
@@ -1592,19 +1592,19 @@ func reportValues(state string, vals map[string]string) error {
 		// A progress is of the work a report is of, and kerod reads one
 		// only where there is work to be part way through.
 		if state != "working" && state != "blocked" {
-			return usageErr("kero report --progress is of a report that is working or blocked, not one that is %s", state)
+			return usageErr("lys report --progress is of a report that is working or blocked, not one that is %s", state)
 		}
 	}
 	if k := vals["kind"]; k != "" {
 		switch k {
 		case "permission", "question", "auth":
 		default:
-			return usageErr("kero report --kind takes permission, question or auth, not %q", k)
+			return usageErr("lys report --kind takes permission, question or auth, not %q", k)
 		}
 		// A kind is what the program waits for, and it waits only when it
 		// is blocked.
 		if state != "blocked" {
-			return usageErr("kero report --kind is of a report that is blocked, not one that is %s", state)
+			return usageErr("lys report --kind is of a report that is blocked, not one that is %s", state)
 		}
 	}
 	if id := vals["id"]; id != "" {
@@ -1612,16 +1612,16 @@ func reportValues(state string, vals map[string]string) error {
 		// 32 each, 128 in all: an id past that is not read as a shorter
 		// one, the whole report is dropped.
 		if len(id) > 128 || strings.Count(id, "/") > 7 {
-			return usageErr("kero report --id takes up to 8 segments and 128 characters, not %q", id)
+			return usageErr("lys report --id takes up to 8 segments and 128 characters, not %q", id)
 		}
 		for _, seg := range strings.Split(id, "/") {
 			if !reportNameRe.MatchString(seg) {
-				return usageErr("kero report --id takes segments of at most 32 letters, digits and . _ + -, not %q", id)
+				return usageErr("lys report --id takes segments of at most 32 letters, digits and . _ + -, not %q", id)
 			}
 		}
 	}
 	if app := vals["app"]; app != "" && !reportNameRe.MatchString(app) {
-		return usageErr("kero report --app takes at most 32 letters, digits and . _ + -, not %q", app)
+		return usageErr("lys report --app takes at most 32 letters, digits and . _ + -, not %q", app)
 	}
 	return nil
 }
@@ -1697,7 +1697,7 @@ func report(args []string) error {
 		return err
 	}
 	if len(f.pos) < 1 {
-		return usageErr("kero report <idle|working|done|blocked|error|clear> [message]")
+		return usageErr("lys report <idle|working|done|blocked|error|clear> [message]")
 	}
 	state := f.pos[0]
 	if !slices.Contains([]string{"idle", "working", "done", "blocked", "error", "clear"}, state) {

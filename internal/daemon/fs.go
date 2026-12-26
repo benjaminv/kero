@@ -279,13 +279,13 @@ const maxPaste = 32 << 20
 // a directory of the shared temporary one that someone else made, or that
 // others may write to, is refused.
 func pasteDir() (string, error) {
-	base := filepath.Join(os.TempDir(), "kero")
+	base := filepath.Join(os.TempDir(), proto.Command)
 	if uid := os.Getuid(); uid >= 0 {
-		base = filepath.Join(os.TempDir(), fmt.Sprintf("kero-%d", uid))
+		base = filepath.Join(os.TempDir(), fmt.Sprintf("%s-%d", proto.Command, uid))
 	}
 	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" {
 		if st, err := os.Stat(rt); err == nil && st.IsDir() {
-			base = filepath.Join(rt, "kero")
+			base = filepath.Join(rt, proto.Command)
 		}
 	}
 	dir := filepath.Join(base, "paste")

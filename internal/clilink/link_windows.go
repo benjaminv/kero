@@ -8,15 +8,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"kero/internal/proto"
 )
 
 // On Windows the command is a copy of the app's executable that runs in
 // the console: the app's runs without one (the GUI subsystem), so shells
-// would neither wait for it nor show what it prints. kero.target names the
+// would neither wait for it nor show what it prints. lys.target names the
 // executable it is a copy of, as it was then.
 
 func target(bin string) string {
-	b, err := os.ReadFile(filepath.Join(bin, "kero.target"))
+	b, err := os.ReadFile(filepath.Join(bin, proto.Command+".target"))
 	if err != nil {
 		return ""
 	}
@@ -41,8 +43,8 @@ func link(exe, bin string) error {
 	if err != nil {
 		return err
 	}
-	cmd := filepath.Join(bin, "kero.exe")
-	if have, err := os.ReadFile(filepath.Join(bin, "kero.target")); err == nil && string(have) == want {
+	cmd := filepath.Join(bin, proto.Command+".exe")
+	if have, err := os.ReadFile(filepath.Join(bin, proto.Command+".target")); err == nil && string(have) == want {
 		if _, err := os.Stat(cmd); err == nil {
 			return nil
 		}
@@ -63,7 +65,7 @@ func link(exe, bin string) error {
 	}
 	// A running executable can't be replaced, but it can be moved: the
 	// last one goes aside, to be removed once nothing runs it.
-	olds, _ := filepath.Glob(filepath.Join(bin, "kero.exe.old*"))
+	olds, _ := filepath.Glob(filepath.Join(bin, proto.Command+".exe.old*"))
 	for _, o := range olds {
 		os.Remove(o)
 	}
@@ -76,7 +78,7 @@ func link(exe, bin string) error {
 	if err := os.Rename(tmp, cmd); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(bin, "kero.target"), []byte(want), 0o644)
+	return os.WriteFile(filepath.Join(bin, proto.Command+".target"), []byte(want), 0o644)
 }
 
 // consoleExecutable turns a GUI executable into a console one: its
