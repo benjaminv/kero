@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha.6
+
+- Clicking tmux windows on a machine that is asleep opens one view, not
+  one per click, and Lys says when the machine isn't answering or isn't
+  connected.
+
 ## 2.0.0-alpha.5
 
 - An agent in a tmux window notifies when it finishes, needs you or fails,
