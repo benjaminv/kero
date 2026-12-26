@@ -3,16 +3,13 @@ package daemon
 import (
 	"os"
 	"os/exec"
-	"strconv"
-	"strings"
 )
 
 func ownGroup(*exec.Cmd) {}
 
-func isSSH(pid int) bool {
-	out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/NH").Output()
-	return err == nil && strings.Contains(strings.ToLower(string(out)), "ssh.exe")
-}
+// isOrphanForward: Windows has no cheap way to read a process's command
+// line here, so a stale forward's ssh is left to end with its connection.
+func isOrphanForward(int) bool { return false }
 
 func killForward(pid int) {
 	if p, err := os.FindProcess(pid); err == nil {

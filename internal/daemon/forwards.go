@@ -79,6 +79,8 @@ func (d *Daemon) forwardLoop() {
 			for _, cancel := range runs {
 				cancel()
 			}
+			// Each ssh's own exit takes its pid off the file, which goes
+			// with the last.
 			return
 		case <-t.C:
 		}
@@ -117,14 +119,15 @@ func (d *Daemon) keepForward(ctx context.Context, f settings.Forward, say func(s
 	}
 }
 
+// forwardArgs begin every forward's ssh, which is how killOrphanForwards
+// knows one of them from the user's own ssh.
+const forwardArgs = "-N -T -o ExitOnForwardFailure=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
+
 // runForward runs ssh for a forward until it ends, calling open once it
 // has held a few seconds, and returns what ssh last said.
 func runForward(ctx context.Context, f settings.Forward, open func()) string {
 	flag, spec := f.SSHSpec()
-	args := []string{"-N", "-T",
-		"-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-		"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-		flag, spec}
+	args := append(strings.Fields(forwardArgs), flag, spec)
 	host := f.Host
 	if a, err := remote.ParseAddr(f.Host); err == nil && a.Scheme == "ssh" {
 		host = a.Host
@@ -192,6 +195,10 @@ func noteForwardPID(pid int, on bool) {
 	} else {
 		delete(forwardPIDs.m, pid)
 	}
+	if len(forwardPIDs.m) == 0 {
+		os.Remove(forwardPIDFile())
+		return
+	}
 	var b strings.Builder
 	for p := range forwardPIDs.m {
 		b.WriteString(strconv.Itoa(p) + "\n")
@@ -199,15 +206,16 @@ func noteForwardPID(pid int, on bool) {
 	os.WriteFile(forwardPIDFile(), []byte(b.String()), 0o600)
 }
 
-// killOrphanForwards ends the ssh of forwards a kerod before left, those
-// noted that still run ssh.
+// killOrphanForwards ends the ssh of forwards a kerod before left: those
+// noted that are orphans running a forward's ssh, as a noted pid may since
+// be another program's, after a reboot.
 func killOrphanForwards() {
 	b, err := os.ReadFile(forwardPIDFile())
 	if err != nil {
 		return
 	}
 	for _, l := range strings.Fields(string(b)) {
-		if pid, err := strconv.Atoi(l); err == nil && pid > 1 && isSSH(pid) {
+		if pid, err := strconv.Atoi(l); err == nil && pid > 1 && isOrphanForward(pid) {
 			killForward(pid)
 		}
 	}

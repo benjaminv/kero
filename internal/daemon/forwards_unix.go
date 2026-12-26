@@ -16,14 +16,15 @@ func ownGroup(cmd *exec.Cmd) {
 	setDeathSignal(cmd.SysProcAttr)
 }
 
-// isSSH reports whether a process runs ssh.
-func isSSH(pid int) bool {
-	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
+// isOrphanForward reports whether a process is a forward's ssh whose
+// kerod is gone: init's child, run with forwardArgs.
+func isOrphanForward(pid int) bool {
+	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "ppid=,args=").Output()
 	if err != nil {
 		return false
 	}
-	name := strings.TrimSpace(string(out))
-	return name == "ssh" || strings.HasSuffix(name, "/ssh")
+	ppid, args, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
+	return ppid == "1" && strings.Contains(args, forwardArgs)
 }
 
 func killForward(pid int) { syscall.Kill(-pid, syscall.SIGTERM) }
