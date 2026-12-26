@@ -21,3 +21,13 @@ func TestTmuxName(t *testing.T) {
 		}
 	}
 }
+
+func TestTmuxViewerOnlyWhenAllPanesAre(t *testing.T) {
+	tm := proto.Pane{Command: []string{"/lys", "__tmux", "work", "1"}}
+	if !tmuxViewer(&proto.Session{Panes: []proto.Pane{tm}}) {
+		t.Error("a session of a tmux pane is not a viewer")
+	}
+	if tmuxViewer(&proto.Session{Panes: []proto.Pane{tm, {}}}) {
+		t.Error("a session with a shell pane too is a viewer")
+	}
+}

@@ -184,15 +184,16 @@ func (a *App) tmuxMode(h *host) bool {
 	return a.set.TmuxSessions
 }
 
-// tmuxViewer reports whether a session shows tmux windows for the sidebar
-// (kerod's tmux.show starts it).
+// tmuxViewer reports whether a session only shows tmux windows for the
+// sidebar (kerod's tmux.show starts it): one with a pane of its own too
+// stays in its project.
 func tmuxViewer(s *proto.Session) bool {
 	for _, p := range s.Panes {
-		if len(p.Command) > 1 && p.Command[1] == "__tmux" {
-			return true
+		if len(p.Command) < 2 || p.Command[1] != "__tmux" {
+			return false
 		}
 	}
-	return false
+	return len(s.Panes) > 0
 }
 
 // newTmuxWindow makes a window in the host's tmux for a new session p
@@ -215,6 +216,15 @@ func (a *App) newTmuxWindow(h *host, p proto.CreateParams) {
 	tp := proto.TmuxNewParams{Session: name, Dir: p.Dir, Project: p.Project}
 	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
 		tp.Viewer = s.ID
+		// Shown a tmux window, the new one goes in its tmux session, the
+		// one the user looks at.
+		if shown := a.tmuxShown(h); shown != "" {
+			for _, w := range h.tmux {
+				if w.Pane == shown {
+					tp.Session = w.Session
+				}
+			}
+		}
 	}
 	go func() {
 		var s proto.Session
