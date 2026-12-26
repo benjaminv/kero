@@ -125,6 +125,9 @@
   },
   "confirmClosePaneTitle": "Close this pane?",
   "confirmClosePaneDetail": "{process} is still running in it. Closing the pane ends it.",
+  "tmuxNewWindow": "New Window",
+  "tmuxCloseWindow": "Close Window",
+  "tmuxCloseWindowDetail": "{process} runs in it, in tmux. Closing the window ends it.",
   "confirmQuitAllTitle": "Quit and end all sessions?",
   "confirmQuitAllDetail": "{count, plural, one {Lys keeps sessions running when it quits. This ends the # session, with what runs in it.} other {Lys keeps sessions running when it quits. This ends all # of them, with what runs in them.}}",
   "@confirmQuitAllDetail": {

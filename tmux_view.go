@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"kero/internal/proto"
+	"kero/locales"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -74,7 +75,7 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 		}
 		ui.Spacer(c)
 		if needs > 0 {
-			ui.Textf(c, "%d waiting", needs).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
+			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
 		}
 	})
 	for _, w := range ws {
@@ -108,9 +109,36 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 	if h.remote() && h.conn != connReady {
 		row.Opacity(0.55)
 	}
-	if row.Clicked() && !selected {
+	renaming := a.tmuxRenaming == w.Pane
+	if row.Clicked() && !selected && !renaming {
 		a.showTmux(h, w)
 	}
+	if row.DoubleClicked() {
+		a.tmuxRenaming, a.renameBuf, a.renameFrames = w.Pane, tmuxName(w), 0
+	}
+	row.ContextMenu(func(m *ui.Menu) {
+		if m.Item(locales.SessionRename()).Chosen() {
+			a.tmuxRenaming, a.renameBuf, a.renameFrames = w.Pane, tmuxName(w), 0
+		}
+		if m.Item(locales.TmuxNewWindow()).Chosen() {
+			a.newTmuxWindowIn(h, w)
+		}
+		m.Separator()
+		if m.Item(locales.TmuxCloseWindow()).Chosen() {
+			what := w.Process
+			if what == "" {
+				what = "tmux"
+			}
+			a.confirm = &confirmation{
+				open:    true,
+				title:   locales.ConfirmCloseTitle(tmuxName(w)),
+				detail:  locales.TmuxCloseWindowDetail(what),
+				action:  locales.TmuxCloseWindow(),
+				destroy: true,
+				run:     func() { a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "close"}, nil) },
+			}
+		}
+	})
 	where := w.Session + ":" + itoa(w.Index)
 	pointerTooltip(c, row, "tip-tmux-"+h.name+w.Pane, where+" · "+h.shortDir(w.Dir))
 	pane := proto.Pane{Process: w.Process, Agent: w.Agent}
@@ -121,6 +149,21 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 		}
 		ui.Icon(c, programIcon(&pane)).Size(size, size).TextColor(programColor(pal, &pane)).Shrink(0)
 		name := func() {
+			if renaming {
+				in := ui.TextInputBase(c.Key("rename"), &a.renameBuf).Grow(1).MinWidth(0).FontSize(13.5).AutoFocus()
+				switch {
+				case in.Shortcut(0, ui.KeyEscape):
+					a.tmuxRenaming = ""
+					a.focusTerminal()
+				case in.Submitted() || !in.Focused() && !in.Pressed() && in.Valid() && a.renameStarted(c):
+					a.tmuxRenaming = ""
+					if n := strings.TrimSpace(a.renameBuf); n != "" && n != tmuxName(w) {
+						a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "rename", Name: n}, nil)
+					}
+					a.focusTerminal()
+				}
+				return
+			}
 			ui.Text(c, tmuxName(w)).FontSize(13.5).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).TextColor(pal.text)
 		}
 		status := func() {
@@ -174,6 +217,21 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	}()
 }
 
+// tmuxChip marks a pane that shows a tmux window, with the window: what
+// runs in it outlives Lys, in tmux.
+func (a *App) tmuxChip(c *ui.Context, pal *palette, h *host, pane string) {
+	label := "tmux"
+	for _, w := range h.tmux {
+		if w.Pane == pane {
+			label += " · " + w.Session + ":" + itoa(w.Index)
+		}
+	}
+	ui.Row(c.Key("tmux-chip")).Height(20).Padding(0, 7).Radius(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).
+		Background(pal.textFaint.Alpha(0.14)).Children(func() {
+		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0)
+	})
+}
+
 // tmuxMode reports whether a host's new sessions run in tmux: its sidebar
 // lists its tmux windows, and the sessions that show them stay out of its
 // projects.
@@ -199,10 +257,6 @@ func tmuxViewer(s *proto.Session) bool {
 // newTmuxWindow makes a window in the host's tmux for a new session p
 // would start: in the tmux session of its project, in its directory.
 func (a *App) newTmuxWindow(h *host, p proto.CreateParams) {
-	cl := h.cl
-	if cl == nil {
-		return
-	}
 	name := proto.DirName(p.Dir)
 	if pr := a.project(p.Project); pr != nil {
 		name = pr.Name
@@ -225,6 +279,26 @@ func (a *App) newTmuxWindow(h *host, p proto.CreateParams) {
 				}
 			}
 		}
+	}
+	a.callTmuxNew(h, tp)
+}
+
+// newTmuxWindowIn makes a window in a tmux window's session, in its
+// directory, and shows it.
+func (a *App) newTmuxWindowIn(h *host, w proto.TmuxWindow) {
+	tp := proto.TmuxNewParams{Session: w.Session, Dir: w.Dir}
+	if s := a.session(a.selected); s != nil && a.hostOf(s.ID) == h {
+		tp.Project, tp.Viewer = s.Project, s.ID
+	}
+	a.callTmuxNew(h, tp)
+}
+
+// callTmuxNew asks the host's kerod for a tmux window, and shows the
+// session that shows it.
+func (a *App) callTmuxNew(h *host, tp proto.TmuxNewParams) {
+	cl := h.cl
+	if cl == nil {
+		return
 	}
 	go func() {
 		var s proto.Session

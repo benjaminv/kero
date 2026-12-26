@@ -118,6 +118,43 @@ func (d *Daemon) tmuxNew(p proto.TmuxNewParams) (proto.Session, error) {
 	return d.tmuxShow(proto.TmuxShowParams{Session: session, Index: i, Pane: pane, Name: session, Dir: dir, Project: p.Project, Viewer: p.Viewer})
 }
 
+// tmuxWindow renames or closes the window of a pane of State.Tmux's
+// server (proto.TmuxWindowParams).
+func (d *Daemon) tmuxWindow(p proto.TmuxWindowParams) error {
+	if !strings.HasPrefix(p.Pane, "%") {
+		return fmt.Errorf("tmux.window: %q is no tmux pane", p.Pane)
+	}
+	bin := tmuxBinary(0, nil)
+	if bin == "" {
+		return errors.New("tmux is not installed")
+	}
+	var args []string
+	switch p.Action {
+	case "rename":
+		name := strings.TrimSpace(p.Name)
+		if name == "" {
+			return errors.New("tmux.window: no name")
+		}
+		args = []string{"rename-window", "-t", p.Pane, name}
+	case "close":
+		args = []string{"kill-window", "-t", p.Pane}
+	default:
+		return fmt.Errorf("tmux.window: no action %q (rename, close)", p.Action)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, bin, append(hostTmux(), args...)...).CombinedOutput(); err != nil {
+		return fmt.Errorf("tmux: %s", strings.TrimSpace(string(out)))
+	}
+	// The list shows it at once, not at its next pass.
+	ws := listTmux()
+	d.mu.Lock()
+	d.tmuxWindows = ws
+	d.mu.Unlock()
+	d.changed()
+	return nil
+}
+
 // tmuxSessionName makes a name tmux takes for a session: it gives . and :
 // meanings of their own.
 func tmuxSessionName(name string) string {

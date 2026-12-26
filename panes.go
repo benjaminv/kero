@@ -578,6 +578,9 @@ func (a *App) paneHeader(c *ui.Context, pal *palette, bar ui.TitleBar, shown flo
 				}
 			}
 		})
+		if p.Tmux != "" {
+			a.tmuxChip(c, pal, a.hostOf(p.ID), p.Tmux)
+		}
 		if p.Git != nil {
 			a.gitChip(c, pal, s, p)
 		}

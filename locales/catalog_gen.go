@@ -1100,6 +1100,38 @@ func (msgs Messages) ConfirmClosePaneDetail(process string) string {
 	return Catalog.Format(msgs.locale, "confirmClosePaneDetail", map[string]any{"process": process})
 }
 
+// TmuxNewWindow says "New Window"
+// in the language the app shows.
+func TmuxNewWindow() string { return In(i18n.Locale()).TmuxNewWindow() }
+
+// TmuxNewWindow says "New Window"
+// in the language of msgs.
+func (msgs Messages) TmuxNewWindow() string {
+	return Catalog.Format(msgs.locale, "tmuxNewWindow", nil)
+}
+
+// TmuxCloseWindow says "Close Window"
+// in the language the app shows.
+func TmuxCloseWindow() string { return In(i18n.Locale()).TmuxCloseWindow() }
+
+// TmuxCloseWindow says "Close Window"
+// in the language of msgs.
+func (msgs Messages) TmuxCloseWindow() string {
+	return Catalog.Format(msgs.locale, "tmuxCloseWindow", nil)
+}
+
+// TmuxCloseWindowDetail says "{process} runs in it, in tmux. Closing the window ends it."
+// in the language the app shows.
+func TmuxCloseWindowDetail(process string) string {
+	return In(i18n.Locale()).TmuxCloseWindowDetail(process)
+}
+
+// TmuxCloseWindowDetail says "{process} runs in it, in tmux. Closing the window ends it."
+// in the language of msgs.
+func (msgs Messages) TmuxCloseWindowDetail(process string) string {
+	return Catalog.Format(msgs.locale, "tmuxCloseWindowDetail", map[string]any{"process": process})
+}
+
 // ConfirmQuitAllTitle says "Quit and end all sessions?"
 // in the language the app shows.
 func ConfirmQuitAllTitle() string { return In(i18n.Locale()).ConfirmQuitAllTitle() }

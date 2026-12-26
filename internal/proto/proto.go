@@ -761,6 +761,14 @@ type (
 	IDParams struct {
 		ID string `json:"id"`
 	}
+	// TmuxWindowParams act on the window of a tmux pane of State.Tmux:
+	// Action "rename" names it Name, "close" ends it, with what runs in
+	// it.
+	TmuxWindowParams struct {
+		Pane   string `json:"pane"`
+		Action string `json:"action"`
+		Name   string `json:"name,omitempty"`
+	}
 	// TmuxNewParams make a window in the host's tmux, in Dir, in the tmux
 	// session Session (made if there is none), and show it as tmux.show
 	// does, in Project. The result is the session that shows it.

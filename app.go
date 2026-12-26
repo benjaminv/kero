@@ -139,6 +139,7 @@ type App struct {
 	renaming        string
 	renamingProject string
 	renameBuf       string
+	tmuxRenaming    string      // the tmux pane whose window's name is edited
 	projMove        projectMove // the project dragged in the sidebar
 
 	renameFrames int
