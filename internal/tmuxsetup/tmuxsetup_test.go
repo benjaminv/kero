@@ -22,7 +22,12 @@ func TestExtract(t *testing.T) {
 	if err != nil || st.Mode()&0o100 == 0 {
 		t.Fatalf("script: %v %v", st, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "tmux", "bin", "claude-agent-state")); err != nil {
-		t.Error(err)
+	bin, err := os.Stat(filepath.Join(dir, "tmux", "bin", "claude-agent-state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An installed copy newer than this is kept.
+	if !bin.ModTime().Equal(Snapshot) {
+		t.Errorf("extracted at %v, want %v", bin.ModTime(), Snapshot)
 	}
 }

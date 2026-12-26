@@ -23,8 +23,8 @@
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-# A GUI app and a non-interactive ssh session on macOS have no Homebrew PATH.
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# A GUI app, a service and a non-interactive ssh session have no Homebrew PATH.
+export PATH="/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
 
 mode=${1:-status}
 shift || true
