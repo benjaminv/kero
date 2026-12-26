@@ -216,6 +216,7 @@ func (a *App) tmuxGroupBody(c *ui.Context, pal *palette, h *host, ws []proto.Tmu
 							return
 						}
 						a.hideTmux(h, session, false)
+						a.dropTmuxOrder(h, session)
 						for _, id := range viewers {
 							a.endSession(id, proto.CloseParams{ID: id})
 						}

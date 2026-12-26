@@ -93,6 +93,16 @@ func (a *App) renameTmuxOrder(h *host, from, to string) {
 	}
 }
 
+// dropTmuxOrder takes a killed session out of the host's order, so that a
+// new one of its name does not take its place.
+func (a *App) dropTmuxOrder(h *host, session string) {
+	order := a.prefs.TmuxOrder[h.name]
+	if i := slices.Index(order, session); i >= 0 {
+		a.prefs.TmuxOrder[h.name] = slices.Delete(order, i, i+1)
+		a.savePrefs()
+	}
+}
+
 // placeTmuxWindow moves the window of pane before or after the window of
 // target, following it on screen as tmux moves the client showing it.
 func (a *App) placeTmuxWindow(h *host, pane, target string, before bool) {

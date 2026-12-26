@@ -17,6 +17,14 @@ Rename a window by double-clicking its row, or from its menu. A renamed window k
 
 Opening a window also makes the window's pane the active one. Every client that shows that window sees the change.
 
+## Arranging windows and sessions
+
+Drag a window's row above or below another to move it there, in that window's session. Drop it on a session's heading to move it to the end of that session. Moving a session's last window out ends that session, as tmux does. Moving windows needs tmux 3.2 or later on that machine.
+
+Drag a session's heading above or below another to change the order of the sessions. tmux keeps no order of its own, so Lys keeps yours, for each machine.
+
+Click a machine's heading to fold or unfold everything under it.
+
 ## Status in tmux
 
 When a Lys session shows tmux, its status, folder and the Files and Changes panels follow the tmux pane on screen, not the folder tmux started in.

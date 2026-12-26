@@ -570,7 +570,10 @@ func (a *App) hostGroups(h *host) []group {
 }
 
 // collapsed reports whether a group's sessions are hidden in the sidebar.
-func (a *App) collapsed(g group) bool { return a.prefs.Collapsed[g.key()] }
+func (a *App) collapsed(g group) bool {
+	// A folded machine's heading folds its projects too, while headings show.
+	return a.prefs.Collapsed[g.key()] || len(a.hosts) > 1 && a.prefs.Collapsed[hostFoldKey(g.host)]
+}
 
 // visibleOrder returns the sessions in the sidebar's order, those of
 // collapsed projects left out unless selected.

@@ -177,3 +177,22 @@ func TestHostFold(t *testing.T) {
 	}
 	shot(t, tt, "host-fold")
 }
+
+// The heading's + starts a session and leaves the machine unfolded.
+func TestHostPlusNoFold(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	withHost(t, a, "build")
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	head, _ := tt.Find("THIS COMPUTER")
+	tt.Move(head.X+5, head.Y+head.H/2)
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	tt.Frame()
+	// The + is the heading's last, at the sidebar's right, as hovered.
+	tt.ClickAt(242, head.Y+head.H/2)
+	tt.Frame()
+	if a.prefs.Collapsed[hostFoldKey(h)] {
+		t.Error("the + folded the machine")
+	}
+}

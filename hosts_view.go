@@ -41,11 +41,7 @@ func (a *App) hostNeedsRow(h *host) bool {
 func (a *App) hostHeader(c *ui.Context, pal *palette, h *host, top float32) {
 	hdr := ui.Row(c.Key("host-"+h.name)).Height(28).Margin(top, 0, 0, 0).Padding(0, 6, 0, 8).Gap(7).AlignItems(ui.Center).Radius(6)
 	hovered := hdr.Hovered()
-	// A click folds the machine's projects and tmux sessions under it.
 	folded := a.prefs.Collapsed[hostFoldKey(h)]
-	if hdr.Clicked() {
-		a.toggleProject(hostFoldKey(h))
-	}
 	col := pal.textMuted
 	if h.remote() {
 		col = pal.hostColor(h)
@@ -53,13 +49,20 @@ func (a *App) hostHeader(c *ui.Context, pal *palette, h *host, top float32) {
 		hdr.ContextMenu(func(m *ui.Menu) { a.hostMenu(m, h) })
 	}
 	hdr.Children(func() {
-		ui.Icon(c, hostIcon).Size(13, 13).TextColor(col).Shrink(0)
-		ui.Text(c, strings.ToUpper(h.label())).FontSize(11.5).FontWeight(700).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		// As a project's: shown on hover, and while folded.
-		chev := ui.Icon(c, chevronIcon).Size(10, 10).TextColor(col)
-		turn := chev.AnimateTo("turn", 90*(1-b2f(folded)), ui.Snappy)
-		chev.Rotate(turn).Opacity(chev.Animate("shown", b2f(hovered || folded), 120*time.Millisecond))
-		ui.Spacer(c)
+		// A click on the heading, not its buttons, folds the machine's
+		// projects and tmux sessions under it.
+		fold := ui.Row(c.Key("fold")).Grow(1).MinWidth(0).Height(28).Gap(7).AlignItems(ui.Center)
+		if fold.Clicked() {
+			a.toggleProject(hostFoldKey(h))
+		}
+		fold.Children(func() {
+			ui.Icon(c, hostIcon).Size(13, 13).TextColor(col).Shrink(0)
+			ui.Text(c, strings.ToUpper(h.label())).FontSize(11.5).FontWeight(700).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			// As a project's: shown on hover, and while folded.
+			chev := ui.Icon(c, chevronIcon).Size(10, 10).TextColor(col)
+			turn := chev.AnimateTo("turn", 90*(1-b2f(folded)), ui.Snappy)
+			chev.Rotate(turn).Opacity(chev.Animate("shown", b2f(hovered || folded), 120*time.Millisecond))
+		})
 		a.hostState(c, pal, h)
 		if hovered && h.conn == connReady {
 			b := ui.ButtonBase(c.Key("add")).Size(20, 20).Radius(5).Center().TextColor(pal.textMuted).
