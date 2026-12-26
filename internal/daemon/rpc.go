@@ -58,6 +58,13 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		}
 		return d.create(p)
 
+	case "tmux.show":
+		var p proto.TmuxShowParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.tmuxShow(p)
+
 	case "close":
 		var p proto.CloseParams
 		if err := decode(&p); err != nil {

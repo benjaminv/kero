@@ -758,6 +758,20 @@ type (
 	IDParams struct {
 		ID string `json:"id"`
 	}
+	// TmuxShowParams show a window of the host's tmux (State.Tmux) in a
+	// session: Viewer's, or another session's whose pane is a client of
+	// the window's server, changes to the window; else a new session, in
+	// Project, attaches to it. The window's other clients stay where they
+	// are. The result is the session (Session).
+	TmuxShowParams struct {
+		Session string `json:"session"`
+		Index   int    `json:"index"`
+		Pane    string `json:"pane,omitempty"`
+		Name    string `json:"name,omitempty"` // the new session's
+		Dir     string `json:"dir,omitempty"`
+		Project string `json:"project,omitempty"`
+		Viewer  string `json:"viewer,omitempty"`
+	}
 	// CloseParams closes a session; RemoveWorktree removes the worktree
 	// kero made for it too, unless another session works in it, and
 	// unless changes it would lose (WorktreeCheck.Files) need Force.

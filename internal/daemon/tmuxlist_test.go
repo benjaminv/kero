@@ -39,3 +39,30 @@ func TestIsLinkedSession(t *testing.T) {
 		}
 	}
 }
+
+func TestIsLinkedTo(t *testing.T) {
+	for _, c := range []struct {
+		name, session string
+		want          bool
+	}{
+		{"work-lys-ab12", "work", true},
+		{"work-kero-0f3a", "work", true},
+		{"work-lys-ab12", "wor", false},
+		{"my-work-lys-ab12", "work", false},
+		{"work", "work", false},
+	} {
+		if got := isLinkedTo(c.name, c.session); got != c.want {
+			t.Errorf("isLinkedTo(%q, %q) = %v", c.name, c.session, got)
+		}
+	}
+}
+
+// zsh takes =work for the path of a program named work.
+func TestShellQuoteLeadingEquals(t *testing.T) {
+	if got := shellQuote("zsh", "=work"); got != "'=work'" {
+		t.Errorf("shellQuote(=work) = %s", got)
+	}
+	if got := shellQuote("zsh", "a=b"); got != "a=b" {
+		t.Errorf("shellQuote(a=b) = %s", got)
+	}
+}

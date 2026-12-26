@@ -115,9 +115,10 @@ func powershellArgs(name string, command []string) []string {
 	return []string{name, "-NoLogo", "-NoExit", "-Command", script}
 }
 
-// shellQuote quotes an argument for a shell's command line.
+// shellQuote quotes an argument for a shell's command line. A word that
+// starts with = is quoted too: zsh takes =name for name's path.
 func shellQuote(shell, s string) string {
-	if s != "" && strings.IndexFunc(s, func(r rune) bool {
+	if s != "" && s[0] != '=' && strings.IndexFunc(s, func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./=:,+@%", r))
 	}) < 0 {
 		return s

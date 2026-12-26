@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -49,6 +50,15 @@ func (d *Daemon) tmuxLoop() {
 	}
 }
 
+// hostTmux names the server whose windows State.Tmux lists: the default
+// one, or for tests, the one named by $LYS_TMUX_SERVER (tmux -L).
+func hostTmux() []string {
+	if n := os.Getenv("LYS_TMUX_SERVER"); n != "" {
+		return []string{"-L", n}
+	}
+	return nil
+}
+
 // listTmux lists the default server's windows, with their agents' status;
 // none without a server or tmux.
 func listTmux() []proto.TmuxWindow {
@@ -58,7 +68,7 @@ func listTmux() []proto.TmuxWindow {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "list-panes", "-a", "-F", tmuxListFormat).Output()
+	out, err := exec.CommandContext(ctx, bin, append(hostTmux(), "list-panes", "-a", "-F", tmuxListFormat)...).Output()
 	if err != nil {
 		return nil
 	}
@@ -76,7 +86,7 @@ func listTmux() []proto.TmuxWindow {
 	}
 	screens := map[string]string{}
 	if len(args) > 0 {
-		if out, err := exec.CommandContext(ctx, bin, args...).Output(); err == nil {
+		if out, err := exec.CommandContext(ctx, bin, append(hostTmux(), args...)...).Output(); err == nil {
 			screens = splitScreens(string(out))
 		}
 	}

@@ -27,6 +27,14 @@ type tmuxView struct {
 	dir    string
 	member int // a process of the pane's foreground job, 0 for its shell
 	screen string
+	// The client's terminal and tmux session, with how many clients show
+	// that session, and how to reach its server: for tmux.show to change
+	// the window the client shows.
+	tty     string
+	session string
+	clients int
+	bin     string
+	socket  []string
 }
 
 // tmuxFresh is how long a view stands for the pane's status: past it, the
@@ -75,17 +83,18 @@ func probeTmux(clientPID int, args []string) (tmuxView, bool) {
 		out, err := exec.CommandContext(ctx, bin, append(tmuxSocket(args), a...)...).Output()
 		return string(out), err
 	}
-	out, err := tmux("list-clients", "-F", "#{client_pid}\t#{pane_id}\t#{pane_pid}\t#{pane_current_path}\t#{pane_title}")
+	out, err := tmux("list-clients", "-F", "#{client_pid}\t#{pane_id}\t#{pane_pid}\t#{client_tty}\t#{session_name}\t#{session_attached}\t#{pane_current_path}\t#{pane_title}")
 	if err != nil {
 		return tmuxView{}, false
 	}
 	want := strconv.Itoa(clientPID)
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.SplitN(line, "\t", 5)
-		if len(f) < 5 || f[0] != want {
+		f := strings.SplitN(line, "\t", 8)
+		if len(f) < 8 || f[0] != want {
 			continue
 		}
-		v := tmuxView{at: time.Now(), pane: f[1], dir: f[3], title: f[4]}
+		v := tmuxView{at: time.Now(), pane: f[1], tty: f[3], session: f[4], dir: f[6], title: f[7], bin: bin, socket: tmuxSocket(args)}
+		v.clients, _ = strconv.Atoi(f[5])
 		if shell, err := strconv.Atoi(f[2]); err == nil {
 			v.member = foregroundOf(ctx, shell)
 		}
