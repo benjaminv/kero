@@ -143,6 +143,7 @@
   "setForwardLocal": "Local",
   "setForwardRemote": "Remote",
   "setForwardNeedsFields": "Fill in the host, the port and the target.",
+  "setForwardPortTaken": "Port {port} is already the forward {name}’s.",
   "setForwardLocalLine": "localhost:{port} → {target}, through {host}",
   "setForwardRemoteLine": "{host}:{port} → {target} on this computer",
   "forwardOpen": "Open",

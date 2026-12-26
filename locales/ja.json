@@ -122,6 +122,7 @@
   "setForwardLocal": "ローカル",
   "setForwardRemote": "リモート",
   "setForwardNeedsFields": "ホスト、ポート、ターゲットを入力してください。",
+  "setForwardPortTaken": "ポート {port} はすでにフォワード {name} が使っています。",
   "setForwardLocalLine": "localhost:{port} → {target}（{host} 経由）",
   "setForwardRemoteLine": "{host}:{port} → このコンピュータの {target}",
   "forwardOpen": "開いています",

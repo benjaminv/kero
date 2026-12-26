@@ -122,6 +122,7 @@
   "setForwardLocal": "本地",
   "setForwardRemote": "远程",
   "setForwardNeedsFields": "请填写主机、端口和目标。",
+  "setForwardPortTaken": "端口 {port} 已被转发 {name} 使用。",
   "setForwardLocalLine": "localhost:{port} → {target}，经由 {host}",
   "setForwardRemoteLine": "{host}:{port} → 这台电脑上的 {target}",
   "forwardOpen": "已打开",

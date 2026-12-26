@@ -126,6 +126,12 @@ func (a *App) addForward() {
 		d.err = err.Error()
 		return
 	}
+	for _, o := range a.set.Forwards {
+		if f.Local && o.Local && o.Port == f.Port {
+			d.err = locales.SetForwardPortTaken(port, o.Name)
+			return
+		}
+	}
 	s := a.set.Clone()
 	s.Forwards = append(s.Forwards, f)
 	a.set = s

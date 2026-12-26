@@ -1284,6 +1284,18 @@ func (msgs Messages) SetForwardNeedsFields() string {
 	return Catalog.Format(msgs.locale, "setForwardNeedsFields", nil)
 }
 
+// SetForwardPortTaken says "Port {port} is already the forward {name}’s."
+// in the language the app shows.
+func SetForwardPortTaken(port string, name string) string {
+	return In(i18n.Locale()).SetForwardPortTaken(port, name)
+}
+
+// SetForwardPortTaken says "Port {port} is already the forward {name}’s."
+// in the language of msgs.
+func (msgs Messages) SetForwardPortTaken(port string, name string) string {
+	return Catalog.Format(msgs.locale, "setForwardPortTaken", map[string]any{"port": port, "name": name})
+}
+
 // SetForwardLocalLine says "localhost:{port} → {target}, through {host}"
 // in the language the app shows.
 func SetForwardLocalLine(port string, target string, host string) string {

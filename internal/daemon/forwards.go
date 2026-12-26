@@ -1,10 +1,11 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
 	"net"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 // as the configuration changes: one that ends starts again, later each
 // time it fails, as after sleep or a dropped network.
 func (d *Daemon) forwardLoop() {
+	killOrphanForwards()
 	runs := map[string]context.CancelFunc{}
 	var mu sync.Mutex
 	status := map[string]proto.ForwardState{}
@@ -90,16 +92,12 @@ func (d *Daemon) keepForward(ctx context.Context, f settings.Forward, say func(s
 		// A port of this machine another program holds: ssh would fail
 		// on it at once, so it waits for the port, as while Lys 1.x
 		// still keeps the same forward.
-		if f.Local {
-			if ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(f.Port)); err != nil {
-				say("busy", "")
-				if !sleepCtx(ctx, 10*time.Second) {
-					return
-				}
-				continue
-			} else {
-				ln.Close()
+		if f.Local && portTaken(f.Port) {
+			say("busy", "")
+			if !sleepCtx(ctx, 10*time.Second) {
+				return
 			}
+			continue
 		}
 		say("connecting", "")
 		started := time.Now()
@@ -139,11 +137,14 @@ func runForward(ctx context.Context, f settings.Forward, open func()) string {
 	}
 	cmd := exec.CommandContext(ctx, remote.SSHCommand(), append(args, "--", host)...)
 	cmd.Env = remote.SSHEnv()
-	var stderr bytes.Buffer
-	cmd.Stderr = &limitWriter{w: &stderr, n: 4096}
+	ownGroup(cmd)
+	stderr := &tailWriter{n: 4096}
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return err.Error()
 	}
+	noteForwardPID(cmd.Process.Pid, true)
+	defer noteForwardPID(cmd.Process.Pid, false)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	select {
@@ -154,6 +155,63 @@ func runForward(ctx context.Context, f settings.Forward, open func()) string {
 	}
 	err := <-done
 	return lastLine(stderr.String(), err)
+}
+
+// portTaken reports whether a program here listens on a port: one that
+// takes a connection, on any address, as SO_REUSEADDR lets a bind of
+// 127.0.0.1 succeed beside a listener on all addresses.
+func portTaken(port int) bool {
+	c, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(port), 300*time.Millisecond)
+	if err == nil {
+		c.Close()
+		return true
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		return true
+	}
+	ln.Close()
+	return false
+}
+
+// The ssh of each forward is noted in a file, for the next kerod to end
+// one this kerod left when it died without stopping it, which would hold
+// its port.
+var forwardPIDs = struct {
+	sync.Mutex
+	m map[int]bool
+}{m: map[int]bool{}}
+
+func forwardPIDFile() string { return filepath.Join(proto.Dir(), "forwards.pid") }
+
+func noteForwardPID(pid int, on bool) {
+	forwardPIDs.Lock()
+	defer forwardPIDs.Unlock()
+	if on {
+		forwardPIDs.m[pid] = true
+	} else {
+		delete(forwardPIDs.m, pid)
+	}
+	var b strings.Builder
+	for p := range forwardPIDs.m {
+		b.WriteString(strconv.Itoa(p) + "\n")
+	}
+	os.WriteFile(forwardPIDFile(), []byte(b.String()), 0o600)
+}
+
+// killOrphanForwards ends the ssh of forwards a kerod before left, those
+// noted that still run ssh.
+func killOrphanForwards() {
+	b, err := os.ReadFile(forwardPIDFile())
+	if err != nil {
+		return
+	}
+	for _, l := range strings.Fields(string(b)) {
+		if pid, err := strconv.Atoi(l); err == nil && pid > 1 && isSSH(pid) {
+			killForward(pid)
+		}
+	}
+	os.Remove(forwardPIDFile())
 }
 
 func lastLine(out string, err error) string {
@@ -176,15 +234,25 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// limitWriter keeps the first n bytes written.
-type limitWriter struct {
-	w *bytes.Buffer
-	n int
+// tailWriter keeps the last n bytes written, where ssh says why it ended.
+type tailWriter struct {
+	mu  sync.Mutex
+	buf []byte
+	n   int
 }
 
-func (l *limitWriter) Write(p []byte) (int, error) {
-	if room := l.n - l.w.Len(); room > 0 {
-		l.w.Write(p[:min(room, len(p))])
+func (t *tailWriter) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.buf = append(t.buf, p...)
+	if len(t.buf) > t.n {
+		t.buf = append([]byte(nil), t.buf[len(t.buf)-t.n:]...)
 	}
 	return len(p), nil
+}
+
+func (t *tailWriter) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return string(t.buf)
 }
