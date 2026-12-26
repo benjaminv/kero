@@ -34,18 +34,13 @@ func (a *App) tmuxGroups(c *ui.Context, pal *palette, h *host, gi, n *int) {
 		}
 	}
 	var hidden [][]proto.TmuxWindow
-	for i := 0; i < len(h.tmux); {
-		j := i
-		for j < len(h.tmux) && h.tmux[j].Session == h.tmux[i].Session {
-			j++
-		}
-		if a.prefs.TmuxHidden[h.name+":"+h.tmux[i].Session] {
-			hidden = append(hidden, h.tmux[i:j])
+	for _, g := range a.tmuxGroupsOf(h) {
+		if a.prefs.TmuxHidden[h.name+":"+g[0].Session] {
+			hidden = append(hidden, g)
 		} else {
-			a.tmuxGroup(c, pal, h, h.tmux[i:j], shown, *gi)
+			a.tmuxGroup(c, pal, h, g, shown, *gi)
 			*gi++
 		}
-		i = j
 	}
 	if len(hidden) == 0 {
 		return
@@ -104,7 +99,6 @@ func (a *App) tmuxShown(h *host) string {
 func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWindow, shown string, gi int) {
 	session := ws[0].Session
 	key := "tmux:" + h.name + ":" + session
-	collapsed := a.prefs.Collapsed[key]
 	top := float32(18)
 	if gi == 0 {
 		top = 2
@@ -113,10 +107,57 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 	if pal.dark {
 		inset++
 	}
+	// The group takes a session dragged to before or after it, its
+	// heading a window dragged to the session's end.
+	grp := ui.Column(c.Key("tmuxgrp-" + key)).Shrink(0)
+	if d, over := ui.DragOver[tmuxSesDrag](grp); over && d.host == h && d.session != session {
+		if top, in := overHalf(grp); in {
+			a.tmuxMv.target, a.tmuxMv.before = session, top
+		}
+	}
+	if d, ok := ui.Drop[tmuxSesDrag](grp); ok && d.host == h && d.session != session && a.tmuxMvShown.target == session {
+		from, before := d.session, a.tmuxMvShown.before
+		a.defer_(func() { a.moveTmuxSession(h, from, session, before) })
+	}
+	moving := a.tmuxMv.host == h && a.tmuxMv.session == session
+	grp.Opacity(grp.Animate("moving", 1-0.6*b2f(moving), 120*time.Millisecond))
+	grp.Children(func() {
+		a.tmuxGroupBody(c, pal, h, ws, shown, top, inset, key)
+		if m := a.tmuxMvShown; m.host == h && m.session != "" && m.target == session {
+			tmuxLine(c, pal, m.before)
+		}
+	})
+}
+
+func (a *App) tmuxGroupBody(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWindow, shown string, top, inset float32, key string) {
+	session := ws[0].Session
+	collapsed := a.prefs.Collapsed[key]
 	hdr := ui.Row(c.Key("tmux-"+key)).Height(28).Margin(top, 0, 3, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
-	hovered := hdr.Hovered()
+	hovered := hdr.Hovered() && a.tmuxMv.session == "" && a.tmuxMv.pane == ""
 	sesKey := h.name + ":" + session
 	renaming := a.tmuxRenamingSes == sesKey
+	// Dragged, the heading takes its session to another place among the
+	// host's; a window dragged onto it goes to the session's end.
+	if !renaming && len(a.tmuxGroupsOf(h)) > 1 {
+		hdr.Drag(tmuxSesDrag{h, session})
+		if hdr.Dragging() {
+			a.tmuxMv.host, a.tmuxMv.session, a.tmuxMv.pane = h, session, ""
+			floating(hdr.Background(pal.popover), pal)
+		} else if a.tmuxMv.host == h && a.tmuxMv.session == session {
+			a.defer_(func() {
+				if a.tmuxMv.session == session {
+					a.tmuxMv = tmuxMove{}
+				}
+			})
+		}
+	}
+	if d, over := ui.DragOver[tmuxWinDrag](hdr); over && d.host == h && d.session != session {
+		hdr.Background(pal.accent.Alpha(0.14))
+	}
+	if d, ok := ui.Drop[tmuxWinDrag](hdr); ok && d.host == h && d.session != session {
+		pane := d.pane
+		a.defer_(func() { a.moveTmuxWindow(h, pane, session) })
+	}
 	if hdr.Clicked() && !renaming {
 		a.toggleProject(key)
 	}
@@ -205,6 +246,7 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 							return
 						}
 						// As kerod named it.
+						a.renameTmuxOrder(h, session, tmuxSafeName(nm))
 						if hiddenNow {
 							a.hideTmux(h, session, false)
 							a.hideTmux(h, tmuxSafeName(nm), true)
@@ -260,6 +302,31 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 		row.Opacity(0.55)
 	}
 	renaming := a.tmuxRenaming == w.Pane
+	// Dragged, the row takes its window before or after another; the row
+	// it is over shows where by a line.
+	if !renaming {
+		row.Drag(tmuxWinDrag{h, w.Pane, w.Session})
+		if row.Dragging() {
+			a.tmuxMv.host, a.tmuxMv.pane, a.tmuxMv.session = h, w.Pane, ""
+			floating(row.Background(pal.popover), pal)
+		} else if a.tmuxMv.host == h && a.tmuxMv.pane == w.Pane {
+			pane := w.Pane
+			a.defer_(func() {
+				if a.tmuxMv.pane == pane {
+					a.tmuxMv = tmuxMove{}
+				}
+			})
+		}
+	}
+	if d, over := ui.DragOver[tmuxWinDrag](row); over && d.host == h && d.pane != w.Pane {
+		if top, in := overHalf(row); in {
+			a.tmuxMv.target, a.tmuxMv.before = w.Pane, top
+		}
+	}
+	if d, ok := ui.Drop[tmuxWinDrag](row); ok && d.host == h && d.pane != w.Pane && a.tmuxMvShown.target == w.Pane {
+		pane, target, before := d.pane, w.Pane, a.tmuxMvShown.before
+		a.defer_(func() { a.placeTmuxWindow(h, pane, target, before) })
+	}
 	if row.Clicked() && !selected && !renaming {
 		a.showTmux(h, w)
 	}
@@ -286,18 +353,7 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 			m.Submenu(locales.TmuxMoveTo(), func(m *ui.Menu) {
 				for _, o := range others {
 					if m.Item(o).Chosen() {
-						onScreen := a.tmuxShown(h) == w.Pane
-						a.callOn(h, "tmux.window", proto.TmuxWindowParams{Pane: w.Pane, Action: "move", Name: o}, func(err error) {
-							if err != nil {
-								a.toast(err.Error())
-								return
-							}
-							// tmux moves the client that showed it to
-							// another window: it follows the window.
-							if onScreen {
-								a.tmuxFollow = h.name + "\x00" + w.Pane + "\x00" + o
-							}
-						})
+						a.moveTmuxWindow(h, w.Pane, o)
 					}
 				}
 			})
@@ -335,6 +391,9 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 	pointerTooltip(c, row, "tip-tmux-"+h.name+w.Pane, where+" · "+h.shortDir(w.Dir))
 	pane := proto.Pane{Process: w.Process, Agent: w.Agent}
 	row.Children(func() {
+		if m := a.tmuxMvShown; m.host == h && m.pane != "" && m.target == w.Pane {
+			tmuxLine(c, pal, m.before)
+		}
 		size := float32(14)
 		if detailed {
 			size = 16

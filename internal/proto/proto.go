@@ -801,11 +801,15 @@ type (
 	}
 	// TmuxWindowParams act on the window of a tmux pane of State.Tmux:
 	// Action "rename" names it Name, "close" ends it, with what runs in
-	// it.
+	// it, "move" takes it to the end of the session Name, and "place"
+	// puts it before (Before) or after the window of the pane Target, in
+	// that window's session.
 	TmuxWindowParams struct {
 		Pane   string `json:"pane"`
 		Action string `json:"action"`
 		Name   string `json:"name,omitempty"` // rename's name, move's session
+		Target string `json:"target,omitempty"`
+		Before bool   `json:"before,omitempty"`
 	}
 	// TmuxSessionParams act on a tmux session of the host's server:
 	// Action "rename" names it Name; "kill" ends it with its windows,

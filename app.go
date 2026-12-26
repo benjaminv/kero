@@ -46,6 +46,9 @@ type prefs struct {
 	// TmuxHidden are the tmux sessions the sidebar folds away, by
 	// host:session.
 	TmuxHidden map[string]bool `json:"tmuxHidden,omitempty"`
+	// TmuxOrder is the sidebar's order of each host's tmux sessions, as
+	// dragged (tmux_order.go).
+	TmuxOrder map[string][]string `json:"tmuxOrder,omitempty"`
 	// Forwards: Lys 1.x's port forwards were added once (forwards.go).
 	Forwards bool `json:"forwards,omitempty"`
 	// SSHHosts: the hosts of ~/.ssh/config were added once (sshhosts.go).
@@ -150,6 +153,8 @@ type App struct {
 	tmuxRenamingSes string      // the host:session whose tmux session's name is edited
 	tmuxFollow      string      // a tmux pane on screen moved to another session: shown there once listed
 	projMove        projectMove // the project dragged in the sidebar
+	tmuxMv          tmuxMove    // the tmux window or session dragged, as this frame finds it
+	tmuxMvShown     tmuxMove    // as the last frame found it, which this one shows
 
 	renameFrames int
 	chrome       chrome // where the sidebar's animation puts things

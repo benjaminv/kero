@@ -1,7 +1,9 @@
 package main
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"kero/internal/proto"
 
@@ -67,4 +69,111 @@ func TestTmuxHeaderChevron(t *testing.T) {
 	if tt.HasText("cto") {
 		t.Errorf("a folded session shows its windows: %q", tt.Texts())
 	}
+}
+
+func tmuxTestApp(t *testing.T) (*App, *host) {
+	a := testApp(t)
+	st := a.st
+	st.Tmux = []proto.TmuxWindow{
+		{Session: "work", Index: 1, Name: "api", Pane: "%1", Dir: "/w"},
+		{Session: "work", Index: 2, Name: "web", Pane: "%2", Dir: "/w"},
+		{Session: "board", Index: 1, Name: "cto", Pane: "%3", Dir: "/b"},
+	}
+	a.mergeState(a.local(), st)
+	a.local().tmux = st.Tmux
+	return a, a.local()
+}
+
+// drag carries the pointer from one place to another in steps, as a hand.
+func drag(tt *ui.Tester, x, y, tx, ty float32) {
+	tt.Press(x, y)
+	for i := 1; i <= 12; i++ {
+		f := float32(i) / 12
+		tt.Move(x+(tx-x)*f, y+(ty-y)*f)
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+	}
+}
+
+// A session dragged by its heading goes before the one it is let go on
+// the top half of, an order the app keeps, as tmux has none.
+func TestTmuxSessionDrag(t *testing.T) {
+	a, h := tmuxTestApp(t)
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	board, ok := tt.Find("board")
+	work, ok2 := tt.Find("work")
+	if !ok || !ok2 || board.Y < work.Y {
+		t.Fatalf("board %+v work %+v: %q", board, work, tt.Texts())
+	}
+	drag(tt, board.X+5, board.Y+board.H/2, work.X+5, work.Y+2)
+	tt.Frame()
+	shot(t, tt, "tmux-session-drag")
+	if m := a.tmuxMvShown; m.session != "board" || m.target != "work" || !m.before {
+		t.Errorf("dragging board over work's top: %+v", m)
+	}
+	tt.Release(work.X+5, work.Y+2)
+	tt.Frame()
+	tt.Frame()
+	if got := a.prefs.TmuxOrder[h.name]; !slices.Equal(got, []string{"board", "work"}) {
+		t.Fatalf("order %q", got)
+	}
+	board, _ = tt.Find("board")
+	work, _ = tt.Find("work")
+	if board.Y > work.Y {
+		t.Errorf("board %v is not above work %v", board.Y, work.Y)
+	}
+	// Renamed, a session keeps its place.
+	a.renameTmuxOrder(h, "board", "cto")
+	if got := a.prefs.TmuxOrder[h.name]; !slices.Equal(got, []string{"cto", "work"}) {
+		t.Errorf("after rename %q", got)
+	}
+}
+
+// A window's row dragged over another shows where it would go, by the
+// half it is over.
+func TestTmuxWindowDrag(t *testing.T) {
+	a, _ := tmuxTestApp(t)
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	cto, _ := tt.Find("cto")
+	web, ok := tt.Find("web")
+	if !ok {
+		t.Fatal(tt.Texts())
+	}
+	drag(tt, cto.X+5, cto.Y+cto.H/2, web.X+5, web.Y+web.H+6)
+	tt.Frame()
+	shot(t, tt, "tmux-window-drag")
+	if m := a.tmuxMvShown; m.pane != "%3" || m.target != "%2" || m.before {
+		t.Errorf("dragging cto below web: %+v", m)
+	}
+	tt.Release(web.X+5, web.Y+web.H+6)
+	tt.Frame()
+	tt.Frame()
+	if a.tmuxMv.pane != "" {
+		t.Errorf("still dragging: %+v", a.tmuxMv)
+	}
+}
+
+// A click on a machine's heading folds what is under it.
+func TestHostFold(t *testing.T) {
+	a, _ := tmuxTestApp(t)
+	withHost(t, a, "build")
+	tt := ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	head, ok := tt.Find("THIS COMPUTER")
+	if !ok || !tt.HasText("cto") {
+		t.Fatalf("%q", tt.Texts())
+	}
+	tt.ClickAt(head.X+5, head.Y+head.H/2)
+	tt.Move(600, 400)
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("cto") || tt.HasText("demo") {
+		t.Errorf("folded, this computer's groups show: %q", tt.Texts())
+	}
+	if !tt.HasText("agent on build") {
+		t.Errorf("folding this computer folded build: %q", tt.Texts())
+	}
+	shot(t, tt, "host-fold")
 }

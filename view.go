@@ -327,6 +327,8 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 		// this frame's groups find it again.
 		at := a.projMove.at
 		a.projMove.at = -1
+		a.tmuxMvShown = a.tmuxMv
+		a.tmuxMv.target = ""
 		// Each machine under its heading, once there are others than this
 		// one: its projects, then its tmux sessions. The first group
 		// under a heading sits close to it (gi 0).
@@ -349,6 +351,9 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 				gi = 0
 				if a.hostNeedsRow(h) {
 					a.hostNote(c, pal, h)
+				}
+				if a.prefs.Collapsed[hostFoldKey(h)] {
+					continue
 				}
 			}
 			a.projectGroups(c, pal, h, &gi, at, &n)

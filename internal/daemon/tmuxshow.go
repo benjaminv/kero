@@ -160,10 +160,44 @@ func (d *Daemon) tmuxWindow(p proto.TmuxWindowParams) error {
 		}
 		// To the end of the session, at the next free index.
 		args = []string{"move-window", "-s", p.Pane, "-t", "=" + to + ":"}
+	case "place":
+		if !strings.HasPrefix(p.Target, "%") || p.Target == p.Pane {
+			return fmt.Errorf("tmux.window: %q is no other tmux pane", p.Target)
+		}
+		// move-window takes windows, not panes: their ids, which stay as
+		// the indexes around them shift.
+		src, err := d.tmuxWindowID(bin, p.Pane)
+		if err != nil {
+			return err
+		}
+		dst, err := d.tmuxWindowID(bin, p.Target)
+		if err != nil {
+			return err
+		}
+		if src == dst {
+			return nil
+		}
+		side := "-a"
+		if p.Before {
+			side = "-b"
+		}
+		args = []string{"move-window", side, "-s", src, "-t", dst}
 	default:
-		return fmt.Errorf("tmux.window: no action %q (rename, close, move)", p.Action)
+		return fmt.Errorf("tmux.window: no action %q (rename, close, move, place)", p.Action)
 	}
 	return d.runTmux(bin, args)
+}
+
+// tmuxWindowID returns the id (@n) of the window of a tmux pane.
+func (d *Daemon) tmuxWindowID(bin, pane string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := tmuxCommand(ctx, bin, append(hostTmux(), "display-message", "-p", "-t", pane, "#{window_id}")...).Output()
+	id := strings.TrimSpace(string(out))
+	if err != nil || !strings.HasPrefix(id, "@") {
+		return "", fmt.Errorf("tmux: no window of pane %s", pane)
+	}
+	return id, nil
 }
 
 // runTmux runs a tmux command on State.Tmux's server, then lists its
