@@ -59,6 +59,8 @@ type host struct {
 	busy string
 	// tmux is the host's tmux windows, as its kerod last told.
 	tmux []proto.TmuxWindow
+	// setup is Lys's tmux setup on the host, as Settings last checked it.
+	setup tmuxSetupState
 }
 
 func (h *host) remote() bool { return h.name != "" }

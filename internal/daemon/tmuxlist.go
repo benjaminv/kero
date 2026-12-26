@@ -210,7 +210,7 @@ func parseTmuxList(out string) ([]proto.TmuxWindow, map[string]string) {
 	// first: a linked session's lines repeat them.
 	panes := map[string]int{}
 	counted := map[string]bool{}
-	for _, line := range lines {
+	for _, line := range ordered {
 		f := strings.SplitN(line, "\t", 10)
 		if len(f) == 10 && !counted[f[3]] {
 			counted[f[3]] = true

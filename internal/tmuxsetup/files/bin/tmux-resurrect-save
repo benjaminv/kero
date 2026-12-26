@@ -1,0 +1,56 @@
+#!/bin/sh
+# tmux-resurrect save for the boot/timer units (Linux: tmux-save.service and
+# tmux-server.service ExecStop; macOS: the tmux-save launchd agent).
+#
+# 1. Re-applies our local resurrect fix if a plugin update reverted it: an empty
+#    pane title is collapsed by `IFS=$'\t' read`, shifting every later field
+#    (panes lose their folder and Claude's command). save.sh prefixes the title
+#    with ':', restore.sh strips it. If upstream changes these lines, nothing is
+#    touched and a warning goes to stderr (the journal / launchd log).
+# 2. Resurrect names saves by the second; two saves in the same second (e.g.
+#    this and continuum's own) make it delete the file `last` points to. If
+#    `last` is left dangling, save again a second later to repoint it.
+# 3. Without a UTF-8 locale (launchd agents get no LANG), tmux replaces tabs in
+#    -F output with '_', so resurrect writes a save with no panes and repoints
+#    `last` to it. Force a UTF-8 locale, and if a save still has no panes while
+#    the previous one did, drop it and point `last` back.
+R="$HOME/.tmux/plugins/tmux-resurrect/scripts"
+SAVE="$R/save.sh"
+LAST="$HOME/.local/share/tmux/resurrect/last"
+DIR=$(dirname "$LAST")
+
+if [ "$(locale charmap 2>/dev/null)" != UTF-8 ]; then
+  for l in C.UTF-8 en_US.UTF-8 en_AU.UTF-8; do
+    if [ "$(LC_ALL=$l locale charmap 2>/dev/null)" = UTF-8 ]; then export LC_ALL=$l; break; fi
+  done
+fi
+
+# $1 file, $2 patched text, $3 original text, $4 sed expression
+repatch() {
+  grep -qF -- "$2" "$1" && return 0
+  if grep -qF -- "$3" "$1"; then
+    sed -i.orig "$4" "$1" && rm -f "$1.orig" && echo "tmux-resurrect-save: re-applied fix to $1" >&2
+  else
+    echo "tmux-resurrect-save: $1 changed upstream; fix not applied, check it" >&2
+  fi
+}
+repatch "$R/save.sh" 'format+=":#{pane_title}"' 'format+="#{pane_title}"' \
+  's/format+="#{pane_title}"/format+=":#{pane_title}"/'
+repatch "$R/restore.sh" '-T "${pane_title#:}"' '-T "$pane_title"' \
+  's/-T "\$pane_title"/-T "${pane_title#:}"/'
+
+[ -x "$HOME/.local/bin/claude-pane-rekey" ] && "$HOME/.local/bin/claude-pane-rekey"
+prev=$(readlink "$LAST" 2>/dev/null)
+"$SAVE" quiet || exit $?
+if [ ! -e "$LAST" ]; then
+  sleep 1
+  "$SAVE" quiet || exit $?
+fi
+cur=$(readlink "$LAST" 2>/dev/null)
+if [ -n "$prev" ] && [ "$cur" != "$prev" ] && ! grep -q '^pane' "$DIR/$cur" 2>/dev/null &&
+   grep -q '^pane' "$DIR/$prev" 2>/dev/null; then
+  rm -f "$DIR/$cur"
+  ln -sfn "$prev" "$LAST"
+  echo "tmux-resurrect-save: save had no panes; kept $prev" >&2
+  exit 1
+fi

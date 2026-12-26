@@ -1,0 +1,28 @@
+diff --git a/scripts/restore.sh b/scripts/restore.sh
+index 1a5e3f9..d820547 100755
+--- a/scripts/restore.sh
++++ b/scripts/restore.sh
+@@ -201,7 +201,7 @@ restore_pane() {
+ 			new_session "$session_name" "$window_number" "$dir" "$pane_index"
+ 		fi
+ 		# set pane title
+-		tmux select-pane -t "$session_name:$window_number.$pane_index" -T "$pane_title"
++		tmux select-pane -t "$session_name:$window_number.$pane_index" -T "${pane_title#:}"
+ 	done < <(echo "$pane")
+ }
+ 
+diff --git a/scripts/save.sh b/scripts/save.sh
+index 01edcde..1ec20cf 100755
+--- a/scripts/save.sh
++++ b/scripts/save.sh
+@@ -39,7 +39,9 @@ pane_format() {
+ 	format+="${delimiter}"
+ 	format+="#{pane_index}"
+ 	format+="${delimiter}"
+-	format+="#{pane_title}"
++	# Local patch: ':' prefix so an empty title isn't collapsed by `IFS=$'\t' read`,
++	# which shifted every later field (lost dir and full command). restore.sh strips it.
++	format+=":#{pane_title}"
+ 	format+="${delimiter}"
+ 	format+=":#{pane_current_path}"
+ 	format+="${delimiter}"

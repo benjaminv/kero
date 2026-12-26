@@ -1154,6 +1154,96 @@ func (msgs Messages) TmuxCloseLastWindow(session string) string {
 	return Catalog.Format(msgs.locale, "tmuxCloseLastWindow", map[string]any{"session": session})
 }
 
+// SetTmuxSetup says "tmux setup"
+// in the language the app shows.
+func SetTmuxSetup() string { return In(i18n.Locale()).SetTmuxSetup() }
+
+// SetTmuxSetup says "tmux setup"
+// in the language of msgs.
+func (msgs Messages) SetTmuxSetup() string {
+	return Catalog.Format(msgs.locale, "setTmuxSetup", nil)
+}
+
+// SetTmuxSetupDetail says "What keeps each machine's tmux sessions through a restart: tmux-resurrect and tmux-continuum, the Claude Code hook th…"
+// in the language the app shows.
+func SetTmuxSetupDetail() string { return In(i18n.Locale()).SetTmuxSetupDetail() }
+
+// SetTmuxSetupDetail says "What keeps each machine's tmux sessions through a restart: tmux-resurrect and tmux-continuum, the Claude Code hook th…"
+// in the language of msgs.
+func (msgs Messages) SetTmuxSetupDetail() string {
+	return Catalog.Format(msgs.locale, "setTmuxSetupDetail", nil)
+}
+
+// TmuxSetupCheck says "Check"
+// in the language the app shows.
+func TmuxSetupCheck() string { return In(i18n.Locale()).TmuxSetupCheck() }
+
+// TmuxSetupCheck says "Check"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupCheck() string {
+	return Catalog.Format(msgs.locale, "tmuxSetupCheck", nil)
+}
+
+// TmuxSetupApply says "Set Up"
+// in the language the app shows.
+func TmuxSetupApply() string { return In(i18n.Locale()).TmuxSetupApply() }
+
+// TmuxSetupApply says "Set Up"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupApply() string {
+	return Catalog.Format(msgs.locale, "tmuxSetupApply", nil)
+}
+
+// TmuxSetupRunning says "Working…"
+// in the language the app shows.
+func TmuxSetupRunning() string { return In(i18n.Locale()).TmuxSetupRunning() }
+
+// TmuxSetupRunning says "Working…"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupRunning() string {
+	return Catalog.Format(msgs.locale, "tmuxSetupRunning", nil)
+}
+
+// TmuxSetupNotChecked says "Not checked yet"
+// in the language the app shows.
+func TmuxSetupNotChecked() string { return In(i18n.Locale()).TmuxSetupNotChecked() }
+
+// TmuxSetupNotChecked says "Not checked yet"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupNotChecked() string {
+	return Catalog.Format(msgs.locale, "tmuxSetupNotChecked", nil)
+}
+
+// TmuxSetupReady says "Set up"
+// in the language the app shows.
+func TmuxSetupReady() string { return In(i18n.Locale()).TmuxSetupReady() }
+
+// TmuxSetupReady says "Set up"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupReady() string {
+	return Catalog.Format(msgs.locale, "tmuxSetupReady", nil)
+}
+
+// TmuxSetupNeeded says "{count, plural, one {# piece to set up} other {# pieces to set up}}"
+// in the language the app shows.
+func TmuxSetupNeeded(count int) string { return In(i18n.Locale()).TmuxSetupNeeded(count) }
+
+// TmuxSetupNeeded says "{count, plural, one {# piece to set up} other {# pieces to set up}}"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupNeeded(count int) string {
+	return Catalog.Format(msgs.locale, "tmuxSetupNeeded", map[string]any{"count": count})
+}
+
+// TmuxSetupProblems says "{count, plural, one {# problem} other {# problems}}"
+// in the language the app shows.
+func TmuxSetupProblems(count int) string { return In(i18n.Locale()).TmuxSetupProblems(count) }
+
+// TmuxSetupProblems says "{count, plural, one {# problem} other {# problems}}"
+// in the language of msgs.
+func (msgs Messages) TmuxSetupProblems(count int) string {
+	return Catalog.Format(msgs.locale, "tmuxSetupProblems", map[string]any{"count": count})
+}
+
 // ConfirmQuitAllTitle says "Quit and end all sessions?"
 // in the language the app shows.
 func ConfirmQuitAllTitle() string { return In(i18n.Locale()).ConfirmQuitAllTitle() }

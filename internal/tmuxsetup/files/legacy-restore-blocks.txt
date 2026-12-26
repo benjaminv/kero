@@ -1,0 +1,15 @@
+# Claude Code's process is "claude", or its version (2.1.337) on macOS, so name its window
+# from the pane title it sets ("✳ kero-builder"), without the leading glyph.
+set -g automatic-rename on
+set -g automatic-rename-format '#{?pane_in_mode,[tmux],#{?#{m/r:^(claude|[0-9]+[.][0-9]+[.][0-9]+)$,#{pane_current_command}},#{=24;s/^[^ ]+ //:pane_title},#{pane_current_command}}}#{?pane_dead,[dead],}'
+
+# Bring tmux sessions, windows and folders back after a reboot.
+# continuum saves every 15 min; the first tmux start after boot restores the last save.
+# Claude is relaunched in its old pane: a SessionStart hook (~/.local/bin/claude-pane-record)
+# saves each pane's session id, and ~/.local/bin/claude-pane-resume reopens it on restore.
+set -g @resurrect-processes '"~claude->~/.local/bin/claude-pane-resume"'
+# Manual: prefix + Ctrl-s saves now, prefix + Ctrl-r restores.
+set -g @continuum-save-interval '15'
+set -g @continuum-restore 'on'
+run-shell ~/.tmux/plugins/tmux-resurrect/resurrect.tmux
+run-shell ~/.tmux/plugins/tmux-continuum/continuum.tmux

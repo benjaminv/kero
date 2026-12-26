@@ -763,6 +763,31 @@ type (
 	IDParams struct {
 		ID string `json:"id"`
 	}
+	// TmuxSetupParams run Lys's tmux setup on the host: Mode "status"
+	// reports each piece and changes nothing; "apply" sets up what is
+	// missing. Options are the setup script's (package tmuxsetup). The
+	// result is a list of TmuxSetupItem.
+	TmuxSetupParams struct {
+		Mode    string           `json:"mode"`
+		Options TmuxSetupOptions `json:"options,omitempty"`
+	}
+	// TmuxSetupOptions are the setup script's options.
+	TmuxSetupOptions struct {
+		AllowStartServer bool   `json:"allowStartServer,omitempty"`
+		UpdateSettings   bool   `json:"updateSettings,omitempty"`
+		LabelPrefix      string `json:"labelPrefix,omitempty"`
+		Lang             string `json:"lang,omitempty"`
+		RemoteControl    string `json:"remoteControl,omitempty"` // on, off or ""
+		// For tests: a tmux socket name, and no launchd or systemd.
+		Socket      string `json:"socket,omitempty"`
+		SkipLaunchd bool   `json:"skipLaunchd,omitempty"`
+	}
+	// TmuxSetupItem is a piece of the tmux setup and its state.
+	TmuxSetupItem struct {
+		Key    string `json:"key"`
+		State  string `json:"state"`
+		Detail string `json:"detail,omitempty"`
+	}
 	// TmuxWindowParams act on the window of a tmux pane of State.Tmux:
 	// Action "rename" names it Name, "close" ends it, with what runs in
 	// it.

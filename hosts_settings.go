@@ -55,6 +55,7 @@ func (a *App) hostsPage(c *ui.Context, pal *palette) {
 		}
 	})
 	a.listenGroup(c, pal)
+	a.tmuxSetupGroup(c, pal)
 	settingsGroup(c, pal, locales.SetHostSettingsSplit(), locales.SetHostSettingsSplitDetail(), nil)
 }
 
