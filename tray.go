@@ -70,7 +70,7 @@ func (a *App) applyTray() {
 		}
 		t, err := mygo.NewTray(mygo.TrayOptions{ID: proto.Command, Icon: icon, IconIsTemplate: template, ToolTip: mygo.App.Name(), Menu: a.trayMenu()})
 		if err != nil {
-			log.Println("kero: tray:", err)
+			log.Println("lys: tray:", err)
 			return
 		}
 		// Windows' left click, where the right one opens the menu.

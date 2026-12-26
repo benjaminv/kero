@@ -25,7 +25,7 @@ const maxText = 1 << 20
 // tree and its blobs are loose objects nothing refers to, which git's gc
 // prunes once they are old.
 func (r Repo) Snapshot(ctx context.Context) (string, error) {
-	dir, err := os.MkdirTemp("", "kero-index-")
+	dir, err := os.MkdirTemp("", "lys-index-")
 	if err != nil {
 		return "", err
 	}

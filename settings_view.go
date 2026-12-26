@@ -702,7 +702,7 @@ func adListDetail(src adblock.Source) string {
 
 func (a *App) updatesGroup(c *ui.Context, pal *palette) {
 	u := &a.ss.updates
-	version := "Kero " + mygo.App.Version()
+	version := "Lys " + mygo.App.Version()
 	switch {
 	case !u.enabled:
 		version += locales.SetVersionNoUpdate()
@@ -1145,7 +1145,7 @@ func (a *App) makePreview(c *ui.Context, font terminal.Font, th *terminal.Theme)
 	}
 	preview.Resize(80, 3)
 	// Nerd Fonts' folder and branch icons expose missing font coverage.
-	preview.Feed([]byte("\x1b[?25l\x1b[34m\uf07b ~/dev/kero \x1b[35m\ue0a0 main \x1b[32m❯ \x1b[0mgit status\r\n" +
+	preview.Feed([]byte("\x1b[?25l\x1b[34m\uf07b ~/dev/lys \x1b[35m\ue0a0 main \x1b[32m❯ \x1b[0mgit status\r\n" +
 		"modified:   \x1b[31msettings_view.go\x1b[0m\r\n" +
 		"\x1b[35mfunc \x1b[34mmain\x1b[0m() { x := a != b && c >= d => ok }"))
 	a.ss.preview = preview
@@ -1335,7 +1335,7 @@ func (a *App) notificationsPage(c *ui.Context, pal *palette) {
 		settingRow(c, pal, locales.SetDockBounce(), locales.SetDockBounceDetail(), func() { toggle(c.Key("nbo"), &s.BounceDock, pal) })
 	})
 	if button(c, "test-notif", locales.SetTestNotification(), "", false, pal) {
-		n := mygo.NewNotification(mygo.NotificationOptions{Title: "Kero", Body: locales.SetTestNotificationBody(), Silent: !s.NotifySound})
+		n := mygo.NewNotification(mygo.NotificationOptions{Title: "Lys", Body: locales.SetTestNotificationBody(), Silent: !s.NotifySound})
 		go func() {
 			if err := n.Show(); err != nil {
 				a.update(func() {
@@ -1356,7 +1356,7 @@ func (a *App) agentsPage(c *ui.Context, pal *palette) {
 			toggle(c.Key("remote"), &s.RemoteControl, pal)
 		})
 	})
-	codeBlock(c, pal, "kero do pane.split.down\nkero do session.attention\nkero actions        # what kero do runs")
+	codeBlock(c, pal, "lys do pane.split.down\nlys do session.attention\nlys actions        # what lys do runs")
 	settingsGroup(c, pal, locales.SetCli(), locales.SetCliDetail(), func() {
 		detail := locales.SetCliNotInstalled()
 		if a.ss.cliPath != "" {
@@ -1398,7 +1398,7 @@ func (a *App) agentsPage(c *ui.Context, pal *palette) {
 		}
 	})
 	settingsGroup(c, pal, locales.SetProgramStatus(), locales.SetProgramStatusDetail(), nil)
-	codeBlock(c, pal, "kero report working \"Deploying\" --progress 40\nkero report blocked \"Approve the migration?\" --kind permission\nkero report done \"Deployed\"")
+	codeBlock(c, pal, "lys report working \"Deploying\" --progress 40\nlys report blocked \"Approve the migration?\" --kind permission\nlys report done \"Deployed\"")
 }
 
 // docLink opens a page of Kero's documentation in the browser: the
@@ -1445,7 +1445,7 @@ func (a *App) advancedPage(c *ui.Context, pal *palette) {
 		}
 	})
 	settingsGroup(c, pal, locales.SetBackgroundService(), locales.SetBackgroundServiceDetail(), func() {
-		settingRow(c, pal, "kerod", a.ss.service, func() {
+		settingRow(c, pal, "Lys server", a.ss.service, func() {
 			if button(c, "svc-restart", locales.CommonRestart(), "", false, pal) {
 				a.ss.confirm = &confirmation{
 					open: true, title: locales.ConfirmRestartServiceTitle(),
@@ -1555,7 +1555,7 @@ func (a *App) keyboardPage(c *ui.Context, pal *palette) {
 		ui.Text(c, a.ss.notice).FontSize(12).TextColor(pal.attention).Padding(0, 4)
 	}
 	q := strings.ToLower(strings.TrimSpace(a.ss.filter))
-	menus := []string{"Kero", "Session", "Edit", "Pane", "View"}
+	menus := []string{"Lys", "Session", "Edit", "Pane", "View"}
 	for _, menu := range menus {
 		var acts []actions.Action
 		for _, act := range actions.All {
@@ -1571,7 +1571,7 @@ func (a *App) keyboardPage(c *ui.Context, pal *palette) {
 		if len(acts) == 0 {
 			continue
 		}
-		title := map[string]func() string{"Kero": locales.MenuApp, "Session": locales.MenuSession, "Edit": locales.MenuEdit, "Pane": locales.MenuPane, "View": locales.MenuView}[menu]()
+		title := map[string]func() string{"Lys": locales.MenuApp, "Session": locales.MenuSession, "Edit": locales.MenuEdit, "Pane": locales.MenuPane, "View": locales.MenuView}[menu]()
 		settingsGroup(c, pal, title, "", func() {
 			for _, act := range acts {
 				a.shortcutRow(c, pal, act)

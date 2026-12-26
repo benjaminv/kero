@@ -52,7 +52,7 @@ func (a *App) compileAds() {
 	go func() {
 		rules, err := compileAdBlock(lists)
 		if err != nil {
-			log.Printf("kero: ad blocking: %v", err)
+			log.Printf("lys: ad blocking: %v", err)
 		}
 		a.update(func() {
 			if a.ads.gen != gen {
@@ -107,7 +107,7 @@ func compileAdBlock(ids []string) ([]*mygo.ContentRules, error) {
 	}
 	var rules []*mygo.ContentRules
 	for i, list := range r.Lists() {
-		cr, cerr := mygo.CompileContentRules(fmt.Sprintf("kero-ads-%d", i), list)
+		cr, cerr := mygo.CompileContentRules(fmt.Sprintf("lys-ads-%d", i), list)
 		if cerr != nil {
 			err = errors.Join(err, cerr)
 			continue

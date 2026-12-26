@@ -183,13 +183,13 @@ var keys = []key{
 	boolKey("sidebar-session-count", "show, beside a project's name in the sidebar, how many sessions it holds", func(s *Settings) *bool { return &s.SidebarCount }),
 	boolKey("focus-follows-mouse", "focus the pane the pointer moves into", func(s *Settings) *bool { return &s.FocusFollowsMouse }),
 	boolKey("confirm-close", "ask before closing a pane a program runs in", func(s *Settings) *bool { return &s.ConfirmClose }),
-	boolKey("quit-ends-sessions", "end this machine's sessions and stop kerod when Kero quits, asking first while a program still runs", func(s *Settings) *bool { return &s.QuitEndsSessions }),
+	boolKey("quit-ends-sessions", "end this machine's sessions and stop kerod when Lys quits, asking first while a program still runs", func(s *Settings) *bool { return &s.QuitEndsSessions }),
 	boolKey("restore-sessions", "start sessions again after kerod restarts, as after a reboot", func(s *Settings) *bool { return &s.RestoreSessions }),
 	boolKey("resume-agents", "as sessions start again, resume the conversation of the coding agent each pane ran", func(s *Settings) *bool { return &s.ResumeAgents }),
 	boolKey("session-history", "list the coding agents' ended conversations in the sidebar, to resume or archive", func(s *Settings) *bool { return &s.SessionHistory }),
-	choiceKey("macos-show-app-icon", "where Kero's icon shows; closing the window keeps Kero running in the menu bar while it shows there. Windows and Linux always show it in the notification area",
+	choiceKey("macos-show-app-icon", "where Lys's icon shows; closing the window keeps Lys running in the menu bar while it shows there. Windows and Linux always show it in the notification area",
 		func(s *Settings) *string { return &s.AppIcon }, AppIcons...),
-	choiceKey("keep-computer-awake", "keep this computer from sleeping: never; as long as Kero runs; or while an agent on it works. On AC power a Mac stays awake with its lid closed. On battery, closing the lid still sleeps it",
+	choiceKey("keep-computer-awake", "keep this computer from sleeping: never; as long as Lys runs; or while an agent on it works. On AC power a Mac stays awake with its lid closed. On battery, closing the lid still sleeps it",
 		func(s *Settings) *string { return &s.KeepAwake }, KeepAwakeModes...),
 	boolKey("keep-display-on", "while keep-computer-awake keeps this computer awake, keep its display on too, for agents that look at the screen. macOS and Windows", func(s *Settings) *bool { return &s.KeepDisplayOn }),
 
@@ -197,7 +197,7 @@ var keys = []key{
 	choiceKey("language", "the app's language; system follows the system's", func(s *Settings) *string { return &s.Language }, append([]string{"system"}, Languages...)...),
 	boolKey("window-translucent", "let the desktop show through the window", func(s *Settings) *bool { return &s.Vibrancy }),
 
-	stringKey("font-family", "the terminals' font: empty for JetBrains Mono Nerd Font, which Kero carries; monospace for the system's", func(s *Settings) *string { return &s.FontFamily }),
+	stringKey("font-family", "the terminals' font: empty for JetBrains Mono Nerd Font, which Lys carries; monospace for the system's", func(s *Settings) *string { return &s.FontFamily }),
 	numberKey("font-size", "in points", func(s *Settings) float64 { return float64(s.FontSize) }, func(s *Settings, n float64) { s.FontSize = float32(n) }),
 	numberKey("font-weight", "100 to 900", func(s *Settings) float64 { return float64(s.FontWeight) }, func(s *Settings, n float64) { s.FontWeight = int(n) }),
 	numberKey("line-height", "a multiple of the font's", func(s *Settings) float64 { return float64(s.LineHeight) }, func(s *Settings, n float64) { s.LineHeight = float32(n) }),
@@ -229,7 +229,7 @@ var keys = []key{
 	choiceKey("window-padding-color", "what the padding around a terminal's text shows: the background, or the colors of the cells beside it, as Ghostty's",
 		func(s *Settings) *string { return &s.PaddingColor }, PaddingColors...),
 	boolKey("dim-unfocused-terminals", "fade the terminals you're not in, when a session has several panes", func(s *Settings) *bool { return &s.DimUnfocused }),
-	{name: "theme", doc: "the theme of the window, its panes and terminals: one of kero's (" + strings.Join(keroThemeNames(), ", ") + "), a Ghostty theme, or light:<theme>,dark:<theme>",
+	{name: "theme", doc: "the theme of the window, its panes and terminals: one of lys's (" + strings.Join(keroThemeNames(), ", ") + "), a Ghostty theme, or light:<theme>,dark:<theme>",
 		get: func(s *Settings) []string {
 			if s.LightTheme == s.DarkTheme {
 				return []string{s.LightTheme}
@@ -362,7 +362,7 @@ var keys = []key{
 	dockBadgeKey,
 	boolKey("dock-bounce", "once, when a session comes to need you", func(s *Settings) *bool { return &s.BounceDock }),
 
-	boolKey("remote-control", "kero do, kero focus and kero browser drive the app", func(s *Settings) *bool { return &s.RemoteControl }),
+	boolKey("remote-control", "lys do, lys focus and lys browser drive the app", func(s *Settings) *bool { return &s.RemoteControl }),
 	{name: "host", doc: "another machine whose sessions the app shows, as name=address: [user@]host or ssh://… over SSH, wsl://distro, http(s)://… for kerod's tailnet listener; add remote-control after it to let its programs drive the app, and color=red, orange, amber, green, teal, blue, purple or pink to mark its sessions; repeat it", list: true,
 		get: func(s *Settings) []string {
 			var out []string
@@ -397,7 +397,7 @@ var keys = []key{
 			}
 			return nil
 		}},
-	{name: "listen", doc: "let Kero on other machines reach this one's sessions: tailnet://:7373 on its Tailscale addresses, tailnet-serve:// for Tailscale Serve; repeat it", list: true,
+	{name: "listen", doc: "let Lys on other machines reach this one's sessions: tailnet://:7373 on its Tailscale addresses, tailnet-serve:// for Tailscale Serve; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.Listen) },
 		set: func(s *Settings, v []string) error {
 			s.Listen = nil
@@ -425,10 +425,10 @@ var keys = []key{
 			}
 			return nil
 		}},
-	boolKey("remote-updates", "let Kero on another machine that connects update the Kero app here to its version, which restarts it", func(s *Settings) *bool { return &s.RemoteUpdates }),
+	boolKey("remote-updates", "let Lys on another machine that connects update the Lys app here to its version, which restarts it", func(s *Settings) *bool { return &s.RemoteUpdates }),
 	boolKey("git-status", "show the git branch and changes of each session", func(s *Settings) *bool { return &s.GitStatus }),
 	choiceKey("worktree-base", "what a session's own git worktree branches from: the repository's default branch, or the branch of the session you're in", func(s *Settings) *string { return &s.WorktreeBase }, "default", "current"),
-	stringKey("worktree-dir", "where sessions' own git worktrees go, each under its repository's name; empty for .kero/worktrees in the repository", func(s *Settings) *string { return &s.WorktreeDir }),
+	stringKey("worktree-dir", "where sessions' own git worktrees go, each under its repository's name; empty for .lys/worktrees in the repository", func(s *Settings) *string { return &s.WorktreeDir }),
 	choiceKey("diff-layout", "the changes panel's diffs: unified while the panel is narrow and side by side once it's wide, or always one", func(s *Settings) *string { return &s.DiffLayout }, "auto", "unified", "split"),
 	boolKey("wrap-lines", "wrap the long lines of the viewer's diffs and files rather than scrolling them sideways", func(s *Settings) *bool { return &s.WrapLines }),
 	boolKey("browser-block-ads", "block ads and trackers in browser panes, with the browser-filter-list lists", func(s *Settings) *bool { return &s.BlockAds }),
@@ -457,7 +457,7 @@ var keys = []key{
 			}
 			return nil
 		}},
-	{name: "keybind", doc: "<keys>=<action>, over the defaults, as cmd+shift+d=pane.split.down; <keys>=unbind frees keys; see kero actions", list: true,
+	{name: "keybind", doc: "<keys>=<action>, over the defaults, as cmd+shift+d=pane.split.down; <keys>=unbind frees keys; see lys actions", list: true,
 		get: func(s *Settings) []string {
 			var binds, frees []string
 			for _, a := range actions.All {
@@ -740,10 +740,10 @@ func format(s Settings, data string) string {
 }
 
 var header = []string{
-	"# Kero's configuration, as Ghostty's: one setting a line, `key = value`.",
-	"# It holds what differs from the defaults. Kero's Settings window edits",
+	"# Lys's configuration, as Ghostty's: one setting a line, `key = value`.",
+	"# It holds what differs from the defaults. Lys's Settings window edits",
 	"# it in place, keeping your comments; what you save here applies at once.",
-	"# `kero config show` lists every key, with its default.",
+	"# `lys config show` lists every key, with its default.",
 	"",
 }
 

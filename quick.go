@@ -68,7 +68,7 @@ func (a *App) applyGlobalShortcuts() {
 		return
 	}
 	if err := mygo.GlobalShortcut.Register(want, a.toggleQuick); err != nil {
-		log.Println("kero: quick terminal:", err)
+		log.Println("lys: quick terminal:", err)
 		a.toast(locales.ToastGlobalShortcutFailed(actions.Glyphs(want), err.Error()))
 		return
 	}

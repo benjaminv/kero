@@ -161,7 +161,7 @@ func parse(data []byte, strict bool) (*manifest, error) {
 			return nil, fmt.Errorf("unknown key %s", keys[0])
 		}
 		if m.MinEngine > engine {
-			return nil, fmt.Errorf("min_engine_version %d: this version of kero reads version %d", m.MinEngine, engine)
+			return nil, fmt.Errorf("min_engine_version %d: this version of lys reads version %d", m.MinEngine, engine)
 		}
 		if len(m.Rules) == 0 {
 			return nil, errors.New("no rules")

@@ -81,15 +81,15 @@ func settingsIndex() []searchEntry {
 		{"notifications", locales.SetDockBadge(), "dock-badge count badge waiting unread done finished unseen"},
 		{"notifications", locales.SetDockBounce(), "dock-bounce attention"},
 
-		{"agents", locales.SetRemoteControlRow(), "remote-control kero do focus browser automation"},
+		{"agents", locales.SetRemoteControlRow(), "remote-control lys do focus browser automation"},
 		{"agents", locales.SetCliRow(), "cli command line tool install path"},
 		{"agents", "Claude Code", "skill agents install"},
 		{"agents", "Codex, OpenCode, Pi", "skill agents install"},
 		{"agents", locales.SetProgramStatus(), "osc 7501 report progress"},
 
-		{"hosts", locales.SetHosts(), "host hosts remote server ssh tailscale tailnet wsl machine linux devbox -H kero hosts"},
+		{"hosts", locales.SetHosts(), "host hosts remote server ssh tailscale tailnet wsl machine linux devbox -H lys hosts"},
 		{"hosts", locales.SetHostAdd(), "add host address ssh wsl https"},
-		{"hosts", locales.SetHostRemoteControl(), "remote-control host kero do focus"},
+		{"hosts", locales.SetHostRemoteControl(), "remote-control host lys do focus"},
 		{"hosts", locales.SetListen(), "listen tailnet tailscale share this computer host port 7373 listen-allow"},
 
 		{"advanced", locales.SetConfigFile(), "configuration ghostty edit file dotfiles"},
@@ -123,7 +123,7 @@ func searchEntries(shortcuts map[string]string) []searchEntry {
 // action by when its title doesn't say it.
 var actionWords = map[string]string{
 	"settings.open":       "preferences options config configure",
-	"cli.install":         "kero command line shell path terminal",
+	"cli.install":         "lys command line shell path terminal",
 	"app.quitAll":         "exit quit kill stop end all sessions",
 	"session.new":         "create add tab terminal shell",
 	"session.newHome":     "create add tab terminal shell home directory ~",

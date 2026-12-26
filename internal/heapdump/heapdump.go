@@ -53,10 +53,10 @@ func dumpTo(dir string) {
 	runtime.GC()
 	base := filepath.Join(dir, fmt.Sprintf("heap-%d", os.Getpid()))
 	if err := writeProfile(base + ".pprof"); err != nil {
-		fmt.Fprintf(os.Stderr, "kero: heap profile: %v\n", err)
+		fmt.Fprintf(os.Stderr, "lys: heap profile: %v\n", err)
 	}
 	if err := writeStats(base + ".stats"); err != nil {
-		fmt.Fprintf(os.Stderr, "kero: heap stats: %v\n", err)
+		fmt.Fprintf(os.Stderr, "lys: heap stats: %v\n", err)
 	}
 }
 
@@ -70,7 +70,7 @@ func writeProfile(path string) error {
 	if err := pprof.WriteHeapProfile(f); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "kero: heap profile written to %s\n", path)
+	fmt.Fprintf(os.Stderr, "lys: heap profile written to %s\n", path)
 	return nil
 }
 

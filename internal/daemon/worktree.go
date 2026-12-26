@@ -21,7 +21,7 @@ import (
 
 // worktreeDir is the folder kero puts a repository's worktrees in, by
 // default: inside the repository, which its info/exclude ignores.
-const worktreeDir = ".kero/worktrees"
+const worktreeDir = ".lys/worktrees"
 
 // addWorktree makes a session's own worktree, of the repository holding
 // dir, on branch from base ("" the default branch, "HEAD" dir's).
@@ -44,7 +44,7 @@ func (d *Daemon) addWorktree(dir, branch, base string) (*proto.Worktree, error) 
 	}
 	main := r.Main()
 	if main == "" {
-		return nil, errors.New("kero makes worktrees of a repository with a main checkout, not a bare one's")
+		return nil, errors.New("lys makes worktrees of a repository with a main checkout, not a bare one's")
 	}
 	branch = strings.TrimSpace(branch)
 	if err := git.CheckBranch(ctx, main, branch); err != nil {
@@ -110,7 +110,7 @@ func (d *Daemon) removeWorktree(wt *proto.Worktree) {
 }
 
 // worktreePath is where a worktree for branch goes: in the repository's
-// .kero/worktrees, else in dir (the worktree-dir setting) under the
+// .lys/worktrees, else in dir (the worktree-dir setting) under the
 // repository's name; a branch's slashes become dashes.
 func worktreePath(main, branch, dir string) string {
 	name := strings.ReplaceAll(branch, "/", "-")

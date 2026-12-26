@@ -328,7 +328,7 @@ func (a *App) connectHost(h *host) {
 
 // appClientName says what the app is, for kero clients on a host.
 func appClientName() string {
-	s := "Kero"
+	s := "Lys"
 	if v := mygo.App.Version(); v != "" {
 		s += " " + v
 	}

@@ -205,7 +205,7 @@ func Run(opts Options) error {
 	if err := os.WriteFile(runMarker, nil, 0o600); err != nil {
 		lg.Printf("recording daemon run: %v", err)
 	}
-	lg.Printf("kerod %d started (Kero %s, pid %d, %s)", proto.Version, build.Version(), os.Getpid(), exe)
+	lg.Printf("kerod %d started (Lys %s, pid %d, %s)", proto.Version, build.Version(), os.Getpid(), exe)
 	d.linkCLI()
 	// The listeners first: Tailscale Serve's socket takes a umask of its
 	// own, which no program kerod starts may get.
@@ -557,10 +557,10 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 	set("COLORTERM=truecolor")
 	// kero's emulator is Ghostty's: programs that know Ghostty, as coding
 	// agents for their notifications and keyboard, take it for one.
-	// LC_TERMINAL names kero, as iTerm2 names itself there.
+	// LC_TERMINAL names lys, as iTerm2 names itself there.
 	set("TERM_PROGRAM=ghostty")
 	set("TERM_PROGRAM_VERSION=" + ghosttyVersion)
-	set("LC_TERMINAL=kero")
+	set("LC_TERMINAL=lys")
 	set(fmt.Sprintf("LC_TERMINAL_VERSION=%d", proto.Version))
 	// The shell the pane runs, not the one whoever started kerod had. On
 	// Windows, only a POSIX shell's: programs there take $SHELL for one.

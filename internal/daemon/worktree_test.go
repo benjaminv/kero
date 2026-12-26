@@ -207,7 +207,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 
 func TestWorktreePath(t *testing.T) {
 	main := filepath.FromSlash("/src/kero")
-	if got := worktreePath(main, "fix/login", ""); got != filepath.FromSlash("/src/kero/.kero/worktrees/fix-login") {
+	if got := worktreePath(main, "fix/login", ""); got != filepath.FromSlash("/src/kero/.lys/worktrees/fix-login") {
 		t.Error(got)
 	}
 	if got := worktreePath(main, "x", filepath.FromSlash("/wt")); got != filepath.FromSlash("/wt/kero/x") {

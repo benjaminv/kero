@@ -18,7 +18,7 @@ var iconFiles embed.FS
 func glyph(name string) *ui.SVG {
 	b, err := iconFiles.ReadFile("icons/" + name + ".svg")
 	if err != nil {
-		panic("kero: no icon " + name)
+		panic("lys: no icon " + name)
 	}
 	return ui.MustParseSVG(b)
 }

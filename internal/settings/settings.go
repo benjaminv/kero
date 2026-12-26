@@ -102,7 +102,7 @@ type Settings struct {
 	// WorktreeBase is what a session's own worktree branches from:
 	// "default", the repository's default branch, or "current", the
 	// branch of the session the user is in. WorktreeDir is where its
-	// worktrees go, "" for .kero/worktrees in the repository.
+	// worktrees go, "" for .lys/worktrees in the repository.
 	WorktreeBase string `json:"worktreeBase"`
 	WorktreeDir  string `json:"worktreeDir"`
 
@@ -370,7 +370,7 @@ func migrate() error {
 		if os.IsNotExist(err) {
 			return nil
 		}
-		return fmt.Errorf("the settings kero kept before its configuration could not be read: %w", err)
+		return fmt.Errorf("the settings lys kept before its configuration could not be read: %w", err)
 	}
 	// Then, the themes were "kero" for background's.
 	old := struct {
@@ -379,7 +379,7 @@ func migrate() error {
 	}{Settings: Default()}
 	old.LightTheme, old.DarkTheme = "kero", "kero"
 	if err := json.Unmarshal(b, &old); err != nil {
-		return fmt.Errorf("the settings kero kept before its configuration could not be read: %w", err)
+		return fmt.Errorf("the settings lys kept before its configuration could not be read: %w", err)
 	}
 	s := old.Settings
 	if bg := keroThemeName(old.Background); bg != "" {
@@ -390,7 +390,7 @@ func migrate() error {
 		// The legacy file is still the user's settings: use what it held
 		// for this process, and say why it could not be made current.
 		cache, cacheProblems = &s, nil
-		return fmt.Errorf("the settings kero kept before its configuration could not be migrated: %w", err)
+		return fmt.Errorf("the settings lys kept before its configuration could not be migrated: %w", err)
 	}
 	os.Rename(legacyPath(), legacyPath()+".migrated")
 	return nil

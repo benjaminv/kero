@@ -25,7 +25,7 @@ func (w *awakeHold) hold(on, _ bool) {
 		w.cmd = nil
 		return
 	}
-	cmd := exec.Command("systemd-inhibit", "--what=idle:sleep", "--who=Kero", "--why=Keep computer awake", "--mode=block", "sleep", "infinity")
+	cmd := exec.Command("systemd-inhibit", "--what=idle:sleep", "--who=Lys", "--why=Keep computer awake", "--mode=block", "sleep", "infinity")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if cmd.Start() == nil {
 		w.cmd = cmd

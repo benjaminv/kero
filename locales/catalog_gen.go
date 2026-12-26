@@ -804,11 +804,11 @@ func (msgs Messages) ToastPasteImageFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastPasteImageFailed", map[string]any{"error": error})
 }
 
-// ToastPasteImageDenied says "Couldn’t paste the image: Kero can’t write to {dir}. Make it writable, or drop the image file on the pane."
+// ToastPasteImageDenied says "Couldn’t paste the image: Lys can’t write to {dir}. Make it writable, or drop the image file on the pane."
 // in the language the app shows.
 func ToastPasteImageDenied(dir string) string { return In(i18n.Locale()).ToastPasteImageDenied(dir) }
 
-// ToastPasteImageDenied says "Couldn’t paste the image: Kero can’t write to {dir}. Make it writable, or drop the image file on the pane."
+// ToastPasteImageDenied says "Couldn’t paste the image: Lys can’t write to {dir}. Make it writable, or drop the image file on the pane."
 // in the language of msgs.
 func (msgs Messages) ToastPasteImageDenied(dir string) string {
 	return Catalog.Format(msgs.locale, "toastPasteImageDenied", map[string]any{"dir": dir})
@@ -898,21 +898,21 @@ func (msgs Messages) CliInstallFailed() string {
 	return Catalog.Format(msgs.locale, "cliInstallFailed", nil)
 }
 
-// CliInstalledIn says "Installed the kero command in {dir}"
+// CliInstalledIn says "Installed the lys command in {dir}"
 // in the language the app shows.
 func CliInstalledIn(dir string) string { return In(i18n.Locale()).CliInstalledIn(dir) }
 
-// CliInstalledIn says "Installed the kero command in {dir}"
+// CliInstalledIn says "Installed the lys command in {dir}"
 // in the language of msgs.
 func (msgs Messages) CliInstalledIn(dir string) string {
 	return Catalog.Format(msgs.locale, "cliInstalledIn", map[string]any{"dir": dir})
 }
 
-// CliAddedToPath says "Added the kero command to your PATH: new terminals have it"
+// CliAddedToPath says "Added the lys command to your PATH: new terminals have it"
 // in the language the app shows.
 func CliAddedToPath() string { return In(i18n.Locale()).CliAddedToPath() }
 
-// CliAddedToPath says "Added the kero command to your PATH: new terminals have it"
+// CliAddedToPath says "Added the lys command to your PATH: new terminals have it"
 // in the language of msgs.
 func (msgs Messages) CliAddedToPath() string {
 	return Catalog.Format(msgs.locale, "cliAddedToPath", nil)
@@ -1110,11 +1110,11 @@ func (msgs Messages) ConfirmQuitAllTitle() string {
 	return Catalog.Format(msgs.locale, "confirmQuitAllTitle", nil)
 }
 
-// ConfirmQuitAllDetail says "{count, plural, one {Kero keeps sessions running when it quits. This ends the # session, with what runs in it.} other…"
+// ConfirmQuitAllDetail says "{count, plural, one {Lys keeps sessions running when it quits. This ends the # session, with what runs in it.} other …"
 // in the language the app shows.
 func ConfirmQuitAllDetail(count int) string { return In(i18n.Locale()).ConfirmQuitAllDetail(count) }
 
-// ConfirmQuitAllDetail says "{count, plural, one {Kero keeps sessions running when it quits. This ends the # session, with what runs in it.} other…"
+// ConfirmQuitAllDetail says "{count, plural, one {Lys keeps sessions running when it quits. This ends the # session, with what runs in it.} other …"
 // in the language of msgs.
 func (msgs Messages) ConfirmQuitAllDetail(count int) string {
 	return Catalog.Format(msgs.locale, "confirmQuitAllDetail", map[string]any{"count": count})
@@ -1140,13 +1140,13 @@ func (msgs Messages) ConfirmEndFailedTitle() string {
 	return Catalog.Format(msgs.locale, "confirmEndFailedTitle", nil)
 }
 
-// ConfirmEndFailedDetail says "Kero could not end this machine’s sessions, so they keep running: {error}"
+// ConfirmEndFailedDetail says "Lys could not end this machine’s sessions, so they keep running: {error}"
 // in the language the app shows.
 func ConfirmEndFailedDetail(error string) string {
 	return In(i18n.Locale()).ConfirmEndFailedDetail(error)
 }
 
-// ConfirmEndFailedDetail says "Kero could not end this machine’s sessions, so they keep running: {error}"
+// ConfirmEndFailedDetail says "Lys could not end this machine’s sessions, so they keep running: {error}"
 // in the language of msgs.
 func (msgs Messages) ConfirmEndFailedDetail(error string) string {
 	return Catalog.Format(msgs.locale, "confirmEndFailedDetail", map[string]any{"error": error})
@@ -1182,13 +1182,13 @@ func (msgs Messages) RestartRunning(count int) string {
 	return Catalog.Format(msgs.locale, "restartRunning", map[string]any{"count": count})
 }
 
-// RestartStaleDetail says "The service that runs your sessions is still Kero {was}, and this is Kero {version}. {running}: restarting ends them,…"
+// RestartStaleDetail says "The service that runs your sessions is still Lys {was}, and this is Lys {version}. {running}: restarting ends them, a…"
 // in the language the app shows.
 func RestartStaleDetail(was string, version string, running string) string {
 	return In(i18n.Locale()).RestartStaleDetail(was, version, running)
 }
 
-// RestartStaleDetail says "The service that runs your sessions is still Kero {was}, and this is Kero {version}. {running}: restarting ends them,…"
+// RestartStaleDetail says "The service that runs your sessions is still Lys {was}, and this is Lys {version}. {running}: restarting ends them, a…"
 // in the language of msgs.
 func (msgs Messages) RestartStaleDetail(was string, version string, running string) string {
 	return Catalog.Format(msgs.locale, "restartStaleDetail", map[string]any{"was": was, "version": version, "running": running})
@@ -1474,11 +1474,11 @@ func (msgs Messages) FooterGoToIt() string {
 	return Catalog.Format(msgs.locale, "footerGoToIt", nil)
 }
 
-// FooterServiceTip says "Sessions run in kerod, in the background: they keep running when you quit kero."
+// FooterServiceTip says "Sessions run in the Lys server, in the background: they keep running when you quit Lys."
 // in the language the app shows.
 func FooterServiceTip() string { return In(i18n.Locale()).FooterServiceTip() }
 
-// FooterServiceTip says "Sessions run in kerod, in the background: they keep running when you quit kero."
+// FooterServiceTip says "Sessions run in the Lys server, in the background: they keep running when you quit Lys."
 // in the language of msgs.
 func (msgs Messages) FooterServiceTip() string {
 	return Catalog.Format(msgs.locale, "footerServiceTip", nil)
@@ -1564,21 +1564,21 @@ func (msgs Messages) StatusDone() string {
 	return Catalog.Format(msgs.locale, "statusDone", nil)
 }
 
-// UpdateRestartTip says "Kero was updated: restart the background service to run the new version"
+// UpdateRestartTip says "Lys was updated: restart the background service to run the new version"
 // in the language the app shows.
 func UpdateRestartTip() string { return In(i18n.Locale()).UpdateRestartTip() }
 
-// UpdateRestartTip says "Kero was updated: restart the background service to run the new version"
+// UpdateRestartTip says "Lys was updated: restart the background service to run the new version"
 // in the language of msgs.
 func (msgs Messages) UpdateRestartTip() string {
 	return Catalog.Format(msgs.locale, "updateRestartTip", nil)
 }
 
-// UpdatedTitle says "Kero was updated"
+// UpdatedTitle says "Lys was updated"
 // in the language the app shows.
 func UpdatedTitle() string { return In(i18n.Locale()).UpdatedTitle() }
 
-// UpdatedTitle says "Kero was updated"
+// UpdatedTitle says "Lys was updated"
 // in the language of msgs.
 func (msgs Messages) UpdatedTitle() string {
 	return Catalog.Format(msgs.locale, "updatedTitle", nil)
@@ -1594,11 +1594,11 @@ func (msgs Messages) UpdatedDetail() string {
 	return Catalog.Format(msgs.locale, "updatedDetail", nil)
 }
 
-// ConnCantReach says "Can’t reach kerod"
+// ConnCantReach says "Can’t reach the Lys server"
 // in the language the app shows.
 func ConnCantReach() string { return In(i18n.Locale()).ConnCantReach() }
 
-// ConnCantReach says "Can’t reach kerod"
+// ConnCantReach says "Can’t reach the Lys server"
 // in the language of msgs.
 func (msgs Messages) ConnCantReach() string {
 	return Catalog.Format(msgs.locale, "connCantReach", nil)
@@ -1614,11 +1614,11 @@ func (msgs Messages) EmptyTitle() string {
 	return Catalog.Format(msgs.locale, "emptyTitle", nil)
 }
 
-// EmptyDetail says "Sessions keep running in the background — quit Kero and come back to everything just as you left it."
+// EmptyDetail says "Sessions keep running in the background — quit Lys and come back to everything just as you left it."
 // in the language the app shows.
 func EmptyDetail() string { return In(i18n.Locale()).EmptyDetail() }
 
-// EmptyDetail says "Sessions keep running in the background — quit Kero and come back to everything just as you left it."
+// EmptyDetail says "Sessions keep running in the background — quit Lys and come back to everything just as you left it."
 // in the language of msgs.
 func (msgs Messages) EmptyDetail() string {
 	return Catalog.Format(msgs.locale, "emptyDetail", nil)
@@ -1746,11 +1746,11 @@ func (msgs Messages) PaletteConversationsPlaceholder() string {
 	return Catalog.Format(msgs.locale, "paletteConversationsPlaceholder", nil)
 }
 
-// PaletteNoConversations says "No conversations yet. Coding agents’ conversations show here once Kero’s skill is set up for them."
+// PaletteNoConversations says "No conversations yet. Coding agents’ conversations show here once Lys’s skill is set up for them."
 // in the language the app shows.
 func PaletteNoConversations() string { return In(i18n.Locale()).PaletteNoConversations() }
 
-// PaletteNoConversations says "No conversations yet. Coding agents’ conversations show here once Kero’s skill is set up for them."
+// PaletteNoConversations says "No conversations yet. Coding agents’ conversations show here once Lys’s skill is set up for them."
 // in the language of msgs.
 func (msgs Messages) PaletteNoConversations() string {
 	return Catalog.Format(msgs.locale, "paletteNoConversations", nil)
@@ -2078,11 +2078,11 @@ func (msgs Messages) SvcRunning(pid string, duration string, sessions int, panes
 	return Catalog.Format(msgs.locale, "svcRunning", map[string]any{"pid": pid, "duration": duration, "sessions": sessions, "panes": panes})
 }
 
-// SvcStale says " · still an earlier Kero: restart it to update"
+// SvcStale says " · still an earlier Lys: restart it to update"
 // in the language the app shows.
 func SvcStale() string { return In(i18n.Locale()).SvcStale() }
 
-// SvcStale says " · still an earlier Kero: restart it to update"
+// SvcStale says " · still an earlier Lys: restart it to update"
 // in the language of msgs.
 func (msgs Messages) SvcStale() string {
 	return Catalog.Format(msgs.locale, "svcStale", nil)
@@ -2100,11 +2100,11 @@ func (msgs Messages) SvcRunningUnreadable(pid string, duration string) string {
 	return Catalog.Format(msgs.locale, "svcRunningUnreadable", map[string]any{"pid": pid, "duration": duration})
 }
 
-// SvcAnotherVersion says "Running · another version of Kero: restart it"
+// SvcAnotherVersion says "Running · another version of Lys: restart it"
 // in the language the app shows.
 func SvcAnotherVersion() string { return In(i18n.Locale()).SvcAnotherVersion() }
 
-// SvcAnotherVersion says "Running · another version of Kero: restart it"
+// SvcAnotherVersion says "Running · another version of Lys: restart it"
 // in the language of msgs.
 func (msgs Messages) SvcAnotherVersion() string {
 	return Catalog.Format(msgs.locale, "svcAnotherVersion", nil)
@@ -2200,11 +2200,11 @@ func (msgs Messages) SetSessions() string {
 	return Catalog.Format(msgs.locale, "setSessions", nil)
 }
 
-// SetSessionsDetail says "Sessions keep running in the background when Kero quits; {action} ends them."
+// SetSessionsDetail says "Sessions keep running in the background when Lys quits; {action} ends them."
 // in the language the app shows.
 func SetSessionsDetail(action string) string { return In(i18n.Locale()).SetSessionsDetail(action) }
 
-// SetSessionsDetail says "Sessions keep running in the background when Kero quits; {action} ends them."
+// SetSessionsDetail says "Sessions keep running in the background when Lys quits; {action} ends them."
 // in the language of msgs.
 func (msgs Messages) SetSessionsDetail(action string) string {
 	return Catalog.Format(msgs.locale, "setSessionsDetail", map[string]any{"action": action})
@@ -2430,21 +2430,21 @@ func (msgs Messages) SetAskBeforeClosingDetail() string {
 	return Catalog.Format(msgs.locale, "setAskBeforeClosingDetail", nil)
 }
 
-// SetQuitEndsSessions says "End sessions when Kero quits"
+// SetQuitEndsSessions says "End sessions when Lys quits"
 // in the language the app shows.
 func SetQuitEndsSessions() string { return In(i18n.Locale()).SetQuitEndsSessions() }
 
-// SetQuitEndsSessions says "End sessions when Kero quits"
+// SetQuitEndsSessions says "End sessions when Lys quits"
 // in the language of msgs.
 func (msgs Messages) SetQuitEndsSessions() string {
 	return Catalog.Format(msgs.locale, "setQuitEndsSessions", nil)
 }
 
-// SetQuitEndsSessionsDetail says "Quitting also ends this machine's sessions and stops kerod. It asks first while a program still runs."
+// SetQuitEndsSessionsDetail says "Quitting also ends this machine's sessions and stops the Lys server. It asks first while a program still runs."
 // in the language the app shows.
 func SetQuitEndsSessionsDetail() string { return In(i18n.Locale()).SetQuitEndsSessionsDetail() }
 
-// SetQuitEndsSessionsDetail says "Quitting also ends this machine's sessions and stops kerod. It asks first while a program still runs."
+// SetQuitEndsSessionsDetail says "Quitting also ends this machine's sessions and stops the Lys server. It asks first while a program still runs."
 // in the language of msgs.
 func (msgs Messages) SetQuitEndsSessionsDetail() string {
 	return Catalog.Format(msgs.locale, "setQuitEndsSessionsDetail", nil)
@@ -2480,11 +2480,11 @@ func (msgs Messages) SetResumeAgents() string {
 	return Catalog.Format(msgs.locale, "setResumeAgents", nil)
 }
 
-// SetResumeAgentsDetail says "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Kero’s skill is set up for them i…"
+// SetResumeAgentsDetail says "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Lys’s skill is set up for them in…"
 // in the language the app shows.
 func SetResumeAgentsDetail() string { return In(i18n.Locale()).SetResumeAgentsDetail() }
 
-// SetResumeAgentsDetail says "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Kero’s skill is set up for them i…"
+// SetResumeAgentsDetail says "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Lys’s skill is set up for them in…"
 // in the language of msgs.
 func (msgs Messages) SetResumeAgentsDetail() string {
 	return Catalog.Format(msgs.locale, "setResumeAgentsDetail", nil)
@@ -2500,11 +2500,11 @@ func (msgs Messages) SetStartup() string {
 	return Catalog.Format(msgs.locale, "setStartup", nil)
 }
 
-// SetOpenAtLogin says "Open Kero at login"
+// SetOpenAtLogin says "Open Lys at login"
 // in the language the app shows.
 func SetOpenAtLogin() string { return In(i18n.Locale()).SetOpenAtLogin() }
 
-// SetOpenAtLogin says "Open Kero at login"
+// SetOpenAtLogin says "Open Lys at login"
 // in the language of msgs.
 func (msgs Messages) SetOpenAtLogin() string {
 	return Catalog.Format(msgs.locale, "setOpenAtLogin", nil)
@@ -2560,11 +2560,11 @@ func (msgs Messages) SetAppIconMenuBar() string {
 	return Catalog.Format(msgs.locale, "setAppIconMenuBar", nil)
 }
 
-// SetAppIconDetail says "Closing the window keeps Kero running in the menu bar."
+// SetAppIconDetail says "Closing the window keeps Lys running in the menu bar."
 // in the language the app shows.
 func SetAppIconDetail() string { return In(i18n.Locale()).SetAppIconDetail() }
 
-// SetAppIconDetail says "Closing the window keeps Kero running in the menu bar."
+// SetAppIconDetail says "Closing the window keeps Lys running in the menu bar."
 // in the language of msgs.
 func (msgs Messages) SetAppIconDetail() string {
 	return Catalog.Format(msgs.locale, "setAppIconDetail", nil)
@@ -2610,11 +2610,11 @@ func (msgs Messages) AwakeAgents() string {
 	return Catalog.Format(msgs.locale, "awakeAgents", nil)
 }
 
-// AwakeDetail says "Kero keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac…"
+// AwakeDetail says "Lys keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac…"
 // in the language the app shows.
 func AwakeDetail() string { return In(i18n.Locale()).AwakeDetail() }
 
-// AwakeDetail says "Kero keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac…"
+// AwakeDetail says "Lys keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac…"
 // in the language of msgs.
 func (msgs Messages) AwakeDetail() string {
 	return Catalog.Format(msgs.locale, "awakeDetail", nil)
@@ -2630,11 +2630,11 @@ func (msgs Messages) AwakeDisplay() string {
 	return Catalog.Format(msgs.locale, "awakeDisplay", nil)
 }
 
-// AwakeDisplayDetail says "While Kero keeps this computer awake, the display stays on too, for agents that look at the screen."
+// AwakeDisplayDetail says "While Lys keeps this computer awake, the display stays on too, for agents that look at the screen."
 // in the language the app shows.
 func AwakeDisplayDetail() string { return In(i18n.Locale()).AwakeDisplayDetail() }
 
-// AwakeDisplayDetail says "While Kero keeps this computer awake, the display stays on too, for agents that look at the screen."
+// AwakeDisplayDetail says "While Lys keeps this computer awake, the display stays on too, for agents that look at the screen."
 // in the language of msgs.
 func (msgs Messages) AwakeDisplayDetail() string {
 	return Catalog.Format(msgs.locale, "awakeDisplayDetail", nil)
@@ -2722,11 +2722,11 @@ func (msgs Messages) SetAutoCheck() string {
 	return Catalog.Format(msgs.locale, "setAutoCheck", nil)
 }
 
-// SetAutoCheckDetail says "Once a day, while Kero is open."
+// SetAutoCheckDetail says "Once a day, while Lys is open."
 // in the language the app shows.
 func SetAutoCheckDetail() string { return In(i18n.Locale()).SetAutoCheckDetail() }
 
-// SetAutoCheckDetail says "Once a day, while Kero is open."
+// SetAutoCheckDetail says "Once a day, while Lys is open."
 // in the language of msgs.
 func (msgs Messages) SetAutoCheckDetail() string {
 	return Catalog.Format(msgs.locale, "setAutoCheckDetail", nil)
@@ -2742,11 +2742,11 @@ func (msgs Messages) SetAutoInstall() string {
 	return Catalog.Format(msgs.locale, "setAutoInstall", nil)
 }
 
-// SetAutoInstallDetail says "They take effect the next time Kero opens."
+// SetAutoInstallDetail says "They take effect the next time Lys opens."
 // in the language the app shows.
 func SetAutoInstallDetail() string { return In(i18n.Locale()).SetAutoInstallDetail() }
 
-// SetAutoInstallDetail says "They take effect the next time Kero opens."
+// SetAutoInstallDetail says "They take effect the next time Lys opens."
 // in the language of msgs.
 func (msgs Messages) SetAutoInstallDetail() string {
 	return Catalog.Format(msgs.locale, "setAutoInstallDetail", nil)
@@ -2982,11 +2982,11 @@ func (msgs Messages) SetFont() string {
 	return Catalog.Format(msgs.locale, "setFont", nil)
 }
 
-// SetFontDetail says "JetBrains Mono with Nerd Fonts’ icons comes with Kero. Any installed monospaced font works; names separated by comm…"
+// SetFontDetail says "JetBrains Mono with Nerd Fonts’ icons comes with Lys. Any installed monospaced font works; names separated by comma…"
 // in the language the app shows.
 func SetFontDetail() string { return In(i18n.Locale()).SetFontDetail() }
 
-// SetFontDetail says "JetBrains Mono with Nerd Fonts’ icons comes with Kero. Any installed monospaced font works; names separated by comm…"
+// SetFontDetail says "JetBrains Mono with Nerd Fonts’ icons comes with Lys. Any installed monospaced font works; names separated by comma…"
 // in the language of msgs.
 func (msgs Messages) SetFontDetail() string {
 	return Catalog.Format(msgs.locale, "setFontDetail", nil)
@@ -3564,11 +3564,11 @@ func (msgs Messages) SetEnvironment() string {
 	return Catalog.Format(msgs.locale, "setEnvironment", nil)
 }
 
-// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, LYS_SESSION…)."
+// SetEnvironmentDetail says "Added to every pane’s, over what Lys sets (TERM, LYS_SESSION…)."
 // in the language the app shows.
 func SetEnvironmentDetail() string { return In(i18n.Locale()).SetEnvironmentDetail() }
 
-// SetEnvironmentDetail says "Added to every pane’s, over what kero sets (TERM, LYS_SESSION…)."
+// SetEnvironmentDetail says "Added to every pane’s, over what Lys sets (TERM, LYS_SESSION…)."
 // in the language of msgs.
 func (msgs Messages) SetEnvironmentDetail() string {
 	return Catalog.Format(msgs.locale, "setEnvironmentDetail", nil)
@@ -3794,11 +3794,11 @@ func (msgs Messages) SetRemoteControlRow() string {
 	return Catalog.Format(msgs.locale, "setRemoteControlRow", nil)
 }
 
-// SetRemoteControlDetail says "kero do and kero focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. …"
+// SetRemoteControlDetail says "lys do and lys focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. ly…"
 // in the language the app shows.
 func SetRemoteControlDetail() string { return In(i18n.Locale()).SetRemoteControlDetail() }
 
-// SetRemoteControlDetail says "kero do and kero focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. …"
+// SetRemoteControlDetail says "lys do and lys focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. ly…"
 // in the language of msgs.
 func (msgs Messages) SetRemoteControlDetail() string {
 	return Catalog.Format(msgs.locale, "setRemoteControlDetail", nil)
@@ -3814,31 +3814,31 @@ func (msgs Messages) SetCli() string {
 	return Catalog.Format(msgs.locale, "setCli", nil)
 }
 
-// SetCliDetail says "Inside Kero, every pane has the kero command on its PATH already."
+// SetCliDetail says "Inside Lys, every pane has the lys command on its PATH already."
 // in the language the app shows.
 func SetCliDetail() string { return In(i18n.Locale()).SetCliDetail() }
 
-// SetCliDetail says "Inside Kero, every pane has the kero command on its PATH already."
+// SetCliDetail says "Inside Lys, every pane has the lys command on its PATH already."
 // in the language of msgs.
 func (msgs Messages) SetCliDetail() string {
 	return Catalog.Format(msgs.locale, "setCliDetail", nil)
 }
 
-// SetCliNotInstalled says "Not installed: other terminals don’t know the kero command."
+// SetCliNotInstalled says "Not installed: other terminals don’t know the lys command."
 // in the language the app shows.
 func SetCliNotInstalled() string { return In(i18n.Locale()).SetCliNotInstalled() }
 
-// SetCliNotInstalled says "Not installed: other terminals don’t know the kero command."
+// SetCliNotInstalled says "Not installed: other terminals don’t know the lys command."
 // in the language of msgs.
 func (msgs Messages) SetCliNotInstalled() string {
 	return Catalog.Format(msgs.locale, "setCliNotInstalled", nil)
 }
 
-// SetCliRow says "kero in your terminal"
+// SetCliRow says "lys in your terminal"
 // in the language the app shows.
 func SetCliRow() string { return In(i18n.Locale()).SetCliRow() }
 
-// SetCliRow says "kero in your terminal"
+// SetCliRow says "lys in your terminal"
 // in the language of msgs.
 func (msgs Messages) SetCliRow() string {
 	return Catalog.Format(msgs.locale, "setCliRow", nil)
@@ -3874,11 +3874,11 @@ func (msgs Messages) SetSkillInstalled() string {
 	return Catalog.Format(msgs.locale, "setSkillInstalled", nil)
 }
 
-// SetSkillOutdated says "Installed, from an older Kero"
+// SetSkillOutdated says "Installed, from an older Lys"
 // in the language the app shows.
 func SetSkillOutdated() string { return In(i18n.Locale()).SetSkillOutdated() }
 
-// SetSkillOutdated says "Installed, from an older Kero"
+// SetSkillOutdated says "Installed, from an older Lys"
 // in the language of msgs.
 func (msgs Messages) SetSkillOutdated() string {
 	return Catalog.Format(msgs.locale, "setSkillOutdated", nil)
@@ -3964,11 +3964,11 @@ func (msgs Messages) SetBackgroundService() string {
 	return Catalog.Format(msgs.locale, "setBackgroundService", nil)
 }
 
-// SetBackgroundServiceDetail says "kerod runs your sessions: quitting kero leaves it running."
+// SetBackgroundServiceDetail says "The Lys server runs your sessions: quitting Lys leaves it running."
 // in the language the app shows.
 func SetBackgroundServiceDetail() string { return In(i18n.Locale()).SetBackgroundServiceDetail() }
 
-// SetBackgroundServiceDetail says "kerod runs your sessions: quitting kero leaves it running."
+// SetBackgroundServiceDetail says "The Lys server runs your sessions: quitting Lys leaves it running."
 // in the language of msgs.
 func (msgs Messages) SetBackgroundServiceDetail() string {
 	return Catalog.Format(msgs.locale, "setBackgroundServiceDetail", nil)
@@ -4024,11 +4024,11 @@ func (msgs Messages) SetReset() string {
 	return Catalog.Format(msgs.locale, "setReset", nil)
 }
 
-// SetResetDetail says "Back to how Kero comes, shortcuts included."
+// SetResetDetail says "Back to how Lys comes, shortcuts included."
 // in the language the app shows.
 func SetResetDetail() string { return In(i18n.Locale()).SetResetDetail() }
 
-// SetResetDetail says "Back to how Kero comes, shortcuts included."
+// SetResetDetail says "Back to how Lys comes, shortcuts included."
 // in the language of msgs.
 func (msgs Messages) SetResetDetail() string {
 	return Catalog.Format(msgs.locale, "setResetDetail", nil)
@@ -5258,11 +5258,11 @@ func (msgs Messages) SetBlockAds() string {
 	return Catalog.Format(msgs.locale, "setBlockAds", nil)
 }
 
-// SetBlockAdsDetail says "Blocks ads and trackers with filter lists, which Kero downloads and keeps up to date."
+// SetBlockAdsDetail says "Blocks ads and trackers with filter lists, which Lys downloads and keeps up to date."
 // in the language the app shows.
 func SetBlockAdsDetail() string { return In(i18n.Locale()).SetBlockAdsDetail() }
 
-// SetBlockAdsDetail says "Blocks ads and trackers with filter lists, which Kero downloads and keeps up to date."
+// SetBlockAdsDetail says "Blocks ads and trackers with filter lists, which Lys downloads and keeps up to date."
 // in the language of msgs.
 func (msgs Messages) SetBlockAdsDetail() string {
 	return Catalog.Format(msgs.locale, "setBlockAdsDetail", nil)
@@ -5578,11 +5578,11 @@ func (msgs Messages) HostCantConnect(host string) string {
 	return Catalog.Format(msgs.locale, "hostCantConnect", map[string]any{"host": host})
 }
 
-// HostNotInstalled says "Kero isn't installed on {host}"
+// HostNotInstalled says "Lys isn't installed on {host}"
 // in the language the app shows.
 func HostNotInstalled(host string) string { return In(i18n.Locale()).HostNotInstalled(host) }
 
-// HostNotInstalled says "Kero isn't installed on {host}"
+// HostNotInstalled says "Lys isn't installed on {host}"
 // in the language of msgs.
 func (msgs Messages) HostNotInstalled(host string) string {
 	return Catalog.Format(msgs.locale, "hostNotInstalled", map[string]any{"host": host})
@@ -5598,35 +5598,35 @@ func (msgs Messages) HostRefused(host string) string {
 	return Catalog.Format(msgs.locale, "hostRefused", map[string]any{"host": host})
 }
 
-// HostAuthHint says "Kero signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} o…"
+// HostAuthHint says "Lys signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} on…"
 // in the language the app shows.
 func HostAuthHint(address string) string { return In(i18n.Locale()).HostAuthHint(address) }
 
-// HostAuthHint says "Kero signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} o…"
+// HostAuthHint says "Lys signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} on…"
 // in the language of msgs.
 func (msgs Messages) HostAuthHint(address string) string {
 	return Catalog.Format(msgs.locale, "hostAuthHint", map[string]any{"address": address})
 }
 
-// HostAbout says "Kero {version} on {platform} · {hostname}, as {user}"
+// HostAbout says "Lys {version} on {platform} · {hostname}, as {user}"
 // in the language the app shows.
 func HostAbout(version string, platform string, hostname string, user string) string {
 	return In(i18n.Locale()).HostAbout(version, platform, hostname, user)
 }
 
-// HostAbout says "Kero {version} on {platform} · {hostname}, as {user}"
+// HostAbout says "Lys {version} on {platform} · {hostname}, as {user}"
 // in the language of msgs.
 func (msgs Messages) HostAbout(version string, platform string, hostname string, user string) string {
 	return Catalog.Format(msgs.locale, "hostAbout", map[string]any{"version": version, "platform": platform, "hostname": hostname, "user": user})
 }
 
-// HostConnected says "Connected: Kero {version} on {platform} · {hostname}, as {user}"
+// HostConnected says "Connected: Lys {version} on {platform} · {hostname}, as {user}"
 // in the language the app shows.
 func HostConnected(version string, platform string, hostname string, user string) string {
 	return In(i18n.Locale()).HostConnected(version, platform, hostname, user)
 }
 
-// HostConnected says "Connected: Kero {version} on {platform} · {hostname}, as {user}"
+// HostConnected says "Connected: Lys {version} on {platform} · {hostname}, as {user}"
 // in the language of msgs.
 func (msgs Messages) HostConnected(version string, platform string, hostname string, user string) string {
 	return Catalog.Format(msgs.locale, "hostConnected", map[string]any{"version": version, "platform": platform, "hostname": hostname, "user": user})
@@ -5702,151 +5702,151 @@ func (msgs Messages) HostRemoveDetail(host string) string {
 	return Catalog.Format(msgs.locale, "hostRemoveDetail", map[string]any{"host": host})
 }
 
-// HostInstall says "Install Kero…"
+// HostInstall says "Install Lys…"
 // in the language the app shows.
 func HostInstall() string { return In(i18n.Locale()).HostInstall() }
 
-// HostInstall says "Install Kero…"
+// HostInstall says "Install Lys…"
 // in the language of msgs.
 func (msgs Messages) HostInstall() string {
 	return Catalog.Format(msgs.locale, "hostInstall", nil)
 }
 
-// HostInstalling says "Installing Kero on {host}…"
+// HostInstalling says "Installing Lys on {host}…"
 // in the language the app shows.
 func HostInstalling(host string) string { return In(i18n.Locale()).HostInstalling(host) }
 
-// HostInstalling says "Installing Kero on {host}…"
+// HostInstalling says "Installing Lys on {host}…"
 // in the language of msgs.
 func (msgs Messages) HostInstalling(host string) string {
 	return Catalog.Format(msgs.locale, "hostInstalling", map[string]any{"host": host})
 }
 
-// HostInstalled says "Installed Kero on {host}"
+// HostInstalled says "Installed Lys on {host}"
 // in the language the app shows.
 func HostInstalled(host string) string { return In(i18n.Locale()).HostInstalled(host) }
 
-// HostInstalled says "Installed Kero on {host}"
+// HostInstalled says "Installed Lys on {host}"
 // in the language of msgs.
 func (msgs Messages) HostInstalled(host string) string {
 	return Catalog.Format(msgs.locale, "hostInstalled", map[string]any{"host": host})
 }
 
-// HostInstallFailed says "Couldn't install Kero on {host}: {error}"
+// HostInstallFailed says "Couldn't install Lys on {host}: {error}"
 // in the language the app shows.
 func HostInstallFailed(host string, error string) string {
 	return In(i18n.Locale()).HostInstallFailed(host, error)
 }
 
-// HostInstallFailed says "Couldn't install Kero on {host}: {error}"
+// HostInstallFailed says "Couldn't install Lys on {host}: {error}"
 // in the language of msgs.
 func (msgs Messages) HostInstallFailed(host string, error string) string {
 	return Catalog.Format(msgs.locale, "hostInstallFailed", map[string]any{"host": host, "error": error})
 }
 
-// HostUpdateAction says "Update Kero on {host}…"
+// HostUpdateAction says "Update Lys on {host}…"
 // in the language the app shows.
 func HostUpdateAction(host string) string { return In(i18n.Locale()).HostUpdateAction(host) }
 
-// HostUpdateAction says "Update Kero on {host}…"
+// HostUpdateAction says "Update Lys on {host}…"
 // in the language of msgs.
 func (msgs Messages) HostUpdateAction(host string) string {
 	return Catalog.Format(msgs.locale, "hostUpdateAction", map[string]any{"host": host})
 }
 
-// HostUpdateTitle says "Update Kero on {host} to {version}?"
+// HostUpdateTitle says "Update Lys on {host} to {version}?"
 // in the language the app shows.
 func HostUpdateTitle(host string, version string) string {
 	return In(i18n.Locale()).HostUpdateTitle(host, version)
 }
 
-// HostUpdateTitle says "Update Kero on {host} to {version}?"
+// HostUpdateTitle says "Update Lys on {host} to {version}?"
 // in the language of msgs.
 func (msgs Messages) HostUpdateTitle(host string, version string) string {
 	return Catalog.Format(msgs.locale, "hostUpdateTitle", map[string]any{"host": host, "version": version})
 }
 
-// HostUpdateDetail says "Kero then restarts its service on {host}. Sessions there start again where they were, with their history, and the pro…"
+// HostUpdateDetail says "Lys then restarts its service on {host}. Sessions there start again where they were, with their history, and the prog…"
 // in the language the app shows.
 func HostUpdateDetail(host string) string { return In(i18n.Locale()).HostUpdateDetail(host) }
 
-// HostUpdateDetail says "Kero then restarts its service on {host}. Sessions there start again where they were, with their history, and the pro…"
+// HostUpdateDetail says "Lys then restarts its service on {host}. Sessions there start again where they were, with their history, and the prog…"
 // in the language of msgs.
 func (msgs Messages) HostUpdateDetail(host string) string {
 	return Catalog.Format(msgs.locale, "hostUpdateDetail", map[string]any{"host": host})
 }
 
-// HostUpdateAppDetail says "The Kero app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were,…"
+// HostUpdateAppDetail says "The Lys app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were, …"
 // in the language the app shows.
 func HostUpdateAppDetail(host string) string { return In(i18n.Locale()).HostUpdateAppDetail(host) }
 
-// HostUpdateAppDetail says "The Kero app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were,…"
+// HostUpdateAppDetail says "The Lys app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were, …"
 // in the language of msgs.
 func (msgs Messages) HostUpdateAppDetail(host string) string {
 	return Catalog.Format(msgs.locale, "hostUpdateAppDetail", map[string]any{"host": host})
 }
 
-// HostUpdating says "Updating Kero on {host}…"
+// HostUpdating says "Updating Lys on {host}…"
 // in the language the app shows.
 func HostUpdating(host string) string { return In(i18n.Locale()).HostUpdating(host) }
 
-// HostUpdating says "Updating Kero on {host}…"
+// HostUpdating says "Updating Lys on {host}…"
 // in the language of msgs.
 func (msgs Messages) HostUpdating(host string) string {
 	return Catalog.Format(msgs.locale, "hostUpdating", map[string]any{"host": host})
 }
 
-// HostUpdated says "{host} runs Kero {version}"
+// HostUpdated says "{host} runs Lys {version}"
 // in the language the app shows.
 func HostUpdated(host string, version string) string {
 	return In(i18n.Locale()).HostUpdated(host, version)
 }
 
-// HostUpdated says "{host} runs Kero {version}"
+// HostUpdated says "{host} runs Lys {version}"
 // in the language of msgs.
 func (msgs Messages) HostUpdated(host string, version string) string {
 	return Catalog.Format(msgs.locale, "hostUpdated", map[string]any{"host": host, "version": version})
 }
 
-// HostUpdateDev says "A development build of Kero can't update a host. Run a released Kero, or update the host with kero daemon update there."
+// HostUpdateDev says "A development build of Lys can't update a host. Run a released Lys, or update the host with lys daemon update there."
 // in the language the app shows.
 func HostUpdateDev() string { return In(i18n.Locale()).HostUpdateDev() }
 
-// HostUpdateDev says "A development build of Kero can't update a host. Run a released Kero, or update the host with kero daemon update there."
+// HostUpdateDev says "A development build of Lys can't update a host. Run a released Lys, or update the host with lys daemon update there."
 // in the language of msgs.
 func (msgs Messages) HostUpdateDev() string {
 	return Catalog.Format(msgs.locale, "hostUpdateDev", nil)
 }
 
-// HostVersionTitle says "Kero on {host} is another version"
+// HostVersionTitle says "Lys on {host} is another version"
 // in the language the app shows.
 func HostVersionTitle(host string) string { return In(i18n.Locale()).HostVersionTitle(host) }
 
-// HostVersionTitle says "Kero on {host} is another version"
+// HostVersionTitle says "Lys on {host} is another version"
 // in the language of msgs.
 func (msgs Messages) HostVersionTitle(host string) string {
 	return Catalog.Format(msgs.locale, "hostVersionTitle", map[string]any{"host": host})
 }
 
-// HostVersionDetail says "{host} runs Kero {version}, and this app is Kero {app}. Update Kero there to see and start its sessions here."
+// HostVersionDetail says "{host} runs Lys {version}, and this app is Lys {app}. Update Lys there to see and start its sessions here."
 // in the language the app shows.
 func HostVersionDetail(host string, version string, app string) string {
 	return In(i18n.Locale()).HostVersionDetail(host, version, app)
 }
 
-// HostVersionDetail says "{host} runs Kero {version}, and this app is Kero {app}. Update Kero there to see and start its sessions here."
+// HostVersionDetail says "{host} runs Lys {version}, and this app is Lys {app}. Update Lys there to see and start its sessions here."
 // in the language of msgs.
 func (msgs Messages) HostVersionDetail(host string, version string, app string) string {
 	return Catalog.Format(msgs.locale, "hostVersionDetail", map[string]any{"host": host, "version": version, "app": app})
 }
 
-// HostDesktopDetail says "{host} runs the Kero app, version {version}, and this is Kero {app}. Update Kero on {host}, or turn on Let them updat…"
+// HostDesktopDetail says "{host} runs the Lys app, version {version}, and this is Lys {app}. Update Lys on {host}, or turn on Let them update L…"
 // in the language the app shows.
 func HostDesktopDetail(host string, version string, app string) string {
 	return In(i18n.Locale()).HostDesktopDetail(host, version, app)
 }
 
-// HostDesktopDetail says "{host} runs the Kero app, version {version}, and this is Kero {app}. Update Kero on {host}, or turn on Let them updat…"
+// HostDesktopDetail says "{host} runs the Lys app, version {version}, and this is Lys {app}. Update Lys on {host}, or turn on Let them update L…"
 // in the language of msgs.
 func (msgs Messages) HostDesktopDetail(host string, version string, app string) string {
 	return Catalog.Format(msgs.locale, "hostDesktopDetail", map[string]any{"host": host, "version": version, "app": app})
@@ -5892,13 +5892,13 @@ func (msgs Messages) HostRestarting(host string) string {
 	return Catalog.Format(msgs.locale, "hostRestarting", map[string]any{"host": host})
 }
 
-// HostStaleTip says "The service on {host} still runs Kero {was}, and Kero {version} is installed there: restart it to run the new version."
+// HostStaleTip says "The service on {host} still runs Lys {was}, and Lys {version} is installed there: restart it to run the new version."
 // in the language the app shows.
 func HostStaleTip(host string, was string, version string) string {
 	return In(i18n.Locale()).HostStaleTip(host, was, version)
 }
 
-// HostStaleTip says "The service on {host} still runs Kero {was}, and Kero {version} is installed there: restart it to run the new version."
+// HostStaleTip says "The service on {host} still runs Lys {was}, and Lys {version} is installed there: restart it to run the new version."
 // in the language of msgs.
 func (msgs Messages) HostStaleTip(host string, was string, version string) string {
 	return Catalog.Format(msgs.locale, "hostStaleTip", map[string]any{"host": host, "was": was, "version": version})
@@ -5916,21 +5916,21 @@ func (msgs Messages) HostNoSuchFile(host string, path string) string {
 	return Catalog.Format(msgs.locale, "hostNoSuchFile", map[string]any{"host": host, "path": path})
 }
 
-// PasteNotAFile says "Kero pastes files into a pane on another machine, not folders: {name}"
+// PasteNotAFile says "Lys pastes files into a pane on another machine, not folders: {name}"
 // in the language the app shows.
 func PasteNotAFile(name string) string { return In(i18n.Locale()).PasteNotAFile(name) }
 
-// PasteNotAFile says "Kero pastes files into a pane on another machine, not folders: {name}"
+// PasteNotAFile says "Lys pastes files into a pane on another machine, not folders: {name}"
 // in the language of msgs.
 func (msgs Messages) PasteNotAFile(name string) string {
 	return Catalog.Format(msgs.locale, "pasteNotAFile", map[string]any{"name": name})
 }
 
-// PasteTooLarge says "Kero pastes at most {size} MB into a pane on another machine"
+// PasteTooLarge says "Lys pastes at most {size} MB into a pane on another machine"
 // in the language the app shows.
 func PasteTooLarge(size int) string { return In(i18n.Locale()).PasteTooLarge(size) }
 
-// PasteTooLarge says "Kero pastes at most {size} MB into a pane on another machine"
+// PasteTooLarge says "Lys pastes at most {size} MB into a pane on another machine"
 // in the language of msgs.
 func (msgs Messages) PasteTooLarge(size int) string {
 	return Catalog.Format(msgs.locale, "pasteTooLarge", map[string]any{"size": size})
@@ -6016,11 +6016,11 @@ func (msgs Messages) SetHosts() string {
 	return Catalog.Format(msgs.locale, "setHosts", nil)
 }
 
-// SetHostsDetail says "Other machines whose sessions show in the sidebar after this computer's. Kero reaches them over SSH with your keys an…"
+// SetHostsDetail says "Other machines whose sessions show in the sidebar after this computer's. Lys reaches them over SSH with your keys and…"
 // in the language the app shows.
 func SetHostsDetail() string { return In(i18n.Locale()).SetHostsDetail() }
 
-// SetHostsDetail says "Other machines whose sessions show in the sidebar after this computer's. Kero reaches them over SSH with your keys an…"
+// SetHostsDetail says "Other machines whose sessions show in the sidebar after this computer's. Lys reaches them over SSH with your keys and…"
 // in the language of msgs.
 func (msgs Messages) SetHostsDetail() string {
 	return Catalog.Format(msgs.locale, "setHostsDetail", nil)
@@ -6036,11 +6036,11 @@ func (msgs Messages) SetHostsNone() string {
 	return Catalog.Format(msgs.locale, "setHostsNone", nil)
 }
 
-// SetHostsNoneDetail says "Add a machine you reach with ssh. If Kero isn't installed there, Kero offers to install it."
+// SetHostsNoneDetail says "Add a machine you reach with ssh. If Lys isn't installed there, Lys offers to install it."
 // in the language the app shows.
 func SetHostsNoneDetail() string { return In(i18n.Locale()).SetHostsNoneDetail() }
 
-// SetHostsNoneDetail says "Add a machine you reach with ssh. If Kero isn't installed there, Kero offers to install it."
+// SetHostsNoneDetail says "Add a machine you reach with ssh. If Lys isn't installed there, Lys offers to install it."
 // in the language of msgs.
 func (msgs Messages) SetHostsNoneDetail() string {
 	return Catalog.Format(msgs.locale, "setHostsNoneDetail", nil)
@@ -6128,13 +6128,13 @@ func (msgs Messages) SetHostRemoteControl() string {
 	return Catalog.Format(msgs.locale, "setHostRemoteControl", nil)
 }
 
-// SetHostRemoteControlDetail says "Let programs on {host} show sessions and run the app's actions (kero focus, kero do)"
+// SetHostRemoteControlDetail says "Let programs on {host} show sessions and run the app's actions (lys focus, lys do)"
 // in the language the app shows.
 func SetHostRemoteControlDetail(host string) string {
 	return In(i18n.Locale()).SetHostRemoteControlDetail(host)
 }
 
-// SetHostRemoteControlDetail says "Let programs on {host} show sessions and run the app's actions (kero focus, kero do)"
+// SetHostRemoteControlDetail says "Let programs on {host} show sessions and run the app's actions (lys focus, lys do)"
 // in the language of msgs.
 func (msgs Messages) SetHostRemoteControlDetail(host string) string {
 	return Catalog.Format(msgs.locale, "setHostRemoteControlDetail", map[string]any{"host": host})
@@ -6160,11 +6160,11 @@ func (msgs Messages) SetListen() string {
 	return Catalog.Format(msgs.locale, "setListen", nil)
 }
 
-// SetListenDetail says "kerod listens at this computer's Tailscale addresses, for Kero on your other machines. Only your Tailscale account ma…"
+// SetListenDetail says "The Lys server listens at this computer's Tailscale addresses, for Lys on your other machines. Only your Tailscale ac…"
 // in the language the app shows.
 func SetListenDetail() string { return In(i18n.Locale()).SetListenDetail() }
 
-// SetListenDetail says "kerod listens at this computer's Tailscale addresses, for Kero on your other machines. Only your Tailscale account ma…"
+// SetListenDetail says "The Lys server listens at this computer's Tailscale addresses, for Lys on your other machines. Only your Tailscale ac…"
 // in the language of msgs.
 func (msgs Messages) SetListenDetail() string {
 	return Catalog.Format(msgs.locale, "setListenDetail", nil)
@@ -6180,31 +6180,31 @@ func (msgs Messages) SetListenOn() string {
 	return Catalog.Format(msgs.locale, "setListenOn", nil)
 }
 
-// SetListenNoTailscale says "Tailscale isn't running here: kerod listens once it is."
+// SetListenNoTailscale says "Tailscale isn't running here: the Lys server listens once it is."
 // in the language the app shows.
 func SetListenNoTailscale() string { return In(i18n.Locale()).SetListenNoTailscale() }
 
-// SetListenNoTailscale says "Tailscale isn't running here: kerod listens once it is."
+// SetListenNoTailscale says "Tailscale isn't running here: the Lys server listens once it is."
 // in the language of msgs.
 func (msgs Messages) SetListenNoTailscale() string {
 	return Catalog.Format(msgs.locale, "setListenNoTailscale", nil)
 }
 
-// SetRemoteUpdates says "Let them update Kero here"
+// SetRemoteUpdates says "Let them update Lys here"
 // in the language the app shows.
 func SetRemoteUpdates() string { return In(i18n.Locale()).SetRemoteUpdates() }
 
-// SetRemoteUpdates says "Let them update Kero here"
+// SetRemoteUpdates says "Let them update Lys here"
 // in the language of msgs.
 func (msgs Messages) SetRemoteUpdates() string {
 	return Catalog.Format(msgs.locale, "setRemoteUpdates", nil)
 }
 
-// SetRemoteUpdatesDetail says "Kero on your other machines can update this app to its version. The app relaunches, and the programs running in its s…"
+// SetRemoteUpdatesDetail says "Lys on your other machines can update this app to its version. The app relaunches, and the programs running in its se…"
 // in the language the app shows.
 func SetRemoteUpdatesDetail() string { return In(i18n.Locale()).SetRemoteUpdatesDetail() }
 
-// SetRemoteUpdatesDetail says "Kero on your other machines can update this app to its version. The app relaunches, and the programs running in its s…"
+// SetRemoteUpdatesDetail says "Lys on your other machines can update this app to its version. The app relaunches, and the programs running in its se…"
 // in the language of msgs.
 func (msgs Messages) SetRemoteUpdatesDetail() string {
 	return Catalog.Format(msgs.locale, "setRemoteUpdatesDetail", nil)
@@ -6220,11 +6220,11 @@ func (msgs Messages) SetHostSettingsSplit() string {
 	return Catalog.Format(msgs.locale, "setHostSettingsSplit", nil)
 }
 
-// SetHostSettingsSplitDetail says "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run kero…"
+// SetHostSettingsSplitDetail says "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run lys …"
 // in the language the app shows.
 func SetHostSettingsSplitDetail() string { return In(i18n.Locale()).SetHostSettingsSplitDetail() }
 
-// SetHostSettingsSplitDetail says "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run kero…"
+// SetHostSettingsSplitDetail says "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run lys …"
 // in the language of msgs.
 func (msgs Messages) SetHostSettingsSplitDetail() string {
 	return Catalog.Format(msgs.locale, "setHostSettingsSplitDetail", nil)
@@ -6250,67 +6250,67 @@ func (msgs Messages) ConfirmQuitAllHosts() string {
 	return Catalog.Format(msgs.locale, "confirmQuitAllHosts", nil)
 }
 
-// HostInstallTitle says "Install Kero on {host}?"
+// HostInstallTitle says "Install Lys on {host}?"
 // in the language the app shows.
 func HostInstallTitle(host string) string { return In(i18n.Locale()).HostInstallTitle(host) }
 
-// HostInstallTitle says "Install Kero on {host}?"
+// HostInstallTitle says "Install Lys on {host}?"
 // in the language of msgs.
 func (msgs Messages) HostInstallTitle(host string) string {
 	return Catalog.Format(msgs.locale, "hostInstallTitle", map[string]any{"host": host})
 }
 
-// HostInstallDetail says "Kero runs its install script on {host}: the server build of Kero goes in your home folder there (~/.local, or %LOCALA…"
+// HostInstallDetail says "Lys runs its install script on {host}: the server build of Lys goes in your home folder there (~/.local, or %LOCALAPP…"
 // in the language the app shows.
 func HostInstallDetail(host string) string { return In(i18n.Locale()).HostInstallDetail(host) }
 
-// HostInstallDetail says "Kero runs its install script on {host}: the server build of Kero goes in your home folder there (~/.local, or %LOCALA…"
+// HostInstallDetail says "Lys runs its install script on {host}: the server build of Lys goes in your home folder there (~/.local, or %LOCALAPP…"
 // in the language of msgs.
 func (msgs Messages) HostInstallDetail(host string) string {
 	return Catalog.Format(msgs.locale, "hostInstallDetail", map[string]any{"host": host})
 }
 
-// HostLinkRefused says "Kero opens only web links of {host}, not {scheme} ones"
+// HostLinkRefused says "Lys opens only web links of {host}, not {scheme} ones"
 // in the language the app shows.
 func HostLinkRefused(host string, scheme string) string {
 	return In(i18n.Locale()).HostLinkRefused(host, scheme)
 }
 
-// HostLinkRefused says "Kero opens only web links of {host}, not {scheme} ones"
+// HostLinkRefused says "Lys opens only web links of {host}, not {scheme} ones"
 // in the language of msgs.
 func (msgs Messages) HostLinkRefused(host string, scheme string) string {
 	return Catalog.Format(msgs.locale, "hostLinkRefused", map[string]any{"host": host, "scheme": scheme})
 }
 
-// HostManualDetail says "{host} runs Kero {version}, and this app is Kero {app}. Update Kero on {host} as you installed it, then restart its s…"
+// HostManualDetail says "{host} runs Lys {version}, and this app is Lys {app}. Update Lys on {host} as you installed it, then restart its serv…"
 // in the language the app shows.
 func HostManualDetail(host string, version string, app string) string {
 	return In(i18n.Locale()).HostManualDetail(host, version, app)
 }
 
-// HostManualDetail says "{host} runs Kero {version}, and this app is Kero {app}. Update Kero on {host} as you installed it, then restart its s…"
+// HostManualDetail says "{host} runs Lys {version}, and this app is Lys {app}. Update Lys on {host} as you installed it, then restart its serv…"
 // in the language of msgs.
 func (msgs Messages) HostManualDetail(host string, version string, app string) string {
 	return Catalog.Format(msgs.locale, "hostManualDetail", map[string]any{"host": host, "version": version, "app": app})
 }
 
-// HostNewerDetail says "{host} runs Kero {version}, newer than this app's {app}. Update this app to see and start the host's sessions."
+// HostNewerDetail says "{host} runs Lys {version}, newer than this app's {app}. Update this app to see and start the host's sessions."
 // in the language the app shows.
 func HostNewerDetail(host string, version string, app string) string {
 	return In(i18n.Locale()).HostNewerDetail(host, version, app)
 }
 
-// HostNewerDetail says "{host} runs Kero {version}, newer than this app's {app}. Update this app to see and start the host's sessions."
+// HostNewerDetail says "{host} runs Lys {version}, newer than this app's {app}. Update this app to see and start the host's sessions."
 // in the language of msgs.
 func (msgs Messages) HostNewerDetail(host string, version string, app string) string {
 	return Catalog.Format(msgs.locale, "hostNewerDetail", map[string]any{"host": host, "version": version, "app": app})
 }
 
-// HostSameAs says "This host's kerod is {other}'s, which the app shows already"
+// HostSameAs says "This host's Lys server is {other}'s, which the app shows already"
 // in the language the app shows.
 func HostSameAs(other string) string { return In(i18n.Locale()).HostSameAs(other) }
 
-// HostSameAs says "This host's kerod is {other}'s, which the app shows already"
+// HostSameAs says "This host's Lys server is {other}'s, which the app shows already"
 // in the language of msgs.
 func (msgs Messages) HostSameAs(other string) string {
 	return Catalog.Format(msgs.locale, "hostSameAs", map[string]any{"other": other})
@@ -6396,21 +6396,21 @@ func (msgs Messages) WorktreeTitle() string {
 	return Catalog.Format(msgs.locale, "worktreeTitle", nil)
 }
 
-// WorktreeDetailDefault says "Kero checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart fro…"
+// WorktreeDetailDefault says "Lys checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart from…"
 // in the language the app shows.
 func WorktreeDetailDefault() string { return In(i18n.Locale()).WorktreeDetailDefault() }
 
-// WorktreeDetailDefault says "Kero checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart fro…"
+// WorktreeDetailDefault says "Lys checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart from…"
 // in the language of msgs.
 func (msgs Messages) WorktreeDetailDefault() string {
 	return Catalog.Format(msgs.locale, "worktreeDetailDefault", nil)
 }
 
-// WorktreeDetailCurrent says "Kero checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart fro…"
+// WorktreeDetailCurrent says "Lys checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart from…"
 // in the language the app shows.
 func WorktreeDetailCurrent() string { return In(i18n.Locale()).WorktreeDetailCurrent() }
 
-// WorktreeDetailCurrent says "Kero checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart fro…"
+// WorktreeDetailCurrent says "Lys checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart from…"
 // in the language of msgs.
 func (msgs Messages) WorktreeDetailCurrent() string {
 	return Catalog.Format(msgs.locale, "worktreeDetailCurrent", nil)
@@ -6632,21 +6632,21 @@ func (msgs Messages) EndedDeleteAllTitle(n int) string {
 	return Catalog.Format(msgs.locale, "endedDeleteAllTitle", map[string]any{"n": n})
 }
 
-// EndedDeleteAllDetail says "Kero forgets them; each agent keeps its own history of the conversation."
+// EndedDeleteAllDetail says "Lys forgets them; each agent keeps its own history of the conversation."
 // in the language the app shows.
 func EndedDeleteAllDetail() string { return In(i18n.Locale()).EndedDeleteAllDetail() }
 
-// EndedDeleteAllDetail says "Kero forgets them; each agent keeps its own history of the conversation."
+// EndedDeleteAllDetail says "Lys forgets them; each agent keeps its own history of the conversation."
 // in the language of msgs.
 func (msgs Messages) EndedDeleteAllDetail() string {
 	return Catalog.Format(msgs.locale, "endedDeleteAllDetail", nil)
 }
 
-// EndedSetUpSkill says "Set up Kero's skill for your agents to list their ended conversations here"
+// EndedSetUpSkill says "Set up Lys's skill for your agents to list their ended conversations here"
 // in the language the app shows.
 func EndedSetUpSkill() string { return In(i18n.Locale()).EndedSetUpSkill() }
 
-// EndedSetUpSkill says "Set up Kero's skill for your agents to list their ended conversations here"
+// EndedSetUpSkill says "Set up Lys's skill for your agents to list their ended conversations here"
 // in the language of msgs.
 func (msgs Messages) EndedSetUpSkill() string {
 	return Catalog.Format(msgs.locale, "endedSetUpSkill", nil)
