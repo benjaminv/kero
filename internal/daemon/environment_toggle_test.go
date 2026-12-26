@@ -39,3 +39,18 @@ func TestEnvironmentIsLys(t *testing.T) {
 		}
 	}
 }
+
+// Nor of a Lys 1.x pane: its automation and its bundle's `lys` stay out.
+func TestEnvironmentLeavesLys1Out(t *testing.T) {
+	t.Setenv("LYS_CONFIG", filepath.Join(t.TempDir(), "config"))
+	for _, k := range []string{"LYS_AUTOMATION", "LYS_AUTOMATION_HELP", "LYS_AUTOMATION_SKILL", "LYS_INTEGRATION_ID", "LYS_TEST_HOME"} {
+		t.Setenv(k, "of-lys-1")
+	}
+	t.Setenv("PATH", "/Applications/Lys.app/Contents/MacOS:/usr/bin")
+	d := &Daemon{dir: t.TempDir()}
+	for _, kv := range d.environment("session", "pane", "sh", nil) {
+		if strings.Contains(kv, "of-lys-1") || strings.HasPrefix(kv, "PATH=") && strings.Contains(kv, "Lys.app") {
+			t.Errorf("a pane inherits %s", kv)
+		}
+	}
+}

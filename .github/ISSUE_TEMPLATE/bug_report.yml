@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in Kero, kerod or the kero CLI doesn't work as it should
+description: Something in Lys, kerod or the kero CLI doesn't work as it should
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please search [existing issues](https://github.com/egoist/kero/issues) first, and update to the [latest release](https://github.com/egoist/kero/releases) to check it still happens.
+        Thanks for reporting. Please search [existing issues](https://github.com/benjaminv/lys/issues) first, and update to the [latest release](https://github.com/benjaminv/lys/releases) to check it still happens.
   - type: textarea
     id: what
     attributes:
@@ -27,8 +27,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Kero version
-      description: From **About Kero**.
+      label: Lys version
+      description: From **About Lys**.
       placeholder: "2.0.4"
     validations:
       required: true

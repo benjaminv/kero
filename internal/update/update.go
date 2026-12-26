@@ -38,6 +38,13 @@ const PublicKey = "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ="
 // Repo is the GitHub repository of Lys's releases.
 const Repo = "benjaminv/lys"
 
+// TagPrefix starts the tags of this Lys's releases, as v2.0.0. Lys 1.x's,
+// in the same repository, are lys-v1.5.3.
+const TagPrefix = "v"
+
+// Branch is the repository's branch of this Lys, whose scripts install it.
+const Branch = "lys-v2"
+
 // maxArchive bounds an archive's download.
 const maxArchive = 256 << 20
 
@@ -87,7 +94,10 @@ func InstallScriptPS(version string) string { return script(version, "install-se
 
 func script(version, name string) string {
 	if version == "" {
-		return "https://github.com/" + Repo + "/releases/latest/download/" + name
+		// The repository's own, which finds the latest release itself:
+		// the repository's latest release may be one of Lys 1.x, the Swift
+		// app's, which ships no server.
+		return "https://raw.githubusercontent.com/" + Repo + "/" + Branch + "/scripts/" + name
 	}
 	return URL(version, name)
 }
@@ -117,22 +127,34 @@ func get(ctx context.Context, url string, max int64) ([]byte, error) {
 	return b, nil
 }
 
-// Latest is the version of Kero's latest release.
+// Latest is the version of Lys's latest release: the newest tagged
+// TagPrefix, as the repository also holds Lys 1.x's (tagged lys-v1.5.3),
+// whose latest would otherwise be taken for this Lys's.
 func Latest(ctx context.Context) (string, error) {
-	b, err := get(ctx, "https://api.github.com/repos/"+Repo+"/releases/latest", 1<<20)
+	b, err := get(ctx, "https://api.github.com/repos/"+Repo+"/releases?per_page=50", 4<<20)
 	if err != nil {
 		return "", err
 	}
-	var r struct {
-		Tag string `json:"tag_name"`
+	return latestTag(b)
+}
+
+// latestTag returns the version of the newest release in a GitHub list of
+// releases, newest first, whose tag is TagPrefix and a version.
+func latestTag(list []byte) (string, error) {
+	var rs []struct {
+		Tag   string `json:"tag_name"`
+		Draft bool   `json:"draft"`
 	}
-	if err := json.Unmarshal(b, &r); err != nil {
+	if err := json.Unmarshal(list, &rs); err != nil {
 		return "", err
 	}
-	if r.Tag == "" {
-		return "", errors.New("no release of Lys is published")
+	for _, r := range rs {
+		v, ok := strings.CutPrefix(r.Tag, TagPrefix)
+		if !r.Draft && ok && v != "" && v[0] >= '0' && v[0] <= '9' {
+			return v, nil
+		}
 	}
-	return strings.TrimPrefix(r.Tag, "v"), nil
+	return "", errors.New("no release of Lys is published")
 }
 
 // Marker is the file of an install of the server build that updates

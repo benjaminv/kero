@@ -4,7 +4,7 @@
 # on, so that Lys on another machine shows this one's sessions, over SSH
 # (Settings > Hosts).
 #
-#   irm https://github.com/benjaminv/lys/releases/latest/download/install-server.ps1 | iex
+#   irm https://raw.githubusercontent.com/benjaminv/lys/lys-v2/scripts/install-server.ps1 | iex
 #   & ([scriptblock]::Create((irm <that url>))) -Version 2.1.0 -NoService
 #   ... -Uninstall
 #
@@ -109,7 +109,8 @@ function Install-Lys {
 	if ($v.StartsWith('@')) {
 		# This script, run from the repository: the latest release.
 		[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-		$v = ([string](Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest").tag_name).TrimStart('v')
+		# The newest tagged v: the repository also holds Lys 1.x's releases.
+		$v = ([string]((Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases?per_page=50") | Where-Object { $_.tag_name -match '^v[0-9]' } | Select-Object -First 1).tag_name).TrimStart('v')
 	}
 	if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') { Fail "$v is not a version of Lys" }
 

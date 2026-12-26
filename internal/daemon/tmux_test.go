@@ -22,3 +22,11 @@ func TestTmuxSocket(t *testing.T) {
 		}
 	}
 }
+
+func TestPanePathPutsLysFirstAndDropsAppBundles(t *testing.T) {
+	// As a Lys 1.x pane sets it: its bundle first.
+	in := "/Applications/Lys.app/Contents/MacOS:/opt/homebrew/bin:/usr/bin:/lys/bin"
+	if got, want := panePath(in, "/lys/bin"), "/lys/bin:/opt/homebrew/bin:/usr/bin"; got != want {
+		t.Errorf("panePath = %q, want %q", got, want)
+	}
+}

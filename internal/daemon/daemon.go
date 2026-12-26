@@ -540,6 +540,10 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 			// Kero's own, from a Lys started in a Kero pane: Kero's hooks
 			// and CLI in a Lys pane would take it for one of Kero's.
 			strings.HasPrefix(k, "KERO"),
+			// Lys 1.x's, the Swift app's, from a Lys started in one of its
+			// panes: its automation would answer to this Lys's agents.
+			k == "LYS_AUTOMATION", k == "LYS_AUTOMATION_HELP", k == "LYS_AUTOMATION_SKILL",
+			k == "LYS_INTEGRATION_ID", k == "LYS_TEST_HOME",
 			strings.HasPrefix(k, "VSCODE_"), strings.HasPrefix(k, "__CF"), k == "XPC_SERVICE_NAME":
 			continue
 		}
@@ -576,12 +580,7 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 	if os.Getenv("LANG") == "" && os.Getenv("LC_ALL") == "" && os.Getenv("LC_CTYPE") == "" {
 		set("LANG=en_US.UTF-8")
 	}
-	// The CLI, after what the user's profile puts first.
-	path := os.Getenv("PATH")
-	if path == "" && runtime.GOOS != "windows" {
-		path = "/usr/bin:/bin:/usr/sbin:/sbin"
-	}
-	set("PATH=" + path + string(os.PathListSeparator) + filepath.Join(d.dir, "bin"))
+	set("PATH=" + panePath(os.Getenv("PATH"), filepath.Join(d.dir, "bin")))
 	for _, kv := range settings.Load().Env {
 		if strings.Contains(kv, "=") {
 			set(kv)
@@ -591,6 +590,24 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 		set(kv)
 	}
 	return env
+}
+
+// panePath is the PATH of a pane: Lys's CLI first, so that `lys` is this
+// Lys's, then the inherited PATH without an app bundle's programs, which a
+// terminal app puts there for its own panes: Lys 1.x's bundle has a `lys`
+// (and a `kero`) that would answer instead.
+func panePath(inherited, bin string) string {
+	if inherited == "" && runtime.GOOS != "windows" {
+		inherited = "/usr/bin:/bin:/usr/sbin:/sbin"
+	}
+	parts := []string{bin}
+	for _, p := range filepath.SplitList(inherited) {
+		if p == "" || p == bin || strings.Contains(filepath.ToSlash(p), ".app/Contents/") {
+			continue
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, string(os.PathListSeparator))
 }
 
 // userShell returns the shell of new panes: the one Settings names, else

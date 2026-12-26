@@ -5,7 +5,7 @@
 # or launchd's), so that Lys on another machine shows this one's sessions
 # (Settings › Hosts). Windows has install-server.ps1.
 #
-#   curl -fsSL https://github.com/benjaminv/lys/releases/latest/download/install-server.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/benjaminv/lys/lys-v2/scripts/install-server.sh | sh
 #   sh install-server.sh [--version 2.1.0] [--no-service] [--dry-run]
 #   sh install-server.sh --uninstall
 #
@@ -166,7 +166,9 @@ main() {
 	fi
 	case "$version" in
 	@*) # This script, run from the repository: the latest release.
-		version="$(fetch "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)"
+		# The newest tagged v: the repository also holds Lys 1.x's
+		# releases (lys-v1.5.3), which ship no server.
+		version="$(fetch "https://api.github.com/repos/$repo/releases?per_page=50" | sed -n 's/.*"tag_name": *"v\([0-9][^"]*\)".*/\1/p' | head -n 1)"
 		[ -n "$version" ] || fail "could not find Lys's latest release"
 		;;
 	esac

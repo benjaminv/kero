@@ -11,7 +11,8 @@
   },
   "updates": {
     "publicKey": "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ=",
-    "github": "benjaminv/lys"
+    "github": "benjaminv/lys",
+    "tagPrefix": "v"
   },
   "macos": {
     "entitlements": "entitlements.plist",
