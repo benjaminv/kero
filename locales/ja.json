@@ -136,6 +136,7 @@
   "sidebarExpand": "展開",
   "sidebarCloseProjectMenu": "プロジェクトを閉じる…",
   "sidebarCloseProject": "プロジェクトを閉じる",
+  "sidebarEmptyProjects": "{count, plural, other {空のプロジェクト # 件}}",
   "sidebarCloseAllSessions": "すべてのセッションを閉じる",
   "sidebarMove": "移動",
   "sidebarMoveUp": "上へ移動",

@@ -47,13 +47,17 @@ func (a *App) hostLine(c *ui.Context, pal *palette, h *host, top float32) {
 // dot while it connects or failed to, a chip when Kero there wants
 // updating.
 func (a *App) hostHeader(c *ui.Context, pal *palette, h *host, top float32) {
-	hdr := ui.Row(c.Key("host-"+h.name)).Height(30).Margin(top, 0, 2, 0).Padding(0, 6, 0, 8).Gap(7).AlignItems(ui.Center).Radius(6)
+	hdr := ui.Row(c.Key("host-"+h.name)).Height(28).Margin(top, 0, 0, 0).Padding(0, 6, 0, 8).Gap(7).AlignItems(ui.Center).Radius(6)
 	hovered := hdr.Hovered()
-	pointerTooltip(c, hdr, "tip-host-"+h.name, a.hostTip(h))
-	hdr.ContextMenu(func(m *ui.Menu) { a.hostMenu(m, h) })
+	col := pal.textMuted
+	if h.remote() {
+		col = pal.hostColor(h)
+		pointerTooltip(c, hdr, "tip-host-"+h.name, a.hostTip(h))
+		hdr.ContextMenu(func(m *ui.Menu) { a.hostMenu(m, h) })
+	}
 	hdr.Children(func() {
-		ui.Icon(c, hostIcon).Size(14, 14).TextColor(pal.hostColor(h)).Shrink(0)
-		ui.Text(c, h.name).FontSize(13).FontWeight(650).TextColor(pal.text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Icon(c, hostIcon).Size(13, 13).TextColor(col).Shrink(0)
+		ui.Text(c, strings.ToUpper(h.label())).FontSize(11.5).FontWeight(700).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 		ui.Spacer(c)
 		a.hostState(c, pal, h)
 		if hovered && h.conn == connReady {

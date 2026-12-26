@@ -66,13 +66,6 @@ func (a *App) tmuxGroup(c *ui.Context, pal *palette, h *host, ws []proto.TmuxWin
 	}
 	hdr.Children(func() {
 		ui.Text(c, session).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		ui.Row(c.Key("tmux-tag")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
-			Background(pal.textFaint.Alpha(0.14)).Children(func() {
-			ui.Text(c, "tmux").FontSize(11).FontWeight(500).TextColor(pal.textMuted)
-		})
-		if h.remote() {
-			a.hostTag(c, pal, h)
-		}
 		ui.Spacer(c)
 		if needs > 0 {
 			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
@@ -191,10 +184,9 @@ func (a *App) tmuxRow(c *ui.Context, pal *palette, h *host, w proto.TmuxWindow, 
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					name()
 					ui.Spacer(c)
-					ui.Text(c, where).FontSize(12.5).TextColor(pal.textFaint).FontFeatures("tnum").SingleLine().Shrink(0)
 					status()
 				})
-				ui.Text(c, h.shortDir(w.Dir)).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(c, dirName(h.shortDir(w.Dir))).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0)
 			})
 			return
 		}
@@ -257,9 +249,19 @@ func (a *App) tmuxMode(h *host) bool {
 
 // tmuxHidden reports whether a session only shows the host's tmux
 // windows, which the sidebar's tmux groups list: it stays out of the
-// projects, whether or not the host is in tmux mode.
+// projects, whether or not the host is in tmux mode. One that tmux
+// no longer runs in, as when the window it showed is gone, stays in
+// view, to be closed.
 func (a *App) tmuxHidden(h *host, s *proto.Session) bool {
-	return len(h.tmux) > 0 && tmuxViewer(s)
+	if len(h.tmux) == 0 || !tmuxViewer(s) {
+		return false
+	}
+	for _, p := range s.Panes {
+		if p.Tmux != "" || p.Process == "tmux" {
+			return true
+		}
+	}
+	return false
 }
 
 // tmuxViewer reports whether a session only shows tmux windows for the
@@ -337,6 +339,15 @@ func (a *App) callTmuxNew(h *host, tp proto.TmuxNewParams) {
 // tmuxName is a window's name in the sidebar: the title its agent sets,
 // without the mark of its state (✳, or a spinner's frame); else, as a
 // shell's title is the host's name, the window's name.
+// dirName is a folder's last name: ~ for the home folder itself.
+func dirName(d string) string {
+	d = strings.TrimRight(d, "/\\")
+	if i := strings.LastIndexAny(d, "/\\"); i >= 0 && i < len(d)-1 {
+		return d[i+1:]
+	}
+	return d
+}
+
 func tmuxName(w proto.TmuxWindow) string {
 	t := strings.TrimLeftFunc(w.Title, func(r rune) bool {
 		return r == '✳' || r >= 0x2800 && r <= 0x28FF || unicode.IsSpace(r)

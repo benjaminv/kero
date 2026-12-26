@@ -184,6 +184,7 @@
   "sidebarExpand": "Expand",
   "sidebarCloseProjectMenu": "Close Project…",
   "sidebarCloseProject": "Close Project",
+  "sidebarEmptyProjects": "{count, plural, one {# empty project} other {# empty projects}}",
   "sidebarCloseAllSessions": "Close All Sessions",
   "sidebarMove": "Move",
   "sidebarMoveUp": "Move Up",

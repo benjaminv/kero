@@ -327,34 +327,32 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 		// this frame's groups find it again.
 		at := a.projMove.at
 		a.projMove.at = -1
-		// This machine's projects first, unlabeled; then each host's,
-		// under its name.
-		if local := a.local(); local.loaded {
-			for _, g := range a.hostGroups(local) {
-				a.groupView(c, pal, g, gi, at, &n)
-				gi++
+		// Each machine under its heading, once there are others than this
+		// one: its projects, then its tmux sessions. The first group
+		// under a heading sits close to it (gi 0).
+		headed := len(a.hosts) > 1
+		for i, h := range a.hosts {
+			if !h.remote() && !h.loaded {
+				continue
 			}
-			if len(a.st.Sessions) == 0 && local.conn == connReady && len(a.hosts) == 1 {
-				ui.Text(c, locales.SidebarNoSessions()).FontSize(12.5).TextColor(pal.textFaint).Padding(8, 10)
+			// A host with nothing to show and nothing to ask shows nowhere.
+			if h.remote() && len(a.hostGroups(h)) == 0 && len(h.tmux) == 0 && !a.hostNeedsRow(h) {
+				continue
 			}
-			a.tmuxGroups(c, pal, local, &gi, &n)
-		}
-		// Then each host's, flat, tagged with its name: a host has a row
-		// of its own only while it needs one (hostNeedsRow).
-		for _, h := range a.hosts[1:] {
-			groups := a.hostGroups(h)
-			if a.hostNeedsRow(h) {
-				top := float32(18)
-				if gi == 0 {
+			if headed {
+				top := float32(22)
+				if i == 0 {
 					top = 2
 				}
-				a.hostLine(c, pal, h, top)
-				gi++
+				a.hostHeader(c, pal, h, top)
+				gi = 0
+				if a.hostNeedsRow(h) {
+					a.hostNote(c, pal, h)
+				}
 			}
-			for i, g := range groups {
-				g.first = i == 0
-				a.groupView(c, pal, g, gi, at, &n)
-				gi++
+			a.projectGroups(c, pal, h, &gi, at, &n)
+			if !h.remote() && len(a.st.Sessions) == 0 && h.conn == connReady && !headed {
+				ui.Text(c, locales.SidebarNoSessions()).FontSize(12.5).TextColor(pal.textFaint).Padding(8, 10)
 			}
 			a.tmuxGroups(c, pal, h, &gi, &n)
 		}
@@ -364,6 +362,50 @@ func (a *App) sidebar(c *ui.Context, pal *palette, bar ui.TitleBar) {
 	})
 	a.sidebarFooter(c, pal)
 	c.After(20 * time.Second) // times ago move on
+}
+
+// projectGroups shows a host's projects: those with sessions, then the
+// empty ones folded under a line of their count, which a click unfolds.
+func (a *App) projectGroups(c *ui.Context, pal *palette, h *host, gi *int, at int, n *int) {
+	var empty []group
+	for _, g := range a.hostGroups(h) {
+		if len(g.sessions) == 0 && g.project.ID != "" && a.renamingProject != g.project.ID {
+			empty = append(empty, g)
+			continue
+		}
+		a.groupView(c, pal, g, *gi, at, n)
+		*gi++
+	}
+	if len(empty) == 0 {
+		return
+	}
+	key := "empty:" + h.name
+	open := a.prefs.Collapsed[key] // folded unless unfolded
+	top := float32(14)
+	if *gi == 0 {
+		top = 2
+	}
+	inset := float32(rowInset)
+	if pal.dark {
+		inset++
+	}
+	line := ui.Row(c.Key("empty-"+h.name)).Height(24).Margin(top, 0, 2, 0).Padding(0, 6, 0, inset).Gap(6).AlignItems(ui.Center).Radius(6)
+	if line.Clicked() {
+		a.toggleProject(key)
+	}
+	line.Children(func() {
+		ui.Text(c, locales.SidebarEmptyProjects(len(empty))).FontSize(12).TextColor(pal.textFaint).SingleLine()
+		chev := ui.Icon(c, chevronIcon).Size(10, 10).TextColor(pal.textFaint)
+		chev.Rotate(chev.AnimateTo("turn", 90*b2f(open), ui.Snappy))
+	})
+	*gi++
+	if !open {
+		return
+	}
+	for _, g := range empty {
+		a.groupView(c, pal, g, *gi, at, n)
+		*gi++
+	}
 }
 
 func (a *App) groupView(c *ui.Context, pal *palette, g group, gi, at int, n *int) {
@@ -482,9 +524,6 @@ func (a *App) groupBody(c *ui.Context, pal *palette, g group, gi int, moving boo
 			return
 		}
 		ui.Text(c, g.project.Name).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		if g.host.remote() {
-			a.hostTag(c, pal, g.host)
-		}
 		if a.set.SidebarCount {
 			ui.Textf(c, "%d", len(g.sessions)).FontSize(12.5).TextColor(pal.textFaint).FontFeatures("tnum")
 		}
@@ -492,11 +531,6 @@ func (a *App) groupBody(c *ui.Context, pal *palette, g group, gi int, moving boo
 		turn := chev.AnimateTo("turn", 90*(1-b2f(collapsed)), ui.Snappy)
 		chev.Rotate(turn).Opacity(chev.Animate("shown", b2f(hovered || collapsed), 120*time.Millisecond))
 		ui.Spacer(c)
-		// A host with no row of its own tells how the app stands with it
-		// here: reconnecting, or wanting an update or restart.
-		if g.first && g.host.remote() && !a.hostNeedsRow(g.host) {
-			a.hostState(c, pal, g.host)
-		}
 		if needs > 0 {
 			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
 		}

@@ -114,10 +114,9 @@ func TestSidebarHosts(t *testing.T) {
 	}
 }
 
-// The sidebar is flat: a remote group carries its host's name, and the
-// host has a row of its own only while it wants the user, as when it can't
-// be reached; one with no sessions shows nowhere.
-func TestSidebarFlat(t *testing.T) {
+// With hosts, each machine has a heading over its groups, named once; a
+// host with nothing to show shows nowhere.
+func TestSidebarMachines(t *testing.T) {
 	a := testApp(t)
 	a.mergeState(a.local(), a.st)
 	build := withHost(t, a, "build")
@@ -126,17 +125,20 @@ func TestSidebarFlat(t *testing.T) {
 	tt := ui.NewTester(a.view, 1100, 700)
 	tt.Frame()
 	shot(t, tt, "sidebar-flat")
-	// build is named once, by its tag: no header.
-	if n := countText(tt.Texts(), "build"); n != 1 {
+	// build is named once, by its heading, over its group.
+	if n := countText(tt.Texts(), "BUILD"); n != 1 || countText(tt.Texts(), "build") != 0 {
 		t.Errorf("build shows %d times: %q", n, tt.Texts())
 	}
-	tag, ok := tt.Find("build")
+	head, ok := tt.Find("BUILD")
 	api, ok2 := tt.Find("api")
-	if !ok || !ok2 || abs32(tag.Y+tag.H/2-(api.Y+api.H/2)) > 1 || tag.X <= api.X {
-		t.Errorf("build's tag %+v is not after its group's name %+v", tag, api)
+	if !ok || !ok2 || head.Y >= api.Y {
+		t.Errorf("build's heading %+v is not over its group %+v", head, api)
+	}
+	if !tt.HasText("THIS COMPUTER") {
+		t.Errorf("no heading for this machine: %q", tt.Texts())
 	}
 	// A host with no sessions shows nowhere, nor one connecting first.
-	if tt.HasText("empty") || tt.HasText("No sessions") {
+	if tt.HasText("EMPTY") || tt.HasText("No sessions") {
 		t.Errorf("a host without sessions shows: %q", tt.Texts())
 	}
 	empty.conn, empty.loaded = connConnecting, false

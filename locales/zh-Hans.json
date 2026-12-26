@@ -136,6 +136,7 @@
   "sidebarExpand": "展开",
   "sidebarCloseProjectMenu": "关闭项目…",
   "sidebarCloseProject": "关闭项目",
+  "sidebarEmptyProjects": "{count, plural, other {# 个空项目}}",
   "sidebarCloseAllSessions": "关闭所有会话",
   "sidebarMove": "移动",
   "sidebarMoveUp": "上移",

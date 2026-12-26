@@ -1428,6 +1428,16 @@ func (msgs Messages) SidebarCloseProject() string {
 	return Catalog.Format(msgs.locale, "sidebarCloseProject", nil)
 }
 
+// SidebarEmptyProjects says "{count, plural, one {# empty project} other {# empty projects}}"
+// in the language the app shows.
+func SidebarEmptyProjects(count int) string { return In(i18n.Locale()).SidebarEmptyProjects(count) }
+
+// SidebarEmptyProjects says "{count, plural, one {# empty project} other {# empty projects}}"
+// in the language of msgs.
+func (msgs Messages) SidebarEmptyProjects(count int) string {
+	return Catalog.Format(msgs.locale, "sidebarEmptyProjects", map[string]any{"count": count})
+}
+
 // SidebarCloseAllSessions says "Close All Sessions"
 // in the language the app shows.
 func SidebarCloseAllSessions() string { return In(i18n.Locale()).SidebarCloseAllSessions() }
