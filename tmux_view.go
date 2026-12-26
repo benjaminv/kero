@@ -454,7 +454,8 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	}
 	// One at a time: a host slow to answer, as one asleep, takes the
 	// window clicked last once it does, never one session a click.
-	if h.tmuxShowing {
+	// A call of a connection since lost never answers.
+	if h.tmuxShowing && h.tmuxGen == h.gen {
 		h.tmuxNext = &w
 		if time.Since(h.tmuxSince) > tmuxSlow {
 			a.toast(locales.ToastTmuxHostSlow(h.label()))
@@ -464,7 +465,7 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 	if cl == nil {
 		return
 	}
-	h.tmuxShowing, h.tmuxSince, h.tmuxNext = true, time.Now(), nil
+	h.tmuxShowing, h.tmuxSince, h.tmuxNext, h.tmuxGen = true, time.Now(), nil, h.gen
 	gen := h.gen
 	time.AfterFunc(tmuxSlow, func() {
 		a.update(func() {
@@ -490,8 +491,14 @@ func (a *App) showTmux(h *host, w proto.TmuxWindow) {
 			}
 			a.addPending(h, s)
 			a.selectSession(s.ID)
+			// Where the window is now: it may have moved, or gone.
 			if next != nil && next.Pane != w.Pane {
-				a.showTmux(h, *next)
+				for _, now := range h.tmux {
+					if now.Pane == next.Pane {
+						a.showTmux(h, now)
+						break
+					}
+				}
 			}
 		})
 	}()

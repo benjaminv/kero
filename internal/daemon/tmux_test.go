@@ -81,15 +81,21 @@ func TestTmuxCommandBar(t *testing.T) {
 // any session of the user's, stay.
 func TestIdleTmuxViews(t *testing.T) {
 	view := []string{"lys", "__tmux", "Dc", "1"}
+	old := time.Now().Add(-time.Minute).UnixMilli()
 	attached := &pane{info: proto.Pane{ID: "b", Command: view}}
 	attached.tmux.at = time.Now()
 	d := &Daemon{sessions: []*session{
-		{id: "idle", panes: []*pane{{info: proto.Pane{ID: "a", Command: view}}}},
+		{id: "idle", panes: []*pane{{info: proto.Pane{ID: "a", Command: view, Created: old}}}},
+		{id: "new", panes: []*pane{{info: proto.Pane{ID: "f", Command: view, Created: time.Now().UnixMilli()}}}},
 		{id: "shown", panes: []*pane{attached}},
 		{id: "shell", panes: []*pane{{info: proto.Pane{ID: "c"}}}},
 		{id: "mixed", panes: []*pane{{info: proto.Pane{ID: "d", Command: view}}, {info: proto.Pane{ID: "e"}}}},
 	}}
-	if got := d.idleTmuxViews(); !slices.Equal(got, []string{"idle"}) {
+	if got := d.idleTmuxViews(""); !slices.Equal(got, []string{"idle"}) {
 		t.Errorf("idle views %q, want only idle", got)
+	}
+	// The app's own view gives way however new.
+	if got := d.idleTmuxViews("new"); !slices.Equal(got, []string{"idle", "new"}) {
+		t.Errorf("idle views %q, want idle and new", got)
 	}
 }

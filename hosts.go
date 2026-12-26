@@ -36,6 +36,7 @@ type host struct {
 	// A tmux window being shown (showTmux): since when, and the one
 	// clicked meanwhile, shown next.
 	tmuxShowing bool
+	tmuxGen     int // the connection's gen it was sent on
 	tmuxSince   time.Time
 	tmuxNext    *proto.TmuxWindow
 	cl          *client.Client

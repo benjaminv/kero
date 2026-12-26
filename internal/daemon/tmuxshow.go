@@ -48,7 +48,7 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 	// A view that never became a client, as on a host too slow or asleep
 	// to attach yet, or whose client failed or left, gives way to this
 	// one: clicks then never stack up sessions.
-	for _, id := range d.idleTmuxViews() {
+	for _, id := range d.idleTmuxViews(p.Viewer) {
 		if err := d.removeSession(id); err != nil {
 			log.Printf("tmux.show: closing view %s: %v", id, err)
 		}
@@ -74,8 +74,10 @@ func (d *Daemon) tmuxShow(p proto.TmuxShowParams) (proto.Session, error) {
 }
 
 // idleTmuxViews are the sessions tmux.show started (every pane lys
-// __tmux) that are no client of State.Tmux's server now.
-func (d *Daemon) idleTmuxViews() []string {
+// __tmux) that are no client of State.Tmux's server now: viewer, the one
+// the app shows, whatever its age; another once it had time to become one
+// or ended, so that one just made, or restored, keeps its name.
+func (d *Daemon) idleTmuxViews(viewer string) []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	now := time.Now()
@@ -86,8 +88,9 @@ func (d *Daemon) idleTmuxViews() []string {
 			pn.mu.Lock()
 			_, client := pn.tmuxShown(now)
 			cmd := pn.info.Command
+			young := now.Sub(time.UnixMilli(pn.info.Created)) < tmuxViewGrace && pn.info.Status != proto.Exited
 			pn.mu.Unlock()
-			if client || len(cmd) < 2 || cmd[1] != "__tmux" {
+			if client || len(cmd) < 2 || cmd[1] != "__tmux" || young && s.id != viewer {
 				view = false
 				break
 			}
@@ -98,6 +101,9 @@ func (d *Daemon) idleTmuxViews() []string {
 	}
 	return ids
 }
+
+// tmuxViewGrace is how long a new view has to become a client of tmux.
+const tmuxViewGrace = 20 * time.Second
 
 // tmuxCommand is the command of a pane that shows p's window.
 func (d *Daemon) tmuxCommand(p proto.TmuxShowParams) []string {
