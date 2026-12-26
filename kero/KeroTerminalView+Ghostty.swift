@@ -79,8 +79,9 @@ extension KeroTerminalView {
             // window-padding so that window-padding-color=extend can flood
             // them with the nearest cell's background — full-screen TUIs
             // fill the surface, out to the pane card's edges, while text
-            // stays at least 12pt from the sides and 10pt from the top/bottom. Balance splits sub-cell remainder across
-            // both edges instead of leaving what looks like a reserved strip
+            // stays at least 12pt from the sides and 10pt from the
+            // top/bottom. Balance splits sub-cell remainder across both
+            // edges instead of leaving what looks like a reserved strip
             // below the final row. Git context is cached per terminal root so
             // tab selection no longer resizes through an intermediate toolbar
             // state and makes that balanced origin move twice.
