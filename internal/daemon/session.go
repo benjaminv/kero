@@ -404,8 +404,9 @@ func (s *pane) tick(now time.Time) bool {
 		}
 	}
 	tmuxDir, tmuxPane := "", ""
-	if proc == "tmux" {
+	if proc == "tmux" || proc == "tmux: client" {
 		// A tmux client: the program is the one in the tmux pane it shows.
+		// On Linux, tmux renames its client "tmux: client".
 		s.followTmux(member, now)
 		if v, ok := s.tmuxShown(now); ok {
 			proc, agent, runtime = "", "", ""
